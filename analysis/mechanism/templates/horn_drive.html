@@ -1,0 +1,1284 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horn Drive Options</title>
+<!-- Written by analysis/mechanism/horn_drive.py; edit this template, not the page.
+     Every word on the page is here; the data blob is numbers from the yamls.
+     After an edit: python analysis/mechanism/horn_drive.py -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --bg:#eef1f4; --panel:#f8f9fb; --ink:#1b2330; --muted:#5b6778; --rule:#d3d9e1; --grid:#e3e8ee;
+  --hub:#F37716; --crank:#008DC3; --screw:#1b2330; --horn:#c3cad3; --keep:#c62828; --fillhl:#7a3fb0;
+  --good:#2f8a4f; --warn:#c62828; --caution:#b26a00; --accent:#8c1c3a;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11151b; --panel:#171c24; --ink:#e2e7ee; --muted:#9aa6b6; --rule:#2a323d; --grid:#1f2630;
+    --hub:#F37716; --crank:#22a6dc; --screw:#e2e7ee; --horn:#3a4452; --keep:#ef5350; --fillhl:#c08cf0;
+    --good:#58b877; --warn:#ef5350; --caution:#f0a030; --accent:#d0607e; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11151b; --panel:#171c24; --ink:#e2e7ee; --muted:#9aa6b6; --rule:#2a323d; --grid:#1f2630;
+  --hub:#F37716; --crank:#22a6dc; --screw:#e2e7ee; --horn:#3a4452; --keep:#ef5350; --fillhl:#c08cf0;
+  --good:#58b877; --warn:#ef5350; --caution:#f0a030; --accent:#d0607e; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);margin:0;padding:20px 16px 40px}
+.wrap{max-width:1680px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:22px;font-weight:600;margin:0}
+h2{font-size:15px;font-weight:600;margin:0 0 8px}
+h2.sub{font-size:13px;margin:14px 0 0;color:var(--muted);font-weight:500}
+.lede{margin:4px 0 0;color:var(--muted);max-width:80ch}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;min-width:0}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end}
+.controls label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
+.controls select{font:14px var(--sans);padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);max-width:100%}
+.sliders{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 18px;margin-top:10px}
+.sliders label{display:grid;grid-template-columns:1fr auto;gap:0 8px;font-size:12px;color:var(--muted);align-items:center}
+.sliders input{grid-column:1/3;width:100%}
+.sliders b{font:500 12px var(--mono);color:var(--ink)}
+#tag{font:500 13px var(--sans);background:var(--accent);color:var(--panel);border:0;border-radius:6px;padding:7px 14px;cursor:pointer}
+#tag:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.hiscore{display:flex;flex-direction:column;line-height:1.2}
+.hiscore span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.hiscore b{font:600 20px var(--mono);color:var(--good)}
+.hiscore small{font-size:11px;color:var(--muted)}
+.hiscore.flash b{animation:flash 1.2s}
+@keyframes flash{0%,40%{color:var(--caution)}100%{color:var(--good)}}
+#tags table td input{font:13px var(--sans);background:transparent;color:var(--ink);border:1px solid transparent;border-radius:4px;padding:2px 4px;width:100%}
+#tags table td input:hover,#tags table td input:focus{border-color:var(--rule)}
+#tags button{font:12px var(--sans);background:transparent;color:var(--muted);border:1px solid var(--rule);border-radius:5px;padding:2px 8px;cursor:pointer}
+#tags td.muted{color:var(--muted);font-size:12px}
+#tags tr[data-row]{cursor:pointer}
+#tags tr[data-row]:hover td{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+#tags tr.on td{background:color-mix(in srgb,var(--accent,var(--ink)) 14%,transparent)}
+#tags tr.on td:first-child{box-shadow:inset 3px 0 0 var(--ink)}
+#tags .star{color:var(--good)}
+.checks{display:flex;gap:14px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.row4{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.6fr) minmax(0,.95fr);gap:14px;align-items:start}
+@media (max-width:1200px){.row4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.row4{grid-template-columns:1fr}}
+.stat{display:flex;flex-direction:column;gap:2px;padding:7px 0;border-bottom:1px solid var(--rule)}
+.stat:last-child{border-bottom:0}
+.stat span{font-size:12px;color:var(--muted)}
+.stat b{font:500 15px var(--mono)}
+svg.plan{width:100%;height:auto;display:block;max-height:560px}
+.view3d{position:relative}
+.view3d .gest{position:absolute;right:8px;bottom:8px;display:flex;gap:8px;align-items:center;font-size:11px;color:var(--muted);pointer-events:none;opacity:.8}
+.view3d .gest svg{width:18px;height:18px}
+#three{width:100%;height:360px;border-radius:6px;background:var(--bg);touch-action:none;cursor:grab;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:8px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{padding:5px 6px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+td.n{font-family:var(--mono);text-align:right}
+th{font-weight:500;color:var(--muted);font-size:12px}
+.bad{color:var(--warn);font-weight:500}.ok{color:var(--good)}.amb{color:var(--caution);font-weight:500}
+.desc{margin:0 0 10px;color:var(--muted);font-size:13px}
+.big{font:600 26px var(--sans);margin:2px 0 0}
+.big small{font:400 13px var(--sans);color:var(--muted)}
+.notes{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:10px 16px}
+.notes summary{cursor:pointer;font-weight:600;font-size:14px}
+.notes summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.notes ul{margin:10px 0 4px;padding-left:18px;display:flex;flex-direction:column;gap:8px;max-width:85ch}
+.notes b{font-weight:600}
+#assume .sliders,#assume .controls{margin-top:10px}
+#assume{margin-bottom:14px}
+.hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+code{font-family:var(--mono);font-size:12px}
+</style>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Horn drive options</h1>
+    <p class="lede">The XC330 horn seen down the shaft: four M2 holes on the 12 mm circle, their heads counterbored into the hub. Pick a drive, see how one layer of it slices, where it takes the load and roughly what torque breaks it, scaled from the righting cross that broke.</p>
+  </header>
+
+  <section class="panel">
+    <div class="controls">
+      <label>Drive<select id="preset"></select></label>
+      <label>Torque<select id="tpreset"></select></label>
+      <label>Teeth bearing<select id="kmode">
+        <option value="2">2 (clearance and print error)</option>
+        <option value="all">all of them</option>
+      </select></label>
+      <button id="tag" type="button">Tag this design</button>
+      <div class="hiscore"><span>high score</span><b id="hiscore">—</b><small id="hiname"></small></div>
+      <div class="checks">
+        <label><input type="checkbox" id="showHub" checked> hub (on the horn)</label>
+        <label><input type="checkbox" id="showCrank" checked> crank</label>
+        <label><input type="checkbox" id="showKeep" checked> wall rings</label>
+      </div>
+    </div>
+    <div class="sliders" id="sliders"></div>
+    <h2 class="sub">Slicer</h2>
+    <div class="sliders">
+      <label><span>nozzle</span><b id="o_nozzle"></b><input type="range" id="nozzle" min="0.2" max="0.8" step="0.05" value="0.4"></label>
+      <label><span>line width</span><b id="o_line"></b><input type="range" id="line" min="0.4" max="0.6" step="0.01" value="0.45"></label>
+      <label><span>walls (perimeters)</span><b id="o_walls"></b><input type="range" id="walls" min="1" max="8" step="1" value="2"></label>
+      <label><span>layer height</span><b id="o_layer"></b><input type="range" id="layer" min="0.08" max="0.32" step="0.02" value="0.2"></label>
+      <label><span>infill</span><b id="o_infill"></b><input type="range" id="infill" min="0" max="100" step="5" value="15"></label>
+      <label><span>infill highlight</span><b id="o_hl"></b><input type="range" id="hl" min="0" max="100" step="5" value="60"></label>
+    </div>
+  </section>
+
+  <div class="row4">
+    <section class="panel">
+      <h2>Slice path</h2>
+      <svg id="view" class="plan" viewBox="-14 -14 28 28" role="img" aria-label="One sliced layer of the hub and crank"></svg>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--hub)"></i>hub walls</span>
+        <span><i class="sw" style="background:var(--crank)"></i>crank walls</span>
+        <span><i class="sw" style="background:var(--fillhl)"></i>infill</span>
+        <span><i class="sw" style="background:var(--warn)"></i>gap</span>
+        <span><i class="sw" style="background:transparent;border:1px dashed var(--keep)"></i>counterbore + min wall</span>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Weak point</h2>
+      <svg id="load" class="plan" viewBox="-14 -14 28 28" role="img" aria-label="Bearing teeth, forces and the first place to break"></svg>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--warn)"></i>gives first</span>
+        <span><i class="sw" style="background:var(--caution)"></i>next</span>
+        <span>arrows: force on the bearing teeth</span>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>3D</h2>
+      <div class="view3d">
+        <canvas id="three"></canvas>
+        <div class="gest" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3"/></svg>
+        </div>
+      </div>
+      <div class="sliders">
+        <label><span>assembled ↔ open</span><b id="o_open"></b><input type="range" id="open" min="0" max="1" step="0.05" value="1"></label>
+      </div>
+    </section>
+    <section class="panel" id="stats"></section>
+  </div>
+
+  <section class="panel" id="tags"></section>
+
+  <details class="notes" id="assume">
+    <summary>Strength assumptions</summary>
+      <div class="controls" style="margin-top:6px">
+        <label>Strength from<select id="calib">
+          <option value="worst"></option><option value="pins"></option><option value="lugs"></option>
+        </select></label>
+      </div>
+      <div class="sliders">
+        <label><span>the as-built (hollow) cross broke at</span><b id="o_tfail"></b><input type="range" id="tfail" min="0.2" max="1.2" step="0.01"></label>
+        <label><span>it was printed with walls</span><b id="o_cwalls"></b><input type="range" id="cwalls" min="1" max="6" step="1" value="2"></label>
+        <label><span>line width</span><b id="o_cline"></b><input type="range" id="cline" min="0.3" max="0.8" step="0.01" value="0.45"></label>
+        <label><span>within / across layer strength (GUESS)</span><b id="o_ratio"></b><input type="range" id="ratio" min="1" max="4" step="0.1" value="1.5"></label>
+        <label><span>modulus E (GUESS)</span><b id="o_E"></b><input type="range" id="E" min="0.5" max="3" step="0.1" value="2.0"></label>
+        <label><span>fit off-centre (of the clearance)</span><b id="o_off"></b><input type="range" id="off" min="0" max="100" step="5" value="0"></label>
+      </div>
+  </details>
+
+  <details class="notes">
+    <summary>More info</summary>
+    <ul>
+      <li><b>Strength</b> comes from the recorded snaps. Each is a known torque that broke a known printed feature, and that feature's sliced section gives the across-layer strength it implies. <i>Fixture hub pins</i>: Ø1.5 posts, one perimeter and a dot, four on the horn's 12 mm circle, sheared one layer above the base under cyclic 0.1–0.2 N·m (2026-09-26; 0.10 taken). <i>Righting cross lugs</i>: the hollow as-built cross, at the torque and walls set under Strength assumptions. The default is the worst case, the lower of the two. Within-layer strength is that times the ratio slider (a GUESS).</li>
+      <li><b>Force per bearing tooth:</b> F = T / (k · r), r the middle of the contact band, k the teeth bearing. With 0.15 mm clearance a side and print error, two bearing first is the realistic case.</li>
+      <li><b>What gives:</b> every tooth is checked for bending and for shear at its root, and both are listed. Lugs do both across the layers; spline teeth and dogs do both within the layers. A long tooth fails in bending, a stubby one in shear: shear over bending is about root width / (4 × lever). Shear is the peak, 1.5 × force / root area. No shear strength is recorded, so shear gets the same strength as bending in that plane, which is likely generous. A stub or cup twists where it joins the journal, across one layer. Every section is measured off the sliced layer: walls count fully, infill at its fraction, gaps not at all. So a geometry the walls don't fill is weaker than its outline: three walls on a 2.4 mm lug leave its middle 0.6 mm empty.</li>
+      <li><b>Giant Phillips:</b> the screw heads sink into the hub's floor, as in the cup. On the floor stands a cross whose four inside corners are the heads' columns, so the screwdriver still reaches them. The crank caps it with a round post down each head column, joined by a rim outside the arm tips. Each side's root is found by scanning sections across its tooth, from where the tooth starts to where the force acts: the arm from the core out, the post from the force out to the rim. Moving the arm tip trades between them: longer arms make longer posts and a thinner rim. Posts about Ø3.4 need about 4 walls to print solid.</li>
+      <li><b>Break torque</b> = T × strength / stress, mode by mode; the lowest gives first.</li>
+      <li><b>Wind-up</b> is the crank's turn against the horn at the chosen torque. <b>Elastic:</b> each bearing tooth as a cantilever, bending plus shear, at the same arm and sliced section as its stress, divided by its radius; for a stub or cup, plus its twist over the drive's height. E is a GUESS (about 2 GPa is a typical datasheet figure; a print's is lower and differs across and along layers, which this does not split). <b>Play:</b> the clearance at the contact radius, each way. A fit printed off-centre by a fraction of the clearance gives more play one way than the other, so the same torque winds the crank further in one direction. The model is otherwise symmetric: a direction difference needs that, or teeth that bear differently each way.</li>
+      <li><b>Cup spline</b> swaps the screws to the other side of the drive: the hub is a floor with the M2 heads sunk in it, and the drive is a cup on top whose teeth sit just outside the screw circle. Put the hub on the horn first, then the crank in. The crank's end is a plain spline with nothing cut out, so it can be as big as the journal; the hub grows a little taller (the floor) and wider (the cup wall).</li>
+      <li><b>Walls to the counterbores</b> are measured from the socket or male outline to the counterbore (Ø3.7, the top 1.8 mm of the hub). The minimum is the house <code>min_wall</code>, 1.0 mm (two perimeters).</li>
+      <li><b>The slicer is rudimentary.</b> The crank through its drive; the hub at its socket face through the counterbores (its thinnest layer). Fixed-width beads: wall k fills the band k to k+1 line widths in from the edge, but a second or later wall is a loop and only goes where the part is at least 2 (k+1) line widths thick; a band it can't fill, and anything a bead can't reach, is a <b>gap</b>. Past the walls is the infill area, shaded, not patterned. A variable-width perimeter generator (Arachne) fills some of what shows as gaps. The nozzle bounds the line width to 1.0–1.5× its size, a rule of thumb, not a slicer's limit.</li>
+      <li><b>Engaged depth</b> is set in layers: depth = layers × layer height, so a thicker layer makes the same layer count deeper. It sets the stresses, the hub's socket depth (plus the 0.5 tip gap) and the 3D heights. The calibration cross keeps its as-built 2.8 mm.</li>
+      <li><b>Suggested designs</b> are a few starting points: the as-built cross reprinted solid, the rebuild as is and with a shorter engagement, the dogs, the ring. "Tag this design" adds your own beside them. Every row is re-scored live under the current strength calibration, so all are judged the same way. The high score counts designs that clear the counterbores and keep the crank journal to Ø18, the rebuild's size. Your tags live in this browser for this page's address; "copy yours as JSON" puts them on the clipboard to keep.</li>
+      <li><b>Corner radius</b> rounds every profile in plan, outside and inside corners alike (an opening then a closing by that radius), the way the printed part comes out and the CAD fillets would. 0 is the generated sharp outline.</li>
+      <li><b>Clearance:</b> 0.15 mm a side is the steering coupling's, a GUESS until a fit test print.</li>
+      <li>Torques: XC330 rated stall 0.80 N·m at 12 V (momentary); the performance graph's line 0.586; the current law at the lifts' 750 mA stall; the rear spline's ceiling is the XC430's 1.6 N·m stall through the 3:1 belt. Sources: <code>config/bike_params.yaml</code> servos, <code>config/cad/servo_mounts.yaml</code>, <code>steering_cad.yaml</code>, <code>righting_cad.yaml</code>, <code>drive_cad.yaml</code>.</li>
+    </ul>
+  </details>
+</div>
+
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const PCD = D.horn.pcd / 2, CBR = D.hub.cb_d / 2, SHR = D.hub.shank_d / 2, HOLER = D.horn.hole_d / 2;
+const MINW = D.min_wall, C = D.coupling, S = D.spline;
+const SCREWS = Array.from({length: D.horn.hole_n}, (_, i) => {
+  const a = i * 2 * Math.PI / D.horn.hole_n; return [PCD * Math.cos(a), PCD * Math.sin(a)];
+});
+const deg = Math.PI / 180;
+const f = (x, d = 2) => Number.isFinite(x) ? x.toFixed(d) : "—";
+const $ = id => document.getElementById(id);
+
+// ---------------------------------------------------------------- options
+const SL = {
+  R:     ["drive radius (journal)", 4, 14, 0.1, "mm"],
+  r0:    ["lug inner radius", 2, 8, 0.05, "mm"],
+  w:     ["lug width", 1.2, 4, 0.05, "mm"],
+  clr:   ["clearance a side", 0, 0.5, 0.01, "mm"],
+  nl:    ["engaged layers", 3, 40, 1, ""],
+  wall:  ["wall over the counterbores", 0.6, 3, 0.05, "mm"],
+  n:     ["lobes", 3, 10, 1, ""],
+  ro:    ["lobe tip radius", 3, 9, 0.05, "mm"],
+  ri:    ["lobe root radius", 2, 8, 0.05, "mm"],
+  lobe:  ["lobe width", 10, 60, 1, "°"],
+  phase: ["first lobe at", 0, 90, 1, "°"],
+  h:     ["tooth height", 0.6, 3, 0.05, "mm"],
+  cup:   ["cup wall", 1, 4, 0.1, "mm"],
+  acc:   ["teeth clear of the counterbores", 0, 2, 0.05, "mm"],
+  fr:    ["corner radius", 0, 1, 0.05, "mm"],
+  tip:   ["cross arm tip radius", 4, 10, 0.05, "mm"],
+  hc:    ["clear round each head", 0, 1.5, 0.05, "mm"],
+};
+const KINDS = {
+  cross: ["R", "r0", "w", "clr", "nl", "fr"],
+  dogs: ["R", "wall", "clr", "nl", "fr"],
+  spline: ["n", "ro", "ri", "lobe", "phase", "clr", "nl", "fr"],
+  ring: ["n", "wall", "h", "lobe", "phase", "clr", "nl", "cup", "fr"],
+  cup: ["n", "acc", "h", "lobe", "phase", "clr", "nl", "cup", "fr"],
+  phillips: ["R", "tip", "hc", "clr", "nl", "fr"],
+};
+const FR = 0.2;
+const PRESETS = [
+  {kind: "cross", name: "Righting cross, as built (Ø14)",
+   desc: "Four lugs on the crank's journal end, at 45° between the screws, into the hub's cross socket. This is what broke.",
+   p: {R: D.righting.journal_r, r0: D.righting.lug_r0, w: C.lug_w, clr: C.clr, L: C.engaged, fr: FR}},
+  {kind: "cross", name: "Steering cross (Ø18)",
+   desc: "The headset upper's lugs: out to r 9, starting outside the central 6-32 nut pocket.",
+   p: {R: D.steering.upper_r, r0: D.steering.lug_r0, w: C.lug_w, clr: C.clr, L: C.engaged, fr: FR}},
+  {kind: "cross", name: "Cross at Ø18, no centre nut (the rebuild)",
+   desc: "The rebuild: the righting crank at the steering's diameter. With no nut in the middle, the lugs can start at the righting's r 3.1.",
+   p: {R: D.steering.upper_r, r0: D.righting.lug_r0, w: C.lug_w, clr: C.clr, L: C.engaged, fr: FR}},
+  {kind: "dogs", name: "Screw-boss dogs (Ø14)",
+   desc: "The crank's end is a disc with four scallops; the hub keeps a boss round each screw, and the bosses are the dogs. The lobes are fat wedges on a solid core, not posts.",
+   p: {R: D.righting.journal_r, wall: MINW, clr: C.clr, L: C.engaged, fr: FR}},
+  {kind: "dogs", name: "Screw-boss dogs (Ø18)",
+   desc: "The same at the rebuild's diameter. The lobes only join into a ring past r 9 (screw circle + boss + clearance), so at Ø18 they are still four wedges, just longer; the hub has to grow to keep a rim.",
+   p: {R: D.steering.upper_r, wall: MINW, clr: C.clr, L: C.engaged, fr: FR}},
+  {kind: "spline", name: "HC-802 rear spline (config 5), as is",
+   desc: "The rear wheel's 5-lobe spline at its own size, as a male on the crank into a female in the hub. It lands right on the screw circle.",
+   p: {n: S.n, ro: S.ro, ri: S.ri, lobe: S.lobe_deg, phase: 90, clr: C.clr, L: S.length, fr: FR}},
+  {kind: "ring", name: "Ring spline outside the screws",
+   desc: "A splined island on the hub, over the counterbores, into a splined cup on the crank. The teeth sit outside the screws, but the crank's journal gets big.",
+   p: {n: 6, wall: MINW, h: 1.5, lobe: 30, phase: 90, clr: C.clr, L: 3.0, cup: 2.0, fr: FR}},
+  {kind: "cup", name: "Cup spline, screws under its floor (Ø18)",
+   desc: "The screws swapped below the drive: their heads sink into the hub's floor, and the drive is a cup on top with its teeth outside the screw circle. The crank's end is a plain Ø18 spline, nothing cut out for the screws.",
+   p: {n: 8, acc: 0.15, h: 1.0, lobe: 22, phase: 22.5, clr: C.clr, L: C.engaged, cup: 2.0, fr: FR}},
+  {kind: "phillips", name: "Giant Phillips, screws under its floor (Ø18)",
+   desc: "The heads sink into the hub's floor; on top stands a cross whose inside corners are the screw heads' columns. The crank caps it: a round post down each head column, joined by a rim outside the cross's arm tips.",
+   p: {R: D.steering.upper_r, tip: 6.8, hc: 0.15, clr: C.clr, L: C.engaged, fr: FR}},
+  {kind: "phillips", name: "Giant Phillips, screws under its floor (Ø14)",
+   desc: "The same at the as-built journal: the rim cuts the posts off at r 7, so they are shorter than the head columns.",
+   p: {R: D.righting.journal_r, tip: 6.0, hc: 0.15, clr: C.clr, L: C.engaged, fr: FR}},
+];
+const TORQ = [
+  ["XC330 rated stall, 0.80 N·m", D.torque.xc330_rated],
+  [`XC330 at the lifts' 750 mA, ${f(D.torque.xc330_750ma)} N·m`, D.torque.xc330_750ma],
+  [`XC330 graph line, ${f(D.torque.xc330_graph, 3)} N·m`, D.torque.xc330_graph],
+  [`rear spline's ceiling (XC430 / 3), ${f(D.torque.rear_spline)} N·m`, D.torque.rear_spline],
+  ["design target, 1.0 N·m", 1.0],
+];
+const REFS = [["750 mA", D.torque.xc330_750ma], ["rated 0.80", D.torque.xc330_rated]];
+
+// ---------------------------------------------------------------- 2D primitives
+function circ(cx, cy, r) {
+  return `M${cx + r},${cy}a${r},${r} 0 1,0 ${-2 * r},0a${r},${r} 0 1,0 ${2 * r},0Z`;
+}
+function poly(pts) { return "M" + pts.map(p => p[0].toFixed(4) + "," + p[1].toFixed(4)).join("L") + "Z"; }
+function barPts(a, r0, r1, hw) {
+  const c = Math.cos(a), s = Math.sin(a), nx = -s, ny = c;
+  return [[r0 * c + hw * nx, r0 * s + hw * ny], [r1 * c + hw * nx, r1 * s + hw * ny],
+          [r1 * c - hw * nx, r1 * s - hw * ny], [r0 * c - hw * nx, r0 * s - hw * ny]];
+}
+function lobePts(n, ro, ri, lobe, phase, seg = 24) {
+  const pts = [], step = 2 * Math.PI / n, h = Math.min(lobe, step * 0.999) / 2;
+  for (let k = 0; k < n; k++) {
+    const a = phase + k * step;
+    for (let j = 0; j <= seg; j++) { const t = a - h + 2 * h * j / seg; pts.push([ro * Math.cos(t), ro * Math.sin(t)]); }
+    for (let j = 0; j <= seg; j++) { const t = a + h + (step - 2 * h) * j / seg; pts.push([ri * Math.cos(t), ri * Math.sin(t)]); }
+  }
+  return pts;
+}
+function segDist(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+  let t = L2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+function wallTo(pts) {
+  let m = Infinity;
+  for (let i = 0; i < pts.length; i++)
+    for (const s of SCREWS) m = Math.min(m, segDist(s, pts[i], pts[(i + 1) % pts.length]) - CBR);
+  return m;
+}
+const arcPts = (r, a0, a1, n = 24) => Array.from({length: n + 1}, (_, i) => {
+  const t = a0 + (a1 - a0) * i / n; return [r * Math.cos(t), r * Math.sin(t)];
+});
+
+// ---------------------------------------------------------------- the drive: profiles and loads
+// Profiles are {add, sub, plus, sub2} path lists; z layers (mm, the horn face at 0):
+//   hub   base [0, H-S]  socket [H-S, H-cb]  top [H-cb, H]
+//   crank drive [H-L, H+gap]  body [H+gap, H+gap+4]
+// Load "spots" are, per tooth that bears: {force: [x, y, angle], root: [points], what}.
+function build(kind, p) {
+  const g = {kind, p, holes: SCREWS.map(([x, y]) => circ(x, y, SHR)), cbs: SCREWS.map(([x, y]) => circ(x, y, CBR))};
+  g.S = p.L + C.tip_gap;
+  g.H = Math.max(D.hub.thickness, g.S + 1.0);
+  g.gap = C.hub_gap;
+  let hubR = D.hub.r, sock = [], plus = [], hubOuter = null, drive = {add: [], sub: []}, body = [];
+  const teeth = [];
+  if (kind === "cross") {
+    const hw = p.w / 2, r1 = Math.sqrt(Math.max(p.R ** 2 - hw ** 2, 0)) - 0.1, s0 = Math.max(p.r0 - 0.3, 0.5);
+    for (let i = 0; i < 4; i++) {
+      const a = (45 + 90 * i) * deg, lug = barPts(a, p.r0, r1, hw);
+      drive.add.push(poly(lug));
+      sock.push(poly(barPts(a, s0, hubR + 1, hw + p.clr)));
+      teeth.push({a, poly: lug, rm: (p.r0 + r1) / 2, flank: hw});
+    }
+    body = [circ(0, 0, p.R)];
+    Object.assign(g, {wall: PCD * Math.sin(45 * deg) - CBR - hw - p.clr, journal: 2 * p.R, n: 4,
+                      t: r1 - p.r0, rm: (p.r0 + r1) / 2, lugW: p.w});
+  } else if (kind === "dogs") {
+    const rsf = CBR + p.wall, rsm = rsf + p.clr, rcore = PCD - rsm;
+    hubR = Math.max(D.hub.r, p.R + p.clr + MINW);
+    sock = [circ(0, 0, p.R + p.clr)];
+    plus = SCREWS.map(([x, y]) => circ(x, y, rsf));
+    drive.add = [circ(0, 0, p.R)]; drive.sub = SCREWS.map(([x, y]) => circ(x, y, rsm));
+    body = [circ(0, 0, p.R)];
+    for (let i = 0; i < 4; i++) {
+      const a = (45 + 90 * i) * deg;
+      teeth.push({a, rm: PCD, flank: 45 * deg * PCD, root: arcPts(rcore, a - 45 * deg, a + 45 * deg)});
+    }
+    Object.assign(g, {wall: p.wall, journal: 2 * p.R, n: 4, rm: PCD, rcore, rsm, rsf,
+      flankH: Math.min(2 * rsf, p.R - (PCD - rsf))});
+  } else if (kind === "spline") {
+    const ph = p.phase * deg, lobe = p.lobe * deg;
+    const fem = lobePts(p.n, p.ro + p.clr, p.ri + p.clr, lobe + 2 * p.clr / p.ro, ph);
+    sock = [poly(fem)];
+    drive.add = [poly(lobePts(p.n, p.ro, p.ri, lobe, ph))];
+    hubR = Math.max(D.hub.r, p.ro + p.clr + MINW);
+    body = [circ(0, 0, Math.max(p.ro + 1, D.righting.journal_r))];
+    for (let i = 0; i < p.n; i++) {
+      const a = ph + i * 2 * Math.PI / p.n;
+      teeth.push({a, rm: (p.ro + p.ri) / 2, flank: lobe / 2 * (p.ro + p.ri) / 2,
+                  root: arcPts(p.ri, a - lobe / 2, a + lobe / 2)});
+    }
+    Object.assign(g, {wall: wallTo(fem), journal: 2 * Math.max(p.ro + 1, D.righting.journal_r), n: p.n,
+                      rm: (p.ro + p.ri) / 2, t: p.ro - p.ri});
+  } else if (kind === "ring") {
+    const ph = p.phase * deg, lobe = p.lobe * deg, ri = PCD + CBR + p.wall, ro = ri + p.h;
+    const fem = lobePts(p.n, ro + p.clr, ri + p.clr, lobe + 2 * p.clr / ro, ph);
+    const cupR = ro + p.clr + p.cup;
+    hubOuter = poly(lobePts(p.n, ro, ri, lobe, ph)); hubR = ro;
+    drive.add = [circ(0, 0, cupR)]; drive.sub = [poly(fem)];
+    body = [circ(0, 0, cupR)];
+    for (let i = 0; i < p.n; i++) {
+      const a = ph + i * 2 * Math.PI / p.n;
+      teeth.push({a, rm: (ro + ri) / 2, flank: lobe / 2 * (ro + ri) / 2, root: arcPts(ri, a - lobe / 2, a + lobe / 2)});
+    }
+    Object.assign(g, {wall: p.wall, journal: 2 * cupR, n: p.n, rm: (ro + ri) / 2, t: p.h, ri, ro, cupR});
+  } else if (kind === "cup") {
+    // the screws go in first, their heads sunk in a floor; the drive is a cup on top of that
+    // floor, so nothing in the drive layer has to dodge them
+    const ph = p.phase * deg, lobe = p.lobe * deg, ri = PCD + CBR + p.acc, ro = ri + p.h;
+    const cav = lobePts(p.n, ro + p.clr, ri + p.clr, lobe + 2 * p.clr / ro, ph);
+    hubR = ro + p.clr + p.cup;
+    sock = [poly(cav)];
+    drive.add = [poly(lobePts(p.n, ro, ri, lobe, ph))];
+    body = [circ(0, 0, ro)];
+    for (let i = 0; i < p.n; i++) {
+      const a = ph + i * 2 * Math.PI / p.n;
+      teeth.push({a, rm: (ro + ri) / 2, flank: lobe / 2 * (ro + ri) / 2, root: arcPts(ri, a - lobe / 2, a + lobe / 2)});
+    }
+    Object.assign(g, {wall: p.acc + p.clr, journal: 2 * ro, n: p.n, rm: (ro + ri) / 2, t: p.h, ri, ro, cupR: hubR});
+    g.H = D.hub.thickness + g.S;
+  }
+  if (kind === "phillips") {
+    // the hub: a cross on the floor, its inside corners the screw heads' columns. The crank:
+    // a post down each column, joined by a rim outside the arm tips (cut off at R).
+    const hr = CBR + p.hc, rim = p.tip + p.clr, pr = hr - p.clr;
+    hubR = Math.max(D.hub.r, p.R);
+    // each head's column, widened outward by the two lines from the axis tangent to it: the
+    // flanks are radial, so they push tangentially and nothing wedges. A smaller `rho` (the
+    // crank's post, hr - clr) moves each flank in by the clearance, still parallel; the post
+    // is cut off at the rim's outside, R.
+    const beta = Math.asin(Math.min(0.999, hr / PCD));
+    const column = ([x, y], rho, rmax) => {
+      const phi = Math.atan2(y, x), out = [];
+      const flank = (sg, t) => {            // a point t along side sg's flank, screw on +x
+        const nx = Math.sin(beta), ny = -sg * Math.cos(beta);
+        const tx = PCD - rho * nx, ty = -rho * ny;
+        return [tx + t * Math.cos(beta), ty + sg * t * Math.sin(beta)];
+      };
+      for (let k = 12; k >= 0; k--) out.push(flank(1, 12 * k / 12));
+      const a0 = Math.PI / 2 + beta, a1 = 3 * Math.PI / 2 - beta;
+      for (let k = 1; k < 24; k++) { const t = a0 + (a1 - a0) * k / 24; out.push([PCD + rho * Math.cos(t), rho * Math.sin(t)]); }
+      for (let k = 0; k <= 12; k++) out.push(flank(-1, 12 * k / 12));
+      return poly(out.map(([u, v]) => {
+        const r = Math.hypot(u, v), sc = r > rmax ? rmax / r : 1;
+        return [(u * Math.cos(phi) - v * Math.sin(phi)) * sc, (u * Math.sin(phi) + v * Math.cos(phi)) * sc];
+      }));
+    };
+    g.cross = {add: [circ(0, 0, p.tip)], sub: [], plus: [], sub2: SCREWS.map(c => column(c, hr, 30))};
+    drive.add = [circ(0, 0, p.R)]; drive.sub = [circ(0, 0, rim)]; drive.plus = SCREWS.map(c => column(c, pr, p.R));
+    body = [circ(0, 0, p.R)];
+    const half = 45 * deg - Math.asin(Math.min(1, hr / PCD));
+    for (let i = 0; i < 4; i++) {
+      const a = (45 + 90 * i) * deg;
+      teeth.push({a, rm: PCD, flank: half * PCD});
+    }
+    // the post bears on the arm's flank no further out than the arm reaches
+    const rf = Math.min(PCD, p.tip - 0.2);
+    for (const t of teeth) { t.rm = rf; t.flank = half * rf; }
+    Object.assign(g, {wall: p.hc, journal: 2 * p.R, n: 4, rm: rf, hr, rimR: rim, cupR: PCD - hr});
+    g.H = D.hub.thickness + g.S;
+  }
+  hubOuter = hubOuter || circ(0, 0, hubR);
+  g.hubR = hubR;
+  g.teeth = teeth;
+  const cb = D.hub.cb_depth;
+  if (kind === "cup" || kind === "phillips") {
+    const F = D.hub.thickness;
+    g.prof = {
+      hubBase: {add: [hubOuter], sub: [], plus: [], sub2: g.holes},
+      hubFloor: {add: [hubOuter], sub: [], plus: [], sub2: g.cbs},
+      hubCup: {add: [hubOuter], sub: sock, plus: [], sub2: []},
+    };
+    if (kind === "phillips") g.prof.hubCup = g.cross;
+    g.prof.hubSlice = g.prof.hubCup;
+    g.hubStack = [["hubBase", 0, F - cb], ["hubFloor", F - cb, F], ["hubCup", F, g.H]];
+  } else {
+    g.prof = {
+      hubBase: {add: [hubOuter], sub: [], plus: [], sub2: g.holes},
+      hubSock: {add: [hubOuter], sub: sock, plus, sub2: g.holes},
+      hubTop: {add: [hubOuter], sub: sock, plus, sub2: g.cbs},
+    };
+    g.prof.hubSlice = g.prof.hubTop;
+    g.hubStack = [["hubBase", 0, g.H - g.S], ["hubSock", g.H - g.S, g.H - cb], ["hubTop", g.H - cb, g.H]];
+  }
+  g.prof.drive = {add: drive.add, sub: drive.sub, plus: drive.plus || [], sub2: []};
+  g.prof.body = {add: body, sub: [], plus: [], sub2: []};
+  return g;
+}
+
+// stresses per N m, hollowed by the print settings `pr` = {e (wall band), phi (infill)}
+// What gives, per N m. Every section is measured off the sliced layer (`rs`, rasterParts):
+// walls count fully, infill at its fraction, gaps and voids not at all.
+function modes(g, rs, kmode, E) {
+  const p = g.p, k = kmode === "all" ? g.n : Math.min(2, g.n), F = 1000 / (k * g.rm);   // N per N m
+  E = E || 2000; const G = E / (2 * 1.35);          // MPa; Poisson 0.35
+  const tilt = (arm, I, A) => (F * arm ** 3 / (3 * E * I) + F * arm / (G * A)) / g.rm;
+  const out = [];
+  let comp = 0;
+  if (g.kind === "phillips") {
+    // scan each tooth's sections from where it starts to where the force acts; the worst is its root
+    const L = p.L;
+    const scan = (W, a, r0, r1, lever, who, off) => {
+      let b = null, sh = null;
+      for (let r = r0; r <= r1 + 1e-9; r += 0.05) {
+        const sc = secArc(rs, W, r, a - 45 * deg, a + 45 * deg);
+        if (sc.Aper < 0.05) continue;
+        const arm = lever(r), sg = F * arm * sc.c / (L * sc.Iper), ss = 1.5 * F / (L * sc.Aper);
+        if (!b || sg > b.sg) b = {sc, r, arm, sg, who, off};
+        if (!sh || ss > sh.sh) sh = {sc, r, sh: ss, who, off};
+      }
+      return {b, sh};
+    };
+    const arms = [], posts = [];
+    for (const t of g.teeth) {
+      // the hub's arm: from the core (where the head columns start) out to the screw circle
+      arms.push(scan(rs.hub.W, t.a, PCD - g.hr, g.rm - 0.2, r => g.rm - r, "hub arm root", 0));
+      // the crank's post: from the screw circle out to the rim
+      posts.push(scan(rs.crank.W, t.a - 45 * deg, g.rm, g.rimR + 0.1, r => r - g.rm, "crank post root", -45 * deg));
+    }
+    const all = arms.concat(posts);
+    const wb = all.map(x => x.b).filter(Boolean).reduce((x, y) => (y.sg > x.sg ? y : x));
+    const ws = all.map(x => x.sh).filter(Boolean).reduce((x, y) => (y.sh > x.sh ? y : x));
+    const nick = w => w.replace(" root", "");
+    const at = q => ({r: q.r, off: q.off, lo: q.sc.lo, hi: q.sc.hi});
+    out.push({id: "tooth", what: wb.who + ", bending within layers", short: nick(wb.who) + " bend", dir: "within", s: wb.sg, ...at(wb)});
+    out.push({id: "toothshear", what: ws.who + ", shear within layers", short: nick(ws.who) + " shear", dir: "within", s: ws.sh, ...at(ws)});
+    const pol = secPolar(rs, rs.crank.W), hp = secPolar(rs, rs.hub.W);
+    out.push({id: "twist", what: "crank's rim, twist across a layer", short: "rim twist", dir: "shear", s: 1000 * pol.c / pol.J});
+    out.push({id: "cuptwist", what: "hub cross's root, twist across a layer", short: "cross twist", dir: "shear", s: 1000 * hp.c / hp.J});
+    comp = tilt(wb.arm, L * wb.sc.Iper, L * wb.sc.Aper) + 1000 * (L + g.gap) / (G * pol.J);
+  } else if (g.kind === "cross") {
+    const arm = g.gap + p.L / 2, hw = p.w / 2, r1 = Math.sqrt(Math.max(p.R ** 2 - hw ** 2, 0)) - 0.1;
+    // the weakest of the four lugs, as sliced
+    let worst = null, sh = 0;
+    for (const t of g.teeth) {
+      const sc = secBar(rs, rs.crank.W, t.a, p.r0, r1, hw);
+      const sg = F * arm * sc.c / sc.I;
+      sh = Math.max(sh, 1.5 * F / sc.A);         // peak shear across the root, 1.5 x the mean
+      if (!worst || sg > worst.sg) worst = {...sc, sg};
+    }
+    // bending first: the lug calibration reads out[0]
+    out.push({id: "lug", what: "lug root, bending across layers", short: "lug bend", dir: "across", s: worst.sg});
+    out.push({id: "lugshear", what: "lug root, shear across a layer", short: "lug shear", dir: "shear", s: sh});
+    comp = tilt(arm, worst.I, worst.A);
+  } else {
+    const L = p.L, d = r => Math.min(0.25, 0.25 * r);
+    let cands = [];
+    const step = 2 * Math.PI / g.n;
+    for (const t of g.teeth) {
+      if (g.kind === "dogs") {
+        cands.push({who: "lobe root", sc: secArc(rs, rs.crank.W, g.rcore + d(g.rsm), t.a - 45 * deg, t.a + 45 * deg), arm: g.rsm});
+      } else {
+        const lobe = p.lobe * deg, ring = g.kind === "ring", cup = g.kind === "cup";
+        const ri = ring || cup ? g.ri : p.ri, ro = ring || cup ? g.ro : p.ro, rt = ro + p.clr, h = ro - ri;
+        const male = secArc(rs, ring ? rs.hub.W : rs.crank.W, ri + d(h), t.a - lobe / 2, t.a + lobe / 2);
+        const gapH = (step - lobe) / 2 - p.clr / rt;
+        const fem = secArc(rs, ring ? rs.crank.W : rs.hub.W, rt - d(h), t.a + step / 2 - gapH, t.a + step / 2 + gapH);
+        cands.push({who: ring ? "hub tooth root" : cup ? "crank tooth root" : "crank lobe root", sc: male, arm: h / 2});
+        cands.push({who: ring ? "crank tooth root" : cup ? "cup tooth root" : "hub tooth root", sc: fem, arm: h / 2});
+      }
+    }
+    for (const c of cands) { c.sg = F * c.arm * c.sc.c / (L * c.sc.Iper); c.sh = 1.5 * F / (L * c.sc.Aper); }
+    const w = cands.reduce((a, b) => (b.sg > a.sg ? b : a));
+    const ws = cands.reduce((a, b) => (b.sh > a.sh ? b : a));
+    const nick = who => who.replace(" root", "");
+    out.push({id: "tooth", what: w.who + ", bending within layers", short: nick(w.who) + " bend", dir: "within", s: w.sg, who: w.who});
+    // shear within the layer: no shear strength is recorded, so it gets the within-layer one
+    out.push({id: "toothshear", what: ws.who + ", shear within layers", short: nick(ws.who) + " shear", dir: "within", s: ws.sh, who: ws.who});
+    // the crank's drive joins its journal across one layer: the whole sliced section twists
+    const pol = secPolar(rs, rs.crank.W);
+    out.push({id: "twist", what: "drive's root, twist across a layer", short: "root twist", dir: "shear", s: 1000 * pol.c / pol.J});
+    if (g.kind === "cup") {      // the cup's wall joins its floor across a layer too
+      const hp = secPolar(rs, rs.hub.W);
+      out.push({id: "cuptwist", what: "cup's root, twist across a layer", short: "cup twist", dir: "shear", s: 1000 * hp.c / hp.J});
+    }
+    comp = tilt(w.arm, L * w.sc.Iper, L * w.sc.Aper) + 1000 * (L + g.gap) / (G * pol.J);
+  }
+  g.comp = comp;     // rad per N m
+  return out;
+}
+
+// sections off a weight raster (mm, mm^2, mm^4)
+function wAt(rs, W, x, y) {
+  const i = Math.floor((rs.span + x) / rs.res), j = Math.floor((rs.span - y) / rs.res);
+  return i < 0 || j < 0 || i >= rs.N || j >= rs.N ? 0 : W[j * rs.N + i];
+}
+// a lug's footprint: bending across s (the tangential direction)
+function secBar(rs, W, a, r0, r1, hw) {
+  const c = Math.cos(a), sn = Math.sin(a), res = rs.res, m = res;
+  const pts = barPts(a, r0 - m, r1 + m, hw + m);
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+  const i0 = Math.max(0, Math.floor((rs.span + Math.min(...xs)) / res)), i1 = Math.min(rs.N - 1, Math.ceil((rs.span + Math.max(...xs)) / res));
+  const j0 = Math.max(0, Math.floor((rs.span - Math.max(...ys)) / res)), j1 = Math.min(rs.N - 1, Math.ceil((rs.span - Math.min(...ys)) / res));
+  let S0 = 0, S1 = 0, S2 = 0, lo = Infinity, hi = -Infinity;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const wv = W[j * rs.N + i]; if (!wv) continue;
+    const x = -rs.span + (i + 0.5) * res, y = rs.span - (j + 0.5) * res;
+    const u = x * c + y * sn, sv = -x * sn + y * c;
+    if (u < r0 - m || u > r1 + m || Math.abs(sv) > hw + m) continue;
+    S0 += wv; S1 += wv * sv; S2 += wv * sv * sv; lo = Math.min(lo, sv); hi = Math.max(hi, sv);
+  }
+  const A = S0 * res * res, sb = S0 ? S1 / S0 : 0;
+  const I = Math.max((S2 - S0 * sb * sb) * res * res + A * res * res / 12, 1e-9);
+  return {I, A: Math.max(A, 1e-9), c: Math.max(hi - sb, sb - lo) + res / 2};
+}
+// a tooth's root: the arc across it, per mm of engaged length
+function secArc(rs, W, r, a0, a1) {
+  const len = r * (a1 - a0), n = Math.max(8, Math.ceil(len / (rs.res / 2))), ds = len / n;
+  let S0 = 0, S1 = 0, S2 = 0, lo = Infinity, hi = -Infinity;
+  for (let q = 0; q < n; q++) {
+    const sv = -len / 2 + (q + 0.5) * ds, t = (a0 + a1) / 2 + sv / r, wv = wAt(rs, W, r * Math.cos(t), r * Math.sin(t));
+    if (!wv) continue;
+    S0 += wv; S1 += wv * sv; S2 += wv * sv * sv; lo = Math.min(lo, sv); hi = Math.max(hi, sv);
+  }
+  const Aper = S0 * ds, sb = S0 ? S1 / S0 : 0;
+  return {Iper: Math.max((S2 - S0 * sb * sb) * ds, 1e-9), Aper: Math.max(Aper, 1e-9), c: Math.max(hi - sb, sb - lo, ds) + ds / 2, lo, hi};
+}
+// the whole section twisting about the axis
+function secPolar(rs, W) {
+  let J = 0, c = 0; const res = rs.res, a = res * res;
+  for (let j = 0; j < rs.N; j++) for (let i = 0; i < rs.N; i++) {
+    const wv = W[j * rs.N + i]; if (!wv) continue;
+    const x = -rs.span + (i + 0.5) * res, y = rs.span - (j + 0.5) * res, r2 = x * x + y * y;
+    J += wv * r2 * a; if (r2 > c * c) c = Math.sqrt(r2);
+  }
+  return {J: Math.max(J, 1e-9), c: c + res / 2};
+}
+
+// ---------------------------------------------------------------- raster tools
+function edt1d(f, n, d, v, z) {
+  let k = 0; v[0] = 0; z[0] = -Infinity; z[1] = Infinity;
+  for (let q = 1; q < n; q++) {
+    let s;
+    while (true) {
+      const p = v[k];
+      s = ((f[q] + q * q) - (f[p] + p * p)) / (2 * q - 2 * p);
+      if (s <= z[k]) { k--; if (k < 0) { k = 0; break; } } else break;
+    }
+    k++; v[k] = q; z[k] = s; z[k + 1] = Infinity;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const p = v[k]; d[q] = (q - p) * (q - p) + f[p]; }
+}
+// squared distance (pixels) to the nearest pixel where `zero` is set
+function edt(N, zero) {
+  const BIG = 1e12, g = new Float64Array(N * N);
+  for (let i = 0; i < N * N; i++) g[i] = zero[i] ? 0 : BIG;
+  const f = new Float64Array(N), d = new Float64Array(N), v = new Int32Array(N), z = new Float64Array(N + 1);
+  for (let x = 0; x < N; x++) {
+    for (let y = 0; y < N; y++) f[y] = g[y * N + x];
+    edt1d(f, N, d, v, z);
+    for (let y = 0; y < N; y++) g[y * N + x] = d[y];
+  }
+  for (let y = 0; y < N; y++) {
+    const o = y * N;
+    for (let x = 0; x < N; x++) f[x] = g[o + x];
+    edt1d(f, N, d, v, z);
+    for (let x = 0; x < N; x++) g[o + x] = d[x];
+  }
+  return g;
+}
+const not = m => { const o = new Uint8Array(m.length); for (let i = 0; i < m.length; i++) o[i] = m[i] ? 0 : 1; return o; };
+// round every corner by r: an opening (outside corners) then a closing (inside ones)
+function roundMask(m, N, rpx) {
+  if (rpx < 0.75) return m;
+  const r2 = rpx * rpx, n = N * N;
+  let d = edt(N, not(m)), t = new Uint8Array(n);
+  for (let i = 0; i < n; i++) t[i] = d[i] > r2 ? 1 : 0;
+  d = edt(N, t); const op = new Uint8Array(n);
+  for (let i = 0; i < n; i++) op[i] = d[i] <= r2 ? 1 : 0;
+  d = edt(N, op); const dil = new Uint8Array(n);
+  for (let i = 0; i < n; i++) dil[i] = d[i] <= r2 ? 1 : 0;
+  d = edt(N, not(dil)); const cl = new Uint8Array(n);
+  for (let i = 0; i < n; i++) cl[i] = d[i] > r2 ? 1 : 0;
+  return cl;
+}
+function profMask(N, res, span, pf) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = N;
+  const cx = cv.getContext("2d");
+  cx.setTransform(1 / res, 0, 0, -1 / res, span / res, span / res);
+  cx.fillStyle = "#fff";
+  for (const d of pf.add) cx.fill(new Path2D(d));
+  cx.globalCompositeOperation = "destination-out";
+  for (const d of pf.sub) cx.fill(new Path2D(d));
+  cx.globalCompositeOperation = "source-over";
+  for (const d of pf.plus) cx.fill(new Path2D(d));
+  cx.globalCompositeOperation = "destination-out";
+  for (const d of pf.sub2) cx.fill(new Path2D(d));
+  const a = cx.getImageData(0, 0, N, N).data, m = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) m[i] = a[4 * i + 3] > 127 ? 1 : 0;
+  return m;
+}
+// the profile, rasterised and rounded; holes (screws) are cut after rounding
+function shapeMask(N, res, span, pf, fr) {
+  const body = roundMask(profMask(N, res, span, {...pf, sub2: []}), N, fr / res);
+  if (!pf.sub2.length) return body;
+  const holes = profMask(N, res, span, {add: pf.sub2, sub: [], plus: [], sub2: []});
+  for (let i = 0; i < body.length; i++) if (holes[i]) body[i] = 0;
+  return body;
+}
+function rgb(varName) {
+  const c = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+  const m = c.match(/^#([0-9a-f]{6})$/i);
+  return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)) : [128, 128, 128];
+}
+
+// ---------------------------------------------------------------- the slicer
+const SL_IDS = ["nozzle", "line", "walls", "layer", "infill", "hl"];
+function slicerOpts() { const o = {}; for (const id of SL_IDS) o[id] = +$(id).value; return o; }
+// One part's layer: 1 even wall, 2 odd wall, 3 infill, 4 gap; W its weight for sections
+function classify(m, N, res, o) {
+  const w = o.line, half = w / 2, n = N * N, phi = o.infill / 100;
+  const d2 = edt(N, not(m)), dist = new Float32Array(n), er = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (m[i]) { dist[i] = Math.sqrt(d2[i]) * res - res / 2; er[i] = dist[i] >= half - 1e-9 ? 1 : 0; }
+  const e2 = edt(N, er), cls = new Uint8Array(n), W = new Float32Array(n);
+  // perimeter k >= 1 is a loop: it only goes where the part is at least 2 (k+1) line widths
+  // thick there, i.e. inside an opening by a disc of radius (k+1) w. Where it doesn't fit,
+  // its band is left empty (a classic perimeter generator with no gap fill).
+  const fits = [null];
+  for (let k = 1; k < o.walls; k++) {
+    const r = (k + 1) * w, ek = new Uint8Array(n);
+    let any = false;
+    for (let i = 0; i < n; i++) if (m[i] && dist[i] >= r - 1e-9) { ek[i] = 1; any = true; }
+    fits.push(any ? edt(N, ek).map(v => Math.sqrt(v) * res <= r + res / 2) : null);
+  }
+  for (let i = 0; i < n; i++) {
+    if (!m[i]) continue;
+    if (Math.sqrt(e2[i]) * res > half + res / 2) { cls[i] = 4; continue; }
+    const k = Math.floor(dist[i] / w);
+    if (k < o.walls) {
+      if (k === 0 || (fits[k] && fits[k][i])) { cls[i] = k % 2 ? 2 : 1; W[i] = 1; } else cls[i] = 4;
+    } else { cls[i] = 3; W[i] = phi; }
+  }
+  return {m, cls, W};
+}
+const rasterCache = new Map();
+function spanOf(g) { return Math.max(13, g.journal / 2 + 1.5, g.hubR + 1.5); }
+// the hub at its socket face (through the counterbores) and the crank through its drive, sliced
+function rasterParts(g, o) {
+  const key = JSON.stringify([g.kind, g.p, o.line, o.walls, o.infill]);
+  if (rasterCache.has(key)) return rasterCache.get(key);
+  const span = spanOf(g), res = Math.min(0.04, o.line / 10), N = Math.ceil(2 * span / res);
+  const crank = classify(shapeMask(N, res, span, g.prof.drive, g.p.fr), N, res, o);
+  const hubM = shapeMask(N, res, span, g.prof.hubSlice, g.p.fr);
+  for (let i = 0; i < N * N; i++) if (crank.m[i]) hubM[i] = 0;
+  const rs = {N, res, span, crank, hub: classify(hubM, N, res, o)};
+  if (rasterCache.size > 40) rasterCache.delete(rasterCache.keys().next().value);
+  rasterCache.set(key, rs);
+  return rs;
+}
+function slice(g, rs, o) {
+  const {N} = rs;
+  const show = {1: $("showHub").checked, 2: $("showCrank").checked};
+  const col = {1: rgb("--hub"), 2: rgb("--crank")}, gapC = rgb("--warn"), hlC = rgb("--fillhl");
+  const mixA = o.hl / 100;
+  const st = {1: {in: 0, wall: 0, fill: 0, gap: 0}, 2: {in: 0, wall: 0, fill: 0, gap: 0}};
+  const label = new Uint8Array(N * N);
+  const cv = document.createElement("canvas"); cv.width = cv.height = N;
+  const cx = cv.getContext("2d"), img = cx.createImageData(N, N), px = img.data;
+  for (let i = 0; i < N * N; i++) {
+    const L = rs.crank.cls[i] ? 2 : rs.hub.cls[i] ? 1 : 0;
+    if (!L) continue;
+    label[i] = L;
+    const cl = (L === 2 ? rs.crank : rs.hub).cls[i], s = st[L];
+    s.in++;
+    let c, a;
+    if (cl === 4) { s.gap++; c = gapC; a = 230; }
+    else if (cl < 3) { s.wall++; c = col[L]; a = cl === 2 ? 160 : 235; }
+    else { s.fill++; c = col[L].map((v, j) => Math.round(v * (1 - mixA) + hlC[j] * mixA)); a = 70 + Math.round(150 * mixA); }
+    if (!show[L]) continue;
+    px[4 * i] = c[0]; px[4 * i + 1] = c[1]; px[4 * i + 2] = c[2]; px[4 * i + 3] = a;
+  }
+  cx.putImageData(img, 0, 0);
+  const sum = {};
+  for (const L of [1, 2]) {
+    const s = st[L];
+    sum[L] = {walls: 100 * s.wall / s.in, infill: 100 * s.fill / s.in, gaps: 100 * s.gap / s.in};
+  }
+  return {url: cv.toDataURL(), st: sum, flat: flatImage(N, label, show)};
+}
+function flatImage(N, label, show) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = N;
+  const cx = cv.getContext("2d"), img = cx.createImageData(N, N), px = img.data;
+  const col = {1: rgb("--hub"), 2: rgb("--crank")};
+  for (let i = 0; i < N * N; i++) {
+    const L = label[i]; if (!L || !show[L]) continue;
+    px[4 * i] = col[L][0]; px[4 * i + 1] = col[L][1]; px[4 * i + 2] = col[L][2]; px[4 * i + 3] = L === 2 ? 110 : 60;
+  }
+  cx.putImageData(img, 0, 0);
+  return cv.toDataURL();
+}
+
+// ---------------------------------------------------------------- 2D views
+const NS = "http://www.w3.org/2000/svg";
+function el(svg, tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [a, v] of Object.entries(attrs)) e.setAttribute(a, v);
+  (parent || svg).appendChild(e); return e;
+}
+function frame(svg, span) {
+  svg.textContent = "";
+  svg.setAttribute("viewBox", `${-span} ${-span} ${2 * span} ${2 * span}`);
+  const root = el(svg, "g", {transform: "scale(1,-1)"});
+  for (let r = 2; r < span; r += 2) el(svg, "circle", {cx: 0, cy: 0, r, fill: "none", stroke: "var(--grid)", "stroke-width": 0.05}, root);
+  el(svg, "circle", {cx: 0, cy: 0, r: D.horn.horn_d / 2, fill: "var(--horn)", "fill-opacity": 0.25,
+                     stroke: "var(--muted)", "stroke-width": 0.06, "stroke-dasharray": "0.4 0.3"}, root);
+  return root;
+}
+function screws(svg, root, keep) {
+  for (const [x, y] of SCREWS) {
+    el(svg, "circle", {cx: x, cy: y, r: CBR, fill: "none", stroke: "var(--screw)", "stroke-width": 0.05}, root);
+    el(svg, "circle", {cx: x, cy: y, r: HOLER, fill: "none", stroke: "var(--screw)", "stroke-width": 0.04}, root);
+    if (keep) el(svg, "circle", {cx: x, cy: y, r: CBR + MINW, fill: "none", stroke: "var(--keep)", "stroke-width": 0.06, "stroke-dasharray": "0.3 0.25"}, root);
+  }
+}
+function scaleBar(svg, root, span) {
+  el(svg, "line", {x1: -span + 1, y1: -span + 1, x2: -span + 6, y2: -span + 1, stroke: "var(--ink)", "stroke-width": 0.12}, root);
+  const t = el(svg, "text", {x: -span + 1, y: span - 1.4, "font-size": 0.9, fill: "var(--muted)", "font-family": "IBM Plex Sans, sans-serif"});
+  t.textContent = "5 mm";
+}
+function drawPrint(g, sl, span) {
+  const svg = $("view"), root = frame(svg, span);
+  el(svg, "image", {href: sl.url, x: -span, y: -span, width: 2 * span, height: 2 * span, preserveAspectRatio: "none"});
+  const root2 = el(svg, "g", {transform: "scale(1,-1)"});
+  screws(svg, root2, $("showKeep").checked);
+  scaleBar(svg, root2, span);
+}
+function arrow(svg, root, x, y, ang, len, color) {
+  const dx = Math.cos(ang) * len, dy = Math.sin(ang) * len, hx = Math.cos(ang), hy = Math.sin(ang);
+  el(svg, "line", {x1: x - dx, y1: y - dy, x2: x, y2: y, stroke: color, "stroke-width": 0.16, "stroke-linecap": "round"}, root);
+  const s = 0.55;
+  el(svg, "path", {d: poly([[x, y], [x - hx * s - hy * s * 0.6, y - hy * s + hx * s * 0.6], [x - hx * s + hy * s * 0.6, y - hy * s - hx * s * 0.6]]), fill: color}, root);
+}
+function drawLoad(g, sl, span, ms, kmode) {
+  const svg = $("load"), root = frame(svg, span);
+  el(svg, "image", {href: sl.flat, x: -span, y: -span, width: 2 * span, height: 2 * span, preserveAspectRatio: "none"});
+  const top = el(svg, "g", {transform: "scale(1,-1)"});
+  screws(svg, top, false);
+  const k = kmode === "all" ? g.n : Math.min(2, g.n);
+  // which teeth bear: spread round the circle
+  const idx = [...new Set(Array.from({length: k}, (_, j) => Math.round(j * g.n / k) % g.n))];
+  const first = ms[0], red = "var(--warn)", amber = "var(--caution)";
+  for (const i of idx) {
+    const t = g.teeth[i];
+    // the crank is driven CCW: the hub pushes on each tooth's leading (CCW) flank, against the drive
+    const fa = t.a + (t.flank / t.rm), px = t.rm * Math.cos(fa), py = t.rm * Math.sin(fa);
+    arrow(svg, top, px, py, fa + Math.PI / 2 + Math.PI, 2.2, "var(--ink)");
+    for (const m of [...ms].reverse()) {      // the first to give drawn last, on top
+      const c = m === first ? red : amber, wdt = m === first ? 0.28 : 0.16;
+      if (m.id === "lug" || m.id === "lugshear") el(svg, "path", {d: poly(t.poly), fill: c, "fill-opacity": 0.35, stroke: c, "stroke-width": wdt}, top);
+      else if ((m.id === "tooth" || m.id === "toothshear") && g.kind === "phillips") {
+        const a0 = t.a + m.off;
+        el(svg, "path", {d: "M" + arcPts(m.r, a0 + m.lo / m.r, a0 + m.hi / m.r).map(q => q.join(",")).join("L"), fill: "none", stroke: c, "stroke-width": wdt + 0.1, "stroke-linecap": "round"}, top);
+      }
+      else if ((m.id === "tooth" || m.id === "toothshear") && t.root) {
+        let pts = t.root;
+        const female = (g.kind === "spline" && /hub tooth root/.test(m.what)) || (g.kind === "ring" && /crank tooth root/.test(m.what))
+          || (g.kind === "cup" && /cup tooth root/.test(m.what));
+        if (female) {
+          // the female's tooth: between this lobe and the next, at the lobe tips
+          const step = 2 * Math.PI / g.n, lobe = g.p.lobe * deg, rt = (g.kind === "spline" ? g.p.ro : g.ro) + g.p.clr;
+          pts = arcPts(rt, t.a + lobe / 2, t.a + step - lobe / 2);
+        }
+        el(svg, "path", {d: "M" + pts.map(q => q.join(",")).join("L"), fill: "none", stroke: c, "stroke-width": wdt + 0.1, "stroke-linecap": "round"}, top);
+      }
+    }
+  }
+  for (const tw of ms.filter(m => m.id === "twist" || m.id === "cuptwist")) {
+    const r = tw.id === "cuptwist" ? g.cupR : g.kind === "ring" ? g.cupR : g.kind === "dogs" ? g.rcore : g.kind === "cup" ? g.ri : g.kind === "phillips" ? g.rimR : g.p.ri;
+    const c = tw === first ? red : amber;
+    el(svg, "circle", {cx: 0, cy: 0, r, fill: "none", stroke: c, "stroke-width": tw === first ? 0.22 : 0.12, "stroke-dasharray": "0.6 0.35"}, top);
+  }
+  scaleBar(svg, top, span);
+}
+
+// the stats column: the break torque with its bars, then four numbers
+function stats(g, T, ms, sl) {
+  const max = Math.min(3, Math.max(1.2, ...ms.map(m => m.Tb))) * 1.08;
+  const W = 300, rowH = 24, top = 34, H = top + rowH * ms.length + 16;
+  const x = v => 92 + (W - 100) * v / max;
+  let bars = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin:6px 0 4px" role="img" aria-label="Break torque per mode">`;
+  ms.forEach((m, i) => {
+    const y = top + i * rowH, c = i === 0 ? "var(--warn)" : "var(--caution)";
+    const clip = m.Tb > max, xe = clip ? x(max) - 30 : x(m.Tb);
+    bars += `<text x="0" y="${y + 13}" font-size="10" fill="var(--muted)">${m.short}</text>`;
+    bars += `<rect x="92" y="${y + 2}" width="${Math.max(2, xe - 92)}" height="15" rx="3" fill="${c}" fill-opacity="${i ? 0.55 : 0.9}"/>`;
+    bars += `<text x="${xe + 4}" y="${y + 13}" font-size="10" fill="var(--ink)" font-family="IBM Plex Mono, monospace">${clip ? "› " : ""}${f(m.Tb, m.Tb >= 10 ? 0 : 2)}</text>`;
+  });
+  REFS.forEach(([lab, v], j) => {
+    bars += `<line x1="${x(v)}" x2="${x(v)}" y1="${13 + 11 * j}" y2="${H - 12}" stroke="var(--muted)" stroke-dasharray="3 3"/>`;
+    bars += `<text x="${x(v)}" y="${10 + 11 * j}" font-size="9" fill="var(--muted)" text-anchor="middle">${lab}</text>`;
+  });
+  bars += `</svg>`;
+  const m = ms[0];
+  const tcls = m.Tb < D.torque.xc330_rated ? "bad" : m.Tb < 1.25 * D.torque.xc330_rated ? "amb" : "ok";
+  // wind-up: the elastic twist at T, and the free play each way
+  const off = +$("off").value / 100, clr = g.p.clr;
+  const elastic = g.comp * T / deg, pPlus = (clr * (1 + off)) / g.rm / deg, pMinus = (clr * (1 - off)) / g.rm / deg;
+  const wall = g.wall < 0 ? `cuts in ${f(-g.wall)} mm` : `${f(g.wall)} mm`;
+  const wcls = g.wall < 0 ? "bad" : g.wall < MINW - 1e-9 ? "amb" : "ok";
+  const c = sl.st[2];
+  const row = (lab, val, cls = "") => `<div class="stat"><span>${lab}</span><b class="${cls}">${val}</b></div>`;
+  $("stats").innerHTML =
+    `<div class="stat"><span>breaks at</span><b class="${tcls}" style="font:600 24px var(--sans)">≈ ${f(m.Tb)} N·m</b><span>${m.what}</span>${bars}</div>` +
+    row(`wind-up at ${f(T, 2)} N·m`, `${f(elastic, 2)}° elastic, play +${f(pPlus, 1)} / −${f(pMinus, 1)}°`) +
+    row(g.kind === "cup" || g.kind === "phillips" ? "clear of the heads (below; driver access)" : "wall to the counterbores", wall, wcls) +
+    row("crank journal", "Ø" + f(g.journal, 1) + " mm", g.journal > 2 * D.steering.upper_r + 1e-9 ? "amb" : "") +
+    row("crank layer: walls / infill / gaps", `${f(c.walls, 0)} / ${f(c.infill, 0)} / ${f(c.gaps, 0)} %`, c.gaps > 2 ? "bad" : "");
+}
+
+// ---------------------------------------------------------------- 3D
+let three = null;
+function initThree() {
+  if (!window.THREE) return null;
+  const canvas = $("three");
+  const renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true});
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(35, 1, 0.1, 500);
+  cam.up.set(0, 0, 1);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.85));
+  const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(30, -20, 50); scene.add(dl);
+  const dl2 = new THREE.DirectionalLight(0xffffff, 0.3); dl2.position.set(-30, 30, -20); scene.add(dl2);
+  const group = new THREE.Group(); scene.add(group);
+  scene.fog = new THREE.Fog(0x000000, 10, 100);   // depth shading: far faces fade toward the background
+  const st = {renderer, scene, cam, group, th: -Math.PI / 2, ph: 1.35, rad: 55, target: new THREE.Vector3(0, 0, 4), hub: null, crank: null};
+  const place = () => {
+    // the canvas matches the plan views' height, so the row lines up
+    const vh = $("view").getBoundingClientRect().height;
+    if (vh > 50 && Math.abs(canvas.clientHeight - vh) > 1) canvas.style.height = vh + "px";
+    const {th, ph, rad, target} = st;
+    const bg = rgb("--bg"); scene.fog.color.setRGB(bg[0] / 255, bg[1] / 255, bg[2] / 255);
+    const R = st.reach || 12; scene.fog.near = rad - 0.6 * R; scene.fog.far = rad + 3.2 * R;
+    cam.position.set(target.x + rad * Math.sin(ph) * Math.cos(th), target.y + rad * Math.sin(ph) * Math.sin(th), target.z + rad * Math.cos(ph));
+    cam.lookAt(target);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio()))
+      renderer.setSize(w, h, false);
+    cam.aspect = w / h; cam.updateProjectionMatrix();
+    renderer.render(scene, cam);
+  };
+  st.render = place;
+  let drag = null;
+  canvas.addEventListener("pointerdown", e => { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointermove", e => {
+    if (!drag) return;
+    st.th -= (e.clientX - drag[0]) * 0.01; st.ph = Math.min(3.1, Math.max(0.05, st.ph - (e.clientY - drag[1]) * 0.01));
+    drag = [e.clientX, e.clientY]; place();
+  });
+  canvas.addEventListener("pointerup", () => { drag = null; });
+  canvas.addEventListener("wheel", e => { e.preventDefault(); st.rad = Math.min(250, Math.max(15, st.rad * Math.exp(e.deltaY * 0.001))); place(); }, {passive: false});
+  window.addEventListener("resize", place);
+  return st;
+}
+// marching squares on a mask -> closed loops in mm
+function loops(m, N, res, span) {
+  const at = (x, y) => (x >= 0 && y >= 0 && x < N && y < N) ? m[y * N + x] : 0;
+  const adj = new Map();
+  const key = (x2, y2) => x2 * 100003 + y2;
+  const link = (a, b) => {
+    const ka = key(a[0], a[1]), kb = key(b[0], b[1]);
+    if (!adj.has(ka)) adj.set(ka, {p: a, n: []}); if (!adj.has(kb)) adj.set(kb, {p: b, n: []});
+    adj.get(ka).n.push(kb); adj.get(kb).n.push(ka);
+  };
+  for (let y = -1; y < N; y++) for (let x = -1; x < N; x++) {
+    const a = at(x, y), b = at(x + 1, y), c = at(x + 1, y + 1), d = at(x, y + 1);
+    const code = a * 8 + b * 4 + c * 2 + d;
+    if (code === 0 || code === 15) continue;
+    // edge midpoints, in doubled pixel coords
+    const T = [2 * x + 1, 2 * y], R = [2 * x + 2, 2 * y + 1], B = [2 * x + 1, 2 * y + 2], L = [2 * x, 2 * y + 1];
+    switch (code) {
+      case 1: case 14: link(L, B); break;
+      case 2: case 13: link(B, R); break;
+      case 3: case 12: link(L, R); break;
+      case 4: case 11: link(T, R); break;
+      case 6: case 9: link(T, B); break;
+      case 7: case 8: link(L, T); break;
+      case 5: link(L, T); link(B, R); break;
+      case 10: link(T, R); link(L, B); break;
+    }
+  }
+  const seen = new Set(), out = [];
+  for (const [k0] of adj) {
+    if (seen.has(k0)) continue;
+    const pts = []; let prev = null, cur = k0;
+    while (cur !== undefined && !seen.has(cur)) {
+      seen.add(cur); const node = adj.get(cur);
+      pts.push([-span + (node.p[0] / 2 + 0.5) * res, span - (node.p[1] / 2 + 0.5) * res]);
+      const nx = node.n.find(q => q !== prev && !seen.has(q));
+      prev = cur; cur = nx;
+    }
+    if (pts.length > 4) out.push(simplify(smoothLoop(pts, 3), 0.012));
+  }
+  return out;
+}
+// a running mean round the loop: takes the marching-squares staircase off curved walls,
+// which otherwise shade as vertical facets
+function smoothLoop(pts, half) {
+  const n = pts.length, out = new Array(n);
+  for (let i = 0; i < n; i++) {
+    let x = 0, y = 0;
+    for (let k = -half; k <= half; k++) { const q = pts[(i + k + n) % n]; x += q[0]; y += q[1]; }
+    out[i] = [x / (2 * half + 1), y / (2 * half + 1)];
+  }
+  return out;
+}
+function rdp(pts, tol) {
+  if (pts.length < 3) return pts;
+  let iMax = 0, dMax = 0;
+  for (let i = 1; i < pts.length - 1; i++) { const d = segDist(pts[i], pts[0], pts[pts.length - 1]); if (d > dMax) { dMax = d; iMax = i; } }
+  if (dMax <= tol) return [pts[0], pts[pts.length - 1]];
+  return rdp(pts.slice(0, iMax + 1), tol).slice(0, -1).concat(rdp(pts.slice(iMax), tol));
+}
+function simplify(loop, tol) {
+  let far = 0, dm = 0;
+  for (let i = 1; i < loop.length; i++) { const d = Math.hypot(loop[i][0] - loop[0][0], loop[i][1] - loop[0][1]); if (d > dm) { dm = d; far = i; } }
+  const a = rdp(loop.slice(0, far + 1), tol), b = rdp(loop.slice(far).concat([loop[0]]), tol);
+  return a.slice(0, -1).concat(b.slice(0, -1));
+}
+const area = l => l.reduce((s, p, i) => { const q = l[(i + 1) % l.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
+function inPoly(pt, l) {
+  let c = false;
+  for (let i = 0, j = l.length - 1; i < l.length; j = i++) {
+    const [xi, yi] = l[i], [xj, yj] = l[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+function shapesOf(ls) {
+  const depth = ls.map((l, i) => ls.reduce((n, o, j) => n + (j !== i && Math.abs(area(o)) > Math.abs(area(l)) && inPoly(l[0], o) ? 1 : 0), 0));
+  const shapes = [];
+  ls.forEach((l, i) => {
+    if (depth[i] % 2) return;
+    const sh = new THREE.Shape(l.map(p => new THREE.Vector2(p[0], p[1])));
+    ls.forEach((h, j) => {
+      if (depth[j] === depth[i] + 1 && Math.abs(area(h)) < Math.abs(area(l)) && inPoly(h[0], l))
+        sh.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], p[1]))));
+    });
+    shapes.push(sh);
+  });
+  return shapes;
+}
+function solid(shapes, z0, z1, mat) {
+  const geo = new THREE.ExtrudeGeometry(shapes, {depth: z1 - z0, bevelEnabled: false, curveSegments: 1});
+  const mesh = new THREE.Mesh(geo, mat); mesh.position.z = z0; return mesh;
+}
+function build3d(g, span) {
+  if (!three) three = initThree();
+  if (!three) return;
+  const res = 0.06, N = Math.ceil(2 * span / res), fr = g.p.fr;
+  const sh = name => shapesOf(loops(shapeMask(N, res, span, g.prof[name], fr), N, res, span));
+  for (const o of [three.hub, three.crank]) if (o) { three.group.remove(o); o.traverse(c => c.geometry && c.geometry.dispose()); }
+  three.render();     // settles the canvas height before the camera is fitted
+  const H = g.H, S = g.S, cb = D.hub.cb_depth, gap = g.gap, L = g.p.L;
+  const mat = v => new THREE.MeshStandardMaterial({color: rgb(v).reduce((s, x) => s * 256 + x, 0), roughness: 0.75, metalness: 0.0, side: THREE.DoubleSide});
+  const mh = mat("--hub"), mc = mat("--crank");
+  // each part hangs from a pivot on the mating plane (z = H), so opening turns it about its own face
+  const hub = new THREE.Group(), hubIn = new THREE.Group(); hub.add(hubIn); hubIn.position.z = -H;
+  for (const [name, z0, z1] of g.hubStack) if (z1 > z0 + 1e-6) hubIn.add(solid(sh(name), z0, z1, mh));
+  const crank = new THREE.Group(), crankIn = new THREE.Group(); crank.add(crankIn); crankIn.position.z = -H;
+  // the drive, one slab per layer from its tip up to the journal face
+  const lh = +$("layer").value, dshapes = sh("drive");
+  const nSlab = Math.max(1, Math.round((L + gap) / lh));
+  const mc2 = mc.clone(); mc2.color.multiplyScalar(0.8);
+  const slab = new THREE.ExtrudeGeometry(dshapes, {depth: lh, bevelEnabled: false, curveSegments: 1});
+  for (let i = 0; i < nSlab; i++) {
+    const m = new THREE.Mesh(slab, i % 2 ? mc2 : mc); m.position.z = H - L + i * lh; crankIn.add(m);
+  }
+  crankIn.add(solid(sh("body"), H + gap, H + gap + 4, mc));
+  three.H = H; three.reach = Math.max(g.hubR, g.journal / 2) + 2;
+  if (refit) {          // frame a new preset to the canvas; keep the user's zoom otherwise
+    const c = $("three"), asp = c.clientWidth / Math.max(1, c.clientHeight), tv = Math.tan(17.5 * deg);
+    three.rad = Math.max(1.75 * three.reach / tv, 1.1 * three.reach / (tv * asp));
+    refit = false;
+  }
+  three.hub = hub; three.crank = crank;
+  three.group.add(hub); three.group.add(crank);
+  place3d();
+}
+function place3d() {
+  if (!three || !three.crank) return;
+  // open: stacked, the hub below with its face tilted 45 deg toward you and up, the crank
+  // above with its face tilted 45 deg toward you and down: 90 deg apart, skinny on the page
+  const u = +$("open").value, H = three.H, d = 0.62 * three.reach * u;
+  three.hub.position.set(0, 0, H); three.hub.rotation.set(45 * deg * u, 0, 0);
+  three.crank.position.set(0, 0, H + 4 * (1 - u) + 2 * d); three.crank.rotation.set(-45 * deg * u, 0, 0);
+  three.hub.visible = $("showHub").checked; three.crank.visible = $("showCrank").checked;
+  three.target.set(0, 0, H + d);
+  three.render();
+}
+
+// ---------------------------------------------------------------- wiring
+const presetSel = $("preset"), tSel = $("tpreset");
+PRESETS.forEach((p, i) => presetSel.add(new Option(p.name, i)));
+TORQ.forEach(([n], i) => tSel.add(new Option(n, i)));
+$("tfail").value = D.torque.xc330_750ma.toFixed(2);
+let cur = {}, geomKey = "", refit = true;
+function loadPreset(params) {
+  const pr = PRESETS[+presetSel.value];
+  cur = params ? {...params} : {...pr.p};
+  refit = true;
+  if (!params) cur.nl = Math.max(1, Math.round(cur.L / +$("layer").value));
+  const box = $("sliders"); box.textContent = "";
+  for (const key of KINDS[pr.kind]) {
+    const [lab, lo, hi, st] = SL[key];
+    const L = document.createElement("label");
+    L.innerHTML = `<span>${lab}</span><b id="v_${key}"></b>`;
+    const inp = document.createElement("input");
+    Object.assign(inp, {type: "range", min: lo, max: hi, step: st, value: cur[key]});
+    inp.addEventListener("input", () => { cur[key] = +inp.value; schedule(); });
+    L.appendChild(inp); box.appendChild(L);
+  }
+  update();
+}
+function setLabels(pr, o) {
+  for (const key of KINDS[pr.kind]) {
+    const [, , , st, u] = SL[key];
+    $("v_" + key).textContent = (st < 1 ? (+cur[key]).toFixed(st < 0.1 ? 2 : 1) : cur[key]) + (u ? " " + u : "");
+  }
+  $("v_nl").textContent = `${cur.nl} = ${f(cur.L, 2)} mm`;
+  $("o_nozzle").textContent = o.nozzle.toFixed(2) + " mm";
+  $("o_line").textContent = o.line.toFixed(2) + " mm";
+  $("o_walls").textContent = o.walls;
+  $("o_layer").textContent = o.layer.toFixed(2) + " mm";
+  $("o_infill").textContent = o.infill + " %";
+  $("o_hl").textContent = o.hl + " %";
+  $("o_tfail").textContent = (+$("tfail").value).toFixed(2) + " N·m";
+  $("o_cwalls").textContent = $("cwalls").value;
+  $("o_cline").textContent = (+$("cline").value).toFixed(2) + " mm";
+  $("o_ratio").textContent = (+$("ratio").value).toFixed(1) + "×";
+  $("o_open").textContent = (+$("open").value).toFixed(2);
+  $("o_E").textContent = (+$("E").value).toFixed(1) + " GPa";
+  $("o_off").textContent = $("off").value + " %";
+}
+// ---------------------------------------------------------------- strength, from the recorded snaps
+// Each snap is a torque that broke a known printed feature: its sliced section gives the
+// across-layer strength it implies. The worst case (lowest) is the default.
+const SP = D.snap_pins;
+function pinStrength() {
+  // the fixture hub's pins: posts on the horn's 12 mm circle, pushed at half their length
+  const key = "pins";
+  if (rasterCache.has(key)) return rasterCache.get(key);
+  const res = 0.02, span = SP.d, N = Math.ceil(2 * span / res);
+  const m = profMask(N, res, span, {add: [circ(0, 0, SP.d / 2)], sub: [], plus: [], sub2: []});
+  // one perimeter and a dot: the core is solid
+  const cl = classify(m, N, res, {line: SP.line, walls: SP.walls, infill: 100});
+  const rs = {N, res, span};
+  const sc = secBar(rs, cl.W, 0, -SP.d, SP.d, SP.d);      // bending across the pin, any direction
+  const F = 1000 * SP.torque / (SP.n * PCD);
+  const S = F * (SP.length / 2) * sc.c / sc.I;
+  rasterCache.set(key, S);
+  return S;
+}
+function lugStrength(kmode) {
+  // the as-built righting cross, printed as set, at the torque it broke at
+  const o = {line: +$("cline").value, walls: +$("cwalls").value, infill: 0, layer: 0.2};   // the lugs were printed hollow
+  const p = {...PRESETS[0].p, nl: Math.round(PRESETS[0].p.L / 0.2)};
+  const base = build("cross", p);
+  return modes(base, rasterParts(base, o), kmode)[0].s * +$("tfail").value;
+}
+function strength(kmode) {
+  const pins = pinStrength(), lugs = lugStrength(kmode), pick = $("calib").value;
+  const Sz = pick === "pins" ? pins : pick === "lugs" ? lugs : Math.min(pins, lugs);
+  return {pins, lugs, Sz};
+}
+// a design's break modes under the CURRENT calibration (so tagged scores stay comparable)
+function evaluate(kind, p, o, kmode, cal) {
+  p = {...p, L: p.nl * o.layer};
+  const g = build(kind, p);
+  const rs = rasterParts(g, o);
+  const Sz = (cal || strength(kmode)).Sz;
+  const allow = {across: Sz, shear: Sz, within: Sz * +$("ratio").value};
+  const ms = modes(g, rs, kmode, 1000 * +$("E").value)
+    .map(m => ({...m, Tb: allow[m.dir] / m.s})).sort((a, b) => a.Tb - b.Tb);
+  return {g, ms, rs};
+}
+function update() {
+  const pr = PRESETS[+presetSel.value], o = slicerOpts(), kmode = $("kmode").value;
+  cur.L = cur.nl * o.layer;          // the engaged depth is a whole number of layers
+  setLabels(pr, o);
+  const T = TORQ[+tSel.value][1];
+  const cal = strength(kmode);
+  const opt = $("calib").options;
+  opt[0].textContent = `worst case of the recorded snaps (${f(Math.min(cal.pins, cal.lugs), 1)} MPa)`;
+  opt[1].textContent = `fixture hub pins, Ø${SP.d} at ${f(SP.torque, 2)} N·m (${f(cal.pins, 1)} MPa)`;
+  opt[2].textContent = `righting cross lugs (${f(cal.lugs, 1)} MPa)`;
+  const {g, ms, rs} = evaluate(pr.kind, cur, o, kmode, cal);
+  const span = rs.span;
+  const sl = slice(g, rs, o);
+  drawPrint(g, sl, span);
+  drawLoad(g, sl, span, ms, kmode);
+  stats(g, T, ms, sl);
+  drawTags();
+  const key = JSON.stringify([pr.kind, cur, o.layer]);
+  if (key !== geomKey) { geomKey = key; clearTimeout(update.t3); update.t3 = setTimeout(() => build3d(g, span), 200); }
+  else place3d();
+}
+let pending = false;
+function schedule() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; update(); }); } }
+// the nozzle bounds the line width, 1.0-1.5x
+function bindLine() {
+  const nz = +$("nozzle").value, ln = $("line");
+  ln.min = nz.toFixed(2); ln.max = (1.5 * nz).toFixed(2);
+  ln.value = Math.min(Math.max(+ln.value, nz), 1.5 * nz).toFixed(2);
+}
+$("nozzle").addEventListener("input", () => { bindLine(); schedule(); });
+presetSel.addEventListener("change", () => loadPreset());
+for (const id of ["tpreset", "kmode", "showKeep", "calib"]) $(id).addEventListener("change", update);
+for (const id of ["showHub", "showCrank"]) $(id).addEventListener("change", () => { update(); place3d(); });
+for (const id of ["line", "walls", "layer", "infill", "hl", "tfail", "cwalls", "cline", "ratio", "E", "off"]) $(id).addEventListener("input", schedule);
+$("open").addEventListener("input", () => { $("o_open").textContent = (+$("open").value).toFixed(2); place3d(); });
+// ---------------------------------------------------------------- tags
+// Kept in this browser (localStorage, per page address); "copy" puts them on the clipboard
+// as JSON, to keep somewhere for good.
+const STORE = "horn_drive_tags_v1";
+let tags = [];
+try { tags = JSON.parse(localStorage.getItem(STORE) || "[]"); } catch (e) { tags = []; }
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(tags)); } catch (e) {} };
+const PRINT_IDS = ["nozzle", "line", "walls", "layer", "infill"];
+// Suggestions: a preset, what changes from it, and the print. They score live like your tags.
+const PRINT0 = {nozzle: 0.4, line: 0.45, walls: 2, layer: 0.2, infill: 15};
+const SUGGEST = [
+  ["As built, reprinted solid", 0, {}, {infill: 100}],
+  ["The rebuild", 2, {}, {}],
+  ["The rebuild, 10 layers (shorter lever)", 2, {nl: 10}, {}],
+  ["Screw-boss dogs Ø14, 3 walls", 3, {}, {walls: 3}],
+  ["Ring spline outside the screws", 6, {}, {walls: 3}],
+  ["Cup spline, screws under its floor (Ø18)", 7, {}, {}],
+  ["Giant Phillips Ø14, 4 walls", 9, {}, {walls: 4}],
+].map(([name, preset, over, o], i) => {
+  const pp = {...PRESETS[preset].p};
+  pp.nl = Math.max(1, Math.round(pp.L / ((o.layer) || PRINT0.layer)));
+  return {id: "s" + i, name, preset, kind: PRESETS[preset].kind, p: {...pp, ...over}, o: {...PRINT0, ...o}, suggested: true};
+});
+const MAX_JOURNAL = 2 * D.steering.upper_r;     // what the rebuild goes to: past it, a bigger bearing
+function scored() {
+  const kmode = $("kmode").value, cal = strength(kmode);
+  return SUGGEST.concat(tags).map(t => {
+    const {g, ms} = evaluate(t.kind, t.p, t.o, kmode, cal);
+    const fits = g.wall >= 0, small = g.journal <= MAX_JOURNAL + 1e-9;
+    return {...t, Tb: ms[0].Tb, mode: ms[0].short, wall: g.wall, journal: g.journal,
+            wind: g.comp * D.torque.xc330_rated / deg, ok: fits && small,
+            why: !fits ? "cuts into the screws" : !small ? `journal over Ø${f(MAX_JOURNAL, 0)}` : ""};
+  }).sort((a, b) => (b.ok - a.ok) || b.Tb - a.Tb);
+}
+let lastBest = null;
+function drawTags() {
+  const list = scored(), best = list.find(t => t.ok);
+  $("hiscore").textContent = best ? `${f(best.Tb)} N·m` : "—";
+  $("hiname").textContent = best ? best.name : "";
+  if (best && lastBest !== null && best.Tb > lastBest + 1e-9) {
+    const h = $("hiscore").parentElement; h.classList.remove("flash"); void h.offsetWidth; h.classList.add("flash");
+  }
+  lastBest = best ? best.Tb : null;
+  // the row whose design is the one on screen now (none once a slider moves it off)
+  const pr = +presetSel.value, now = {};
+  for (const k of PRINT_IDS) now[k] = +$(k).value;
+  const same = t => t.preset === pr && Object.keys(t.p).every(k => k === "L" || Math.abs(t.p[k] - cur[k]) < 1e-9)
+                 && PRINT_IDS.every(k => Math.abs(t.o[k] - now[k]) < 1e-9);
+  const esc = x => x.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const rows = list.map(t => `<tr class="${same(t) ? "on" : ""}" data-row="${t.id}">
+      <td>${t.suggested ? esc(t.name) : `<input data-id="${t.id}" value="${esc(t.name)}" aria-label="name">`}${t.wall < 0 ? `<br><span class="amb">cuts into the screws: not counted</span>` : ""}</td>
+      <td class="muted">${t.suggested ? "suggested" : "yours"}</td>
+      <td class="n">${best && t.id === best.id ? `<span class="star" title="high score">★</span> ` : ""}${f(t.Tb)} N·m</td>
+      <td>${t.mode}</td>
+      <td class="n">${f(t.wind, 2)}°</td>
+      <td class="n ${t.journal > MAX_JOURNAL + 1e-9 ? "amb" : ""}">Ø${f(t.journal, 1)}${t.journal > MAX_JOURNAL + 1e-9 ? " (over Ø" + f(MAX_JOURNAL, 0) + ": not counted)" : ""}</td>
+      <td class="n">${t.o.walls} × ${f(t.o.line, 2)}, ${t.o.infill} %, ${t.p.nl} layers</td>
+      <td><button data-load="${t.id}">load</button>${t.suggested ? "" : ` <button data-del="${t.id}" aria-label="remove">×</button>`}</td></tr>`).join("");
+  const html = `<h2>Suggested designs${tags.length ? ` <button id="copyTags" type="button">copy yours as JSON</button>` : ""}</h2>
+    <p class="desc">Ranked by the torque to break. The high score counts designs that clear the screws and keep the journal to Ø${f(MAX_JOURNAL, 0)}. Tag your own and they join the list.</p>
+    <table><tr><th>name</th><th></th><th>breaks at</th><th>gives first</th><th>elastic at 0.80</th><th>journal</th><th>print</th><th></th></tr>${rows}</table>`;
+  if (html !== drawTags.last) { drawTags.last = html; $("tags").innerHTML = html; }
+}
+$("tag").addEventListener("click", () => {
+  const pr = PRESETS[+presetSel.value], o = {};
+  for (const id of PRINT_IDS) o[id] = +$(id).value;
+  const n = tags.filter(t => t.preset === +presetSel.value).length + 1;
+  tags.push({id: Date.now().toString(36), name: `${pr.name.replace(/ \(.*/, "").replace(/,.*/, "")} #${n}`,
+             preset: +presetSel.value, kind: pr.kind, p: {...cur}, o});
+  save(); drawTags();
+});
+$("tags").addEventListener("click", e => {
+  const row = e.target.closest("tr[data-row]");
+  const onName = e.target.tagName === "INPUT";
+  const id = e.target.dataset.load || e.target.dataset.del || (row && !onName ? row.dataset.row : null);
+  if (e.target.id === "copyTags") { navigator.clipboard && navigator.clipboard.writeText(JSON.stringify(tags, null, 1)); e.target.textContent = "copied"; drawTags.last = null; return; }
+  if (!id) return;
+  const t = tags.concat(SUGGEST).find(q => q.id === id);
+  if (e.target.dataset.del) { tags = tags.filter(q => q.id !== id); save(); drawTags(); return; }
+  for (const k of PRINT_IDS) $(k).value = t.o[k];
+  bindLine(); $("line").value = t.o.line;
+  presetSel.value = t.preset; loadPreset(t.p);
+});
+$("tags").addEventListener("change", e => {
+  const t = e.target.dataset.id && tags.find(q => q.id === e.target.dataset.id);
+  if (t) { t.name = e.target.value; save(); drawTags(); }
+});
+
+bindLine();
+loadPreset();
+</script>
+</body>
