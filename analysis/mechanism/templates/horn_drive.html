@@ -191,6 +191,8 @@ code{font-family:var(--mono);font-size:12px}
       <li><b>Force per bearing tooth:</b> F = T / (k · r), r the middle of the contact band, k the teeth bearing. With 0.15 mm clearance a side and print error, two bearing first is the realistic case.</li>
       <li><b>What gives:</b> every tooth is checked for bending and for shear at its root, and both are listed. Lugs do both across the layers; spline teeth and dogs do both within the layers. A long tooth fails in bending, a stubby one in shear: shear over bending is about root width / (4 × lever). Shear is the peak, 1.5 × force / root area. No shear strength is recorded, so shear gets the same strength as bending in that plane, which is likely generous. A stub or cup twists where it joins the journal, across one layer. Every section is measured off the sliced layer: walls count fully, infill at its fraction, gaps not at all. So a geometry the walls don't fill is weaker than its outline: three walls on a 2.4 mm lug leave its middle 0.6 mm empty.</li>
       <li><b>Giant Phillips:</b> the screw heads sink into the hub's floor, as in the cup. On the floor stands a cross whose four inside corners are the heads' columns, so the screwdriver still reaches them. The crank caps it with a round post down each head column, joined by a rim outside the arm tips. Each side's root is found by scanning sections across its tooth, from where the tooth starts to where the force acts: the arm from the core out, the post from the force out to the rim. Moving the arm tip trades between them: longer arms make longer posts and a thinner rim. Posts about Ø3.4 need about 4 walls to print solid.</li>
+      <li><b>Screw heads:</b> no printed hub. M2 × 3 socket heads (Ø3.8, 2 mm tall) go in the horn's own Ø1.6 holes, tapped M2. The holes are 3.0 mm deep at most and the case is 3 mm below the horn face, so a 1 mm printed shim under the heads keeps 2 mm of thread in the horn. The heads are the dogs. The crank's face sits a set height above the heads' base, so the engaged depth is the head's 2 mm minus that. <i>Four heads:</i> a round hole in the crank over each; it goes on along the shaft. <i>Two heads:</i> a straight slot through both, open at its ends, so the servo slides on from the side. Steel doesn't bend or shear here (an M2 takes over 1 kN), so what's checked is the printed side being <i>crushed</i>: the push over engaged depth × head width, against the within-layer strength. Nobody has measured how hard printed plastic can be pressed before it squashes, so the within-layer strength stands in for it, a GUESS, and probably a pessimistic one. Crushed all the way, a flat wall holds what a round hole does, so the break torque is the same either way. What differs is the <i>set</i>: a round hole already wraps the head, but a flat slot wall touches it along a line and dents until the dent carries the push. The dent stays, as play each way once the load reverses. Not modelled: the head tipping (its clamp resists it if tight), the thread's hold in the horn, the shim, and the horn itself.</li>
+      <li><b>Bosses round the heads:</b> the shim grows a printed boss round each head, a rounded rectangle long along the ray through the head. Its end radius at half its width makes a racetrack. Its top is level with the head's, so nothing printed stands above the steel: the boss is only squeezed, between the crank's wall and the head in its pocket. Two checks, both crushing against the within-layer strength (a GUESS, as for bare heads). <i>Side:</i> the crank's wall on the boss's side. With two heads that wall is flat, so it bears only where the boss's side is straight. With four, the socket fits the boss all round, so the whole length bears. Either way, only the stretch within a wall's spread of the head counts (head radius plus the boss wall, either side of it); further out the boss would have to bend to pass the push on. <i>Pocket:</i> the boss on the head, over the engaged depth spread down through the wall, at most the head's 2 mm. A true racetrack at Ø18 turns its straight side away right at the head, since the round end starts there, so a flat slot hardly touches it. Squarer ends keep the side straight past the head. <i>Racetrack bar round both heads:</i> a single boss whose round ends wrap the two heads and whose straight sides run between them. Four heads make a cross of two bars, which goes on along the shaft. Moving the ends out past the heads carries the straight side on past each head. The straight side's middle, between the heads, adds little even if all of it is counted, because it sits close to the axis. The bar and the cross use today's hub screw stack instead, as the printed coupon does: M2 × 6 tapping screws, Ø3.4 × 1.5 heads in Ø3.7 × 1.8 counterbores over a 3.4 mm flange, so the bar stands 5.2 mm on the horn. The screw backs the bar all the way up, with the head at the top and the shank below it. So the crank bears on the bar's side from its face (a set height above the horn) to the top, and the bar presses on the head and the shank together. The separate bosses keep the M2 × 3 socket heads on a 1 mm shim, only as tall as the heads.</li>
       <li><b>Break torque</b> = T × strength / stress, mode by mode; the lowest gives first.</li>
       <li><b>Wind-up</b> is the crank's turn against the horn at the chosen torque. <b>Elastic:</b> each bearing tooth as a cantilever, bending plus shear, at the same arm and sliced section as its stress, divided by its radius; for a stub or cup, plus its twist over the drive's height. E is a GUESS (about 2 GPa is a typical datasheet figure; a print's is lower and differs across and along layers, which this does not split). <b>Play:</b> the clearance at the contact radius, each way. A fit printed off-centre by a fraction of the clearance gives more play one way than the other, so the same torque winds the crank further in one direction. The model is otherwise symmetric: a direction difference needs that, or teeth that bear differently each way.</li>
       <li><b>Cup spline</b> swaps the screws to the other side of the drive: the hub is a floor with the M2 heads sunk in it, and the drive is a cup on top whose teeth sit just outside the screw circle. Put the hub on the horn first, then the crank in. The crank's end is a plain spline with nothing cut out, so it can be as big as the journal; the hub grows a little taller (the floor) and wider (the cup wall).</li>
@@ -236,6 +238,13 @@ const SL = {
   fr:    ["corner radius", 0, 1, 0.05, "mm"],
   tip:   ["cross arm tip radius", 4, 10, 0.05, "mm"],
   hc:    ["clear round each head", 0, 1.5, 0.05, "mm"],
+  nh:    ["screw heads (4 holes, 2 a slot)", 2, 4, 2, ""],
+  hg:    ["crank face above the heads' base", 0.1, 1.5, 0.05, "mm"],
+  fg:    ["crank face above the horn", 0, 3, 0.05, "mm"],
+  bt:    ["boss wall round the head", 0.4, 3, 0.05, "mm"],
+  rin:   ["boss runs in to radius", 0.5, 5.5, 0.1, "mm"],
+  re:    ["boss end radius (half its width = racetrack)", 0.2, 4, 0.05, "mm"],
+  ext:   ["racetrack's ends past the heads", 0, 4, 0.1, "mm"],
 };
 const KINDS = {
   cross: ["R", "r0", "w", "clr", "nl", "fr"],
@@ -244,7 +253,19 @@ const KINDS = {
   ring: ["n", "wall", "h", "lobe", "phase", "clr", "nl", "cup", "fr"],
   cup: ["n", "acc", "h", "lobe", "phase", "clr", "nl", "cup", "fr"],
   phillips: ["R", "tip", "hc", "clr", "nl", "fr"],
+  heads: ["R", "nh", "hg", "clr", "fr"],
+  track: ["R", "nh", "bt", "rin", "re", "hg", "clr", "fr"],
+  track1: ["R", "nh", "bt", "ext", "fg", "clr", "fr"],
 };
+const PCLR = 0.1;         // the head's pocket in a printed boss, a side (design)
+const TRACK = k => k === "track" || k === "track1";
+const STEEL = k => k === "heads" || TRACK(k);
+// the dogs of the "heads" drive: M2 x 2 socket heads in the horn's own holes
+const DOG = D.dog_screw, DOGR = DOG.head_d / 2;
+const SLOT_TOP = 0.3;     // the slot's roof clears the heads' tops by this (design)
+// engaged depth: whole layers, except the heads', which is the head above the crank's face
+const depthOf = (kind, p, layer) => kind === "track1" ? D.hub.thickness - p.fg
+  : STEEL(kind) ? DOG.head_h - p.hg : p.nl * layer;
 const FR = 0.2;
 const PRESETS = [
   {kind: "cross", name: "Righting cross, as built (Ø14)",
@@ -277,6 +298,27 @@ const PRESETS = [
   {kind: "phillips", name: "Giant Phillips, screws under its floor (Ø14)",
    desc: "The same at the as-built journal: the rim cuts the posts off at r 7, so they are shorter than the head columns.",
    p: {R: D.righting.journal_r, tip: 6.0, hc: 0.15, clr: C.clr, L: C.engaged, fr: FR}},
+  {kind: "heads", name: "Four screw heads in round holes (Ø18)",
+   desc: "No printed hub: four M2 socket heads in the horn's own holes, on a thin printed shim, are the dogs. The crank's face has a round hole over each head. Goes on along the shaft.",
+   p: {R: D.steering.upper_r, nh: 4, hg: C.hub_gap, clr: C.clr, L: DOG.head_h - C.hub_gap, fr: FR}},
+  {kind: "heads", name: "Two screw heads in a flat slot (Ø18), slides on from the side",
+   desc: "Two heads on opposite holes, and a plain straight slot across the crank's face, open at both ends, so the servo slides on from the side. Each head touches its wall along a line, so the wall dents under any real load until it has made its own seat; the dent stays as play.",
+   p: {R: D.steering.upper_r, nh: 2, hg: C.hub_gap, clr: C.clr, L: DOG.head_h - C.hub_gap, fr: FR}},
+  {kind: "track", name: "Racetrack bosses round two heads, slides on (Ø18)",
+   desc: "The shim grows a racetrack boss round each of two heads, long along the line through them, its top level with the head's. The crank's straight slot slides over both from the side; its flat walls bear on the bosses' straight sides, and each boss passes the push to the steel head inside it.",
+   p: {R: D.steering.upper_r, nh: 2, bt: 1.0, rin: 2.0, re: DOGR + PCLR + 1.0, hg: C.hub_gap, clr: C.clr, L: DOG.head_h - C.hub_gap, fr: FR}},
+  {kind: "track", name: "Square-ended bosses round two heads, slides on (Ø18)",
+   desc: "The same with nearly square ends, so the straight sides run on past the head instead of turning away at its centre.",
+   p: {R: D.steering.upper_r, nh: 2, bt: 1.0, rin: 2.0, re: 0.5, hg: C.hub_gap, clr: C.clr, L: DOG.head_h - C.hub_gap, fr: FR}},
+  {kind: "track", name: "Racetrack bosses round four heads, in sockets (Ø18)",
+   desc: "Four bosses, each in its own racetrack socket in the crank; goes on along the shaft. A socket fits its boss all round, so the round ends bear too.",
+   p: {R: D.steering.upper_r, nh: 4, bt: 1.0, rin: 3.5, re: DOGR + PCLR + 1.0, hg: C.hub_gap, clr: C.clr, L: DOG.head_h - C.hub_gap, fr: FR}},
+  {kind: "track1", name: "Racetrack bar round both heads, slides on (Ø18)",
+   desc: "The printed coupon: one racetrack bar on the horn, held by two of today's M2 × 6 tapping screws through the hub's own stack (Ø3.4 heads in Ø3.7 × 1.8 counterbores over a 3.4 mm flange), 5.2 tall. Its round ends wrap the heads, two line widths of wall; its straight sides run between them, the screw behind them all the way up. The crank's straight slot slides over it from the side. Its ends reach a little past the Ø16 horn.",
+   p: {R: D.steering.upper_r, nh: 2, bt: 0.9, ext: 0, fg: C.hub_gap, clr: C.clr, L: D.hub.thickness - C.hub_gap, fr: FR}},
+  {kind: "track1", name: "Cross of two bars round four heads (Ø18)",
+   desc: "The four-screw version: two racetrack bars crossed, one through each opposite pair of screws, printed as one cross on the same M2 × 6 stack. The crank has a cross-shaped slot over it, so it goes on along the shaft, not from the side.",
+   p: {R: D.steering.upper_r, nh: 4, bt: 0.9, ext: 0, fg: C.hub_gap, clr: C.clr, L: D.hub.thickness - C.hub_gap, fr: FR}},
 ];
 const TORQ = [
   ["XC330 rated stall, 0.80 N·m", D.torque.xc330_rated],
@@ -321,6 +363,18 @@ function wallTo(pts) {
 const arcPts = (r, a0, a1, n = 24) => Array.from({length: n + 1}, (_, i) => {
   const t = a0 + (a1 - a0) * i / n; return [r * Math.cos(t), r * Math.sin(t)];
 });
+
+// a rounded rectangle along the ray at angle a: u0..u1 along it, half-width hw, corner radius re
+// (re = hw makes a racetrack)
+function roundRect(a, u0, u1, hw, re, n = 10) {
+  re = Math.max(0, Math.min(re, hw, (u1 - u0) / 2));
+  const loc = [];
+  const corner = (cu, cv, t0) => { for (let k = 0; k <= n; k++) { const t = t0 + Math.PI / 2 * k / n; loc.push([cu + re * Math.cos(t), cv + re * Math.sin(t)]); } };
+  corner(u1 - re, hw - re, 0); corner(u0 + re, hw - re, Math.PI / 2);
+  corner(u0 + re, -(hw - re), Math.PI); corner(u1 - re, -(hw - re), 1.5 * Math.PI);
+  const c = Math.cos(a), s = Math.sin(a);
+  return loc.map(([u, v]) => [u * c - v * s, u * s + v * c]);
+}
 
 // ---------------------------------------------------------------- the drive: profiles and loads
 // Profiles are {add, sub, plus, sub2} path lists; z layers (mm, the horn face at 0):
@@ -440,11 +494,93 @@ function build(kind, p) {
     Object.assign(g, {wall: p.hc, journal: 2 * p.R, n: 4, rm: rf, hr, rimR: rim, cupR: PCD - hr});
     g.H = D.hub.thickness + g.S;
   }
+  if (kind === "heads") {
+    // no printed hub: steel heads stand DOG.head_h off a thin shim on the horn. The crank's
+    // face sits hg above the heads' base. Four heads: a round hole over each (the hole wraps
+    // the head, th = 90 deg). Two: a straight slot through both, open at the ends so it
+    // slides on from the side; its flat walls touch each head along a line (th = 0).
+    const rho = DOGR + p.clr, th = p.nh === 4 ? 90 * deg : 0, b = rho * Math.cos(th);
+    const used = SCREWS.filter((_, i) => p.nh === 4 || i % 2 === 0);
+    drive.add = [circ(0, 0, p.R)];
+    drive.sub = (p.nh === 4 ? [] : [poly(barPts(0, -(p.R + 1), p.R + 1, rho))]).concat(used.map(([x, y]) => circ(x, y, rho)));
+    body = [circ(0, 0, p.R)];
+    for (const [x, y] of used) teeth.push({a: Math.atan2(y, x), rm: PCD, flank: DOGR});
+    // the wall the head presses on spans the head's width, cut off where the journal ends
+    const deff = Math.max(0, Math.min(DOG.head_d, p.R - (PCD - DOGR)));
+    g.H = DOG.shim + DOG.head_h; g.S = p.L; g.gap = SLOT_TOP;
+    hubR = Math.max(PCD + DOGR, D.horn.horn_d / 2);     // the 3D draws the horn under the heads
+    Object.assign(g, {wall: Infinity, journal: 2 * p.R, n: used.length, rm: PCD, rho, th, b, deff, used,
+                      heads: used.map(([x, y]) => circ(x, y, DOGR))});
+  }
+  if (TRACK(kind)) {
+    // a printed boss round each head on the shim, its top level with the head's (nothing printed
+    // stands above the steel, so the boss is only squeezed). Long along the ray through the head;
+    // straight sides face the push. Two heads: the crank's straight slot slides over both. Four:
+    // a socket per boss, which fits it all round. track1: ONE racetrack round both heads, its
+    // round ends centred `ext` past them, its straight sides running between.
+    const one = kind === "track1";
+    const used = SCREWS.filter((_, i) => p.nh === 4 || i % 2 === 0);
+    // the screw stack. track1 is the printed coupon's: today's hub stack, M2 x 6 tapping screws
+    // (Ø3.4 x 1.5 heads in Ø3.7 x 1.8 counterbores, Ø2.1 shanks through the 3.4 flange), the
+    // bar standing on the horn 5.2 tall with the screw behind it all the way up. track: M2 x 3
+    // socket heads (Ø3.8 x 2) on a 1 mm shim, the boss only as tall as the heads.
+    const S = one ? {hr: D.hub.head_d / 2, hh: D.hub.head_h, pr: CBR, base: 0, seat: D.hub.thickness - D.hub.cb_depth, top: D.hub.thickness}
+                  : {hr: DOGR, hh: DOG.head_h, pr: DOGR + PCLR, base: DOG.shim, seat: DOG.shim, top: DOG.shim + DOG.head_h};
+    const hw = S.pr + p.bt;
+    const L1 = PCD + (one ? p.ext : 0);
+    const rout = one ? L1 + hw : p.nh === 4 ? p.R - p.clr - MINW : p.R - p.clr;
+    const rin = one ? 0 : Math.min(p.rin, PCD - hw);
+    const re = one ? hw : Math.min(p.re, hw);
+    // one bar per opposite pair of heads (a cross for four)
+    const bars = p.nh === 4 ? [0, 90] : [0];
+    g.bosses = one ? bars.map(a => poly(roundRect(a * deg, -rout, rout, hw, hw, 24)))
+                   : used.map(([x, y]) => poly(roundRect(Math.atan2(y, x), rin, rout, hw, re)));
+    // only the bosses are printed: their footprint is also the shim under the heads
+    g.reach = rout;
+    g.pockets = used.map(([x, y]) => circ(x, y, S.pr));
+    g.shanks = used.map(([x, y]) => circ(x, y, SHR));
+    drive.add = [circ(0, 0, p.R)];
+    drive.sub = !one && p.nh === 4
+      ? used.map(([x, y]) => poly(roundRect(Math.atan2(y, x), rin - p.clr, rout + p.clr, hw + p.clr, re + p.clr)))
+      : bars.map(a => poly(barPts(a * deg, -(p.R + 1), p.R + 1, hw + p.clr)));
+    body = [circ(0, 0, p.R)];
+    for (const [x, y] of used) teeth.push({a: Math.atan2(y, x), rm: PCD, flank: hw});
+    // where the crank bears: along the boss's straight side (two heads, a flat wall), or all of
+    // its length (four, a socket that fits it). Only what lies within a wall's spread of the head
+    // (d/2 + bt either side of it) reaches the head by squeezing; the rest only by bending.
+    const band = [PCD - S.hr - p.bt, PCD + S.hr + p.bt];
+    // (in a cross, each bar's side starts where the other bar's side crosses it)
+    const seg = one ? [p.nh === 4 ? hw : 0, Math.min(L1, p.R)] : p.nh === 4 ? [rin, Math.min(rout, p.R)] : [rin + re, Math.min(rout - re, p.R)];
+    const lc = Math.max(0, Math.min(seg[1], band[1]) - Math.max(seg[0], band[0]));
+    g.H = S.top; g.S = p.L; g.gap = SLOT_TOP;
+    hubR = Math.max(rout, D.horn.horn_d / 2);
+    Object.assign(g, {wall: p.bt, journal: 2 * p.R, n: used.length, rm: PCD, used, hw, rin, rout, re, lc, cseg: [Math.max(seg[0], band[0]), Math.min(seg[1], band[1])],
+                      heads: used.map(([x, y]) => circ(x, y, S.hr)), headR: S.hr, pocketR: S.pr, stack: S, one,
+                      // what the boss presses on: the head over the engaged band spread down through
+                      // its wall (track), or the head and the shank below it, the bar's whole height (track1)
+                      hp: Math.min(S.hh, p.L + p.bt),
+                      pA: one ? D.hub.head_d * D.hub.head_h + 2.0 * S.seat : Math.min(S.hh, p.L + p.bt) * DOG.head_d});
+  }
   hubOuter = hubOuter || circ(0, 0, hubR);
   g.hubR = hubR;
   g.teeth = teeth;
   const cb = D.hub.cb_depth;
-  if (kind === "cup" || kind === "phillips") {
+  if (STEEL(kind)) {
+    // nothing printed below the crank but the shim (and the bosses on it): the slice shows the
+    // crank and the bosses, the 3D the horn, shim, bosses and heads
+    const bossL = TRACK(kind) ? {add: g.bosses, sub: [], plus: [], sub2: g.pockets} : {add: [], sub: [], plus: [], sub2: []};
+    g.prof = {hubSlice: bossL, boss: bossL, heads: {add: g.heads, sub: [], plus: [], sub2: []},
+              horn: {add: [circ(0, 0, D.horn.horn_d / 2)], sub: [], plus: [], sub2: SCREWS.map(([x, y]) => circ(x, y, HOLER))},
+              shim: {add: TRACK(kind) ? g.bosses : [circ(0, 0, D.horn.horn_d / 2)], sub: [], plus: [], sub2: (TRACK(kind) ? g.used : SCREWS).map(([x, y]) => circ(x, y, SHR))}};
+    g.hubStack = [["shim", 0, DOG.shim], ["heads", DOG.shim, DOG.shim + DOG.head_h, "--horn"]];
+    if (kind === "track") g.hubStack.push(["boss", DOG.shim, DOG.shim + DOG.head_h]);
+    if (kind === "track1") {
+      // the bar on the horn: shank holes through its flange, counterbores above, heads in them
+      g.prof.bossLow = {add: g.bosses, sub: [], plus: [], sub2: g.shanks};
+      const st = g.stack;
+      g.hubStack = [["bossLow", 0, st.seat], ["boss", st.seat, st.top], ["heads", st.seat, st.seat + st.hh, "--horn"]];
+    }
+  } else if (kind === "cup" || kind === "phillips") {
     const F = D.hub.thickness;
     g.prof = {
       hubBase: {add: [hubOuter], sub: [], plus: [], sub2: g.holes},
@@ -477,7 +613,28 @@ function modes(g, rs, kmode, E) {
   const tilt = (arm, I, A) => (F * arm ** 3 / (3 * E * I) + F * arm / (G * A)) / g.rm;
   const out = [];
   let comp = 0;
-  if (g.kind === "phillips") {
+  g.k = k;
+  if (g.kind === "heads") {
+    // steel heads don't bend or shear (an M2 takes over 1 kN); the printed side only gets
+    // pressed. Crushing: the push over the projected contact, engaged depth x the head's
+    // width. A flat slot reaches that only after denting itself a seat (see the set row).
+    out.push({id: "crush", what: "crank's seat, crushing within layers (strength: GUESS)", short: "seat crush", dir: "within",
+              s: F / (p.L * Math.max(g.deff, 1e-6))});
+    const pol = secPolar(rs, rs.crank.W);
+    out.push({id: "twist", what: "crank's slotted layer, twist across a layer", short: "slot twist", dir: "shear", s: 1000 * pol.c / pol.J});
+    comp = 1000 * (p.L + g.gap) / (G * pol.J);
+  } else if (TRACK(g.kind)) {
+    // all squeezing: the crank's wall on the boss's side, then the boss on the head in its pocket
+    out.push({id: "pocket", what: g.one ? "bar on the screw (head and shank), crushing (strength: GUESS)"
+                                         : "boss on the head, crushing in its pocket (strength: GUESS)",
+              short: g.one ? "screw crush" : "pocket crush", dir: "within",
+              s: F / g.pA});
+    out.push({id: "face", what: "boss side under the crank's wall, crushing (strength: GUESS)", short: "side crush", dir: "within",
+              s: F / (p.L * Math.max(g.lc, 0.05))});
+    const pol = secPolar(rs, rs.crank.W);
+    out.push({id: "twist", what: "crank's slotted layer, twist across a layer", short: "slot twist", dir: "shear", s: 1000 * pol.c / pol.J});
+    comp = 1000 * (p.L + g.gap) / (G * pol.J);
+  } else if (g.kind === "phillips") {
     // scan each tooth's sections from where it starts to where the force acts; the worst is its root
     const L = p.L;
     const scan = (W, a, r0, r1, lever, who, off) => {
@@ -787,7 +944,17 @@ function frame(svg, span) {
                      stroke: "var(--muted)", "stroke-width": 0.06, "stroke-dasharray": "0.4 0.3"}, root);
   return root;
 }
-function screws(svg, root, keep) {
+function screws(svg, root, keep, g) {
+  if (g && STEEL(g.kind)) {
+    // the horn's four holes, and the steel heads standing in the ones used
+    for (const [x, y] of SCREWS) el(svg, "circle", {cx: x, cy: y, r: HOLER, fill: "none", stroke: "var(--screw)", "stroke-width": 0.04}, root);
+    for (const [x, y] of g.used) {
+      el(svg, "circle", {cx: x, cy: y, r: g.headR || DOGR, fill: "var(--horn)", "fill-opacity": 0.9, stroke: "var(--screw)", "stroke-width": 0.08}, root);
+      const hx = 0.75;      // the 1.5 hex socket, as a hexagon
+      el(svg, "path", {d: poly(Array.from({length: 6}, (_, i) => [x + hx * Math.cos(i * Math.PI / 3), y + hx * Math.sin(i * Math.PI / 3)])), fill: "none", stroke: "var(--screw)", "stroke-width": 0.06}, root);
+    }
+    return;
+  }
   for (const [x, y] of SCREWS) {
     el(svg, "circle", {cx: x, cy: y, r: CBR, fill: "none", stroke: "var(--screw)", "stroke-width": 0.05}, root);
     el(svg, "circle", {cx: x, cy: y, r: HOLER, fill: "none", stroke: "var(--screw)", "stroke-width": 0.04}, root);
@@ -803,7 +970,7 @@ function drawPrint(g, sl, span) {
   const svg = $("view"), root = frame(svg, span);
   el(svg, "image", {href: sl.url, x: -span, y: -span, width: 2 * span, height: 2 * span, preserveAspectRatio: "none"});
   const root2 = el(svg, "g", {transform: "scale(1,-1)"});
-  screws(svg, root2, $("showKeep").checked);
+  screws(svg, root2, $("showKeep").checked, g);
   scaleBar(svg, root2, span);
 }
 function arrow(svg, root, x, y, ang, len, color) {
@@ -816,13 +983,39 @@ function drawLoad(g, sl, span, ms, kmode) {
   const svg = $("load"), root = frame(svg, span);
   el(svg, "image", {href: sl.flat, x: -span, y: -span, width: 2 * span, height: 2 * span, preserveAspectRatio: "none"});
   const top = el(svg, "g", {transform: "scale(1,-1)"});
-  screws(svg, top, false);
+  screws(svg, top, false, g);
   const k = kmode === "all" ? g.n : Math.min(2, g.n);
   // which teeth bear: spread round the circle
   const idx = [...new Set(Array.from({length: k}, (_, j) => Math.round(j * g.n / k) % g.n))];
   const first = ms[0], red = "var(--warn)", amber = "var(--caution)";
   for (const i of idx) {
     const t = g.teeth[i];
+    if (g.kind === "heads") {
+      // each bearing head pushes on its seat, square to the slot; the seat is the wrap either side
+      const [hx, hy] = [PCD * Math.cos(t.a), PCD * Math.sin(t.a)], pa = t.a - Math.PI / 2;
+      for (const m of [...ms].reverse()) {
+        if (m.id !== "crush") continue;
+        const c = m === first ? red : amber, wdt = m === first ? 0.28 : 0.16, hw = Math.max(g.th, 6 * deg);
+        el(svg, "path", {d: "M" + arcPts(g.rho, pa - hw, pa + hw).map(q => [hx + q[0], hy + q[1]].join(",")).join("L"), fill: "none", stroke: c, "stroke-width": wdt + 0.1, "stroke-linecap": "round"}, top);
+      }
+      arrow(svg, top, hx + g.rho * Math.cos(pa), hy + g.rho * Math.sin(pa), pa, 2.2, "var(--ink)");
+      continue;
+    }
+    if (TRACK(g.kind)) {
+      // the crank's wall bears on the boss's side (the stretch that reaches the head), and the
+      // boss on the head's pocket behind it
+      const [hx, hy] = [PCD * Math.cos(t.a), PCD * Math.sin(t.a)], pa = t.a - Math.PI / 2;
+      const cu = Math.cos(t.a), su = Math.sin(t.a), cv = Math.cos(pa), sv = Math.sin(pa);
+      const side = r => [r * cu + g.hw * cv, r * su + g.hw * sv];
+      for (const m of [...ms].reverse()) {
+        const c = m === first ? red : amber, wdt = m === first ? 0.28 : 0.16;
+        if (m.id === "face" && g.lc > 0) el(svg, "path", {d: "M" + side(g.cseg[0]).join(",") + "L" + side(g.cseg[1]).join(","), fill: "none", stroke: c, "stroke-width": wdt + 0.1, "stroke-linecap": "round"}, top);
+        if (m.id === "pocket") el(svg, "path", {d: "M" + arcPts(g.pocketR, pa - 70 * deg, pa + 70 * deg).map(q => [hx + q[0], hy + q[1]].join(",")).join("L"), fill: "none", stroke: c, "stroke-width": wdt + 0.1, "stroke-linecap": "round"}, top);
+      }
+      const mid = side(g.lc > 0 ? (g.cseg[0] + g.cseg[1]) / 2 : PCD);
+      arrow(svg, top, mid[0], mid[1], pa, 2.2, "var(--ink)");
+      continue;
+    }
     // the crank is driven CCW: the hub pushes on each tooth's leading (CCW) flank, against the drive
     const fa = t.a + (t.flank / t.rm), px = t.rm * Math.cos(fa), py = t.rm * Math.sin(fa);
     arrow(svg, top, px, py, fa + Math.PI / 2 + Math.PI, 2.2, "var(--ink)");
@@ -847,7 +1040,7 @@ function drawLoad(g, sl, span, ms, kmode) {
     }
   }
   for (const tw of ms.filter(m => m.id === "twist" || m.id === "cuptwist")) {
-    const r = tw.id === "cuptwist" ? g.cupR : g.kind === "ring" ? g.cupR : g.kind === "dogs" ? g.rcore : g.kind === "cup" ? g.ri : g.kind === "phillips" ? g.rimR : g.p.ri;
+    const r = tw.id === "cuptwist" ? g.cupR : g.kind === "ring" ? g.cupR : g.kind === "dogs" ? g.rcore : g.kind === "cup" ? g.ri : g.kind === "phillips" ? g.rimR : g.kind === "heads" ? PCD - g.rho : TRACK(g.kind) ? Math.max(1.5, g.rin - g.p.clr) : g.p.ri;
     const c = tw === first ? red : amber;
     el(svg, "circle", {cx: 0, cy: 0, r, fill: "none", stroke: c, "stroke-width": tw === first ? 0.22 : 0.12, "stroke-dasharray": "0.6 0.35"}, top);
   }
@@ -881,10 +1074,31 @@ function stats(g, T, ms, sl) {
   const wcls = g.wall < 0 ? "bad" : g.wall < MINW - 1e-9 ? "amb" : "ok";
   const c = sl.st[2];
   const row = (lab, val, cls = "") => `<div class="stat"><span>${lab}</span><b class="${cls}">${val}</b></div>`;
+  let fitRow = row(g.kind === "cup" || g.kind === "phillips" ? "clear of the heads (below; driver access)" : "wall to the counterbores", wall, wcls), set = "";
+  if (g.kind === "heads") {
+    // the set: past what its seat already wraps, the head dents the wall to the chord w that
+    // carries the push at the crushing strength, and the dent stays (play once it reverses)
+    const r = DOGR, F = 1000 * T / (g.k * PCD), w = F / (g.allowW * g.p.L);
+    const w0 = Math.min(2 * r * Math.sin(g.th), g.deff), d0 = r * (1 - Math.cos(g.th));
+    if (w >= g.deff) set = row(`seat set after ${f(T, 2)} N·m`, "crushed through", "bad");
+    else {
+      const dt = r - Math.sqrt(r * r - w * w / 4), s = w > w0 ? Math.max(0, dt - d0) : 0;
+      set = row(`seat set after ${f(T, 2)} N·m (dent, then play)`, `${f(s, 2)} mm, +${f(s / PCD / deg, 1)}° each way`, s / PCD / deg > 1 ? "amb" : "");
+    }
+  }
+  if (TRACK(g.kind)) {
+    fitRow = row("boss wall round the head", wall, wcls) +
+      row("crank's wall on the boss side, reaching the head", `${f(g.lc)} mm × ${f(g.p.L)} engaged`, g.lc < 2 ? "amb" : "") +
+      (g.one ? row("bar on the screw: head + shank below it", `${f(D.hub.head_d)} × ${f(D.hub.head_h)} + 2.0 × ${f(g.stack.seat)} = ${f(g.pA, 1)} mm²`)
+             : row("boss on the head, in its pocket", `${f(g.hp)} × ${f(DOG.head_d)} mm`)) +
+      row("printed part reaches", `r ${f(g.reach, 1)}` + (g.reach > D.horn.horn_d / 2 + 1e-9 ? `, ${f(g.reach - D.horn.horn_d / 2, 1)} mm past the Ø${f(D.horn.horn_d, 0)} horn` : ""));
+  } else if (g.kind === "heads") {
+    fitRow = row("head engaged × width it bears on", `${f(g.p.L)} × ${f(g.deff)} mm, ${g.n === 4 ? "holes Ø" + f(2 * g.rho) : "slot " + f(2 * g.rho) + " wide"}`) + set;
+  }
   $("stats").innerHTML =
     `<div class="stat"><span>breaks at</span><b class="${tcls}" style="font:600 24px var(--sans)">≈ ${f(m.Tb)} N·m</b><span>${m.what}</span>${bars}</div>` +
     row(`wind-up at ${f(T, 2)} N·m`, `${f(elastic, 2)}° elastic, play +${f(pPlus, 1)} / −${f(pMinus, 1)}°`) +
-    row(g.kind === "cup" || g.kind === "phillips" ? "clear of the heads (below; driver access)" : "wall to the counterbores", wall, wcls) +
+    fitRow +
     row("crank journal", "Ø" + f(g.journal, 1) + " mm", g.journal > 2 * D.steering.upper_r + 1e-9 ? "amb" : "") +
     row("crank layer: walls / infill / gaps", `${f(c.walls, 0)} / ${f(c.infill, 0)} / ${f(c.gaps, 0)} %`, c.gaps > 2 ? "bad" : "");
 }
@@ -1037,7 +1251,10 @@ function build3d(g, span) {
   const mh = mat("--hub"), mc = mat("--crank");
   // each part hangs from a pivot on the mating plane (z = H), so opening turns it about its own face
   const hub = new THREE.Group(), hubIn = new THREE.Group(); hub.add(hubIn); hubIn.position.z = -H;
-  for (const [name, z0, z1] of g.hubStack) if (z1 > z0 + 1e-6) hubIn.add(solid(sh(name), z0, z1, mh));
+  // a stack entry may name its own colour (the steel heads)
+  for (const [name, z0, z1, mv] of g.hubStack) if (z1 > z0 + 1e-6) hubIn.add(solid(sh(name), z0, z1, mv ? mat(mv) : mh));
+  // with no printed hub, the horn itself under the heads (its holes are the M2 pilots)
+  if (g.prof.horn) { const mhorn = mat("--muted"); hubIn.add(solid(sh("horn"), -D.horn.horn_t, 0, mhorn)); }
   const crank = new THREE.Group(), crankIn = new THREE.Group(); crank.add(crankIn); crankIn.position.z = -H;
   // the drive, one slab per layer from its tip up to the journal face
   const lh = +$("layer").value, dshapes = sh("drive");
@@ -1098,7 +1315,9 @@ function setLabels(pr, o) {
     const [, , , st, u] = SL[key];
     $("v_" + key).textContent = (st < 1 ? (+cur[key]).toFixed(st < 0.1 ? 2 : 1) : cur[key]) + (u ? " " + u : "");
   }
-  $("v_nl").textContent = `${cur.nl} = ${f(cur.L, 2)} mm`;
+  if ($("v_nl")) $("v_nl").textContent = `${cur.nl} = ${f(cur.L, 2)} mm`;
+  if ($("v_hg")) $("v_hg").textContent = `${f(cur.hg, 2)} mm (${f(cur.L, 2)} engaged)`;
+  if ($("v_fg")) $("v_fg").textContent = `${f(cur.fg, 2)} mm (${f(cur.L, 2)} engaged)`;
   $("o_nozzle").textContent = o.nozzle.toFixed(2) + " mm";
   $("o_line").textContent = o.line.toFixed(2) + " mm";
   $("o_walls").textContent = o.walls;
@@ -1146,18 +1365,19 @@ function strength(kmode) {
 }
 // a design's break modes under the CURRENT calibration (so tagged scores stay comparable)
 function evaluate(kind, p, o, kmode, cal) {
-  p = {...p, L: p.nl * o.layer};
+  p = {...p, L: depthOf(kind, p, o.layer)};
   const g = build(kind, p);
   const rs = rasterParts(g, o);
   const Sz = (cal || strength(kmode)).Sz;
   const allow = {across: Sz, shear: Sz, within: Sz * +$("ratio").value};
+  g.allowW = allow.within;
   const ms = modes(g, rs, kmode, 1000 * +$("E").value)
     .map(m => ({...m, Tb: allow[m.dir] / m.s})).sort((a, b) => a.Tb - b.Tb);
   return {g, ms, rs};
 }
 function update() {
   const pr = PRESETS[+presetSel.value], o = slicerOpts(), kmode = $("kmode").value;
-  cur.L = cur.nl * o.layer;          // the engaged depth is a whole number of layers
+  cur.L = depthOf(pr.kind, cur, o.layer);          // the engaged depth is a whole number of layers
   setLabels(pr, o);
   const T = TORQ[+tSel.value][1];
   const cal = strength(kmode);
@@ -1208,6 +1428,13 @@ const SUGGEST = [
   ["Ring spline outside the screws", 6, {}, {walls: 3}],
   ["Cup spline, screws under its floor (Ø18)", 7, {}, {}],
   ["Giant Phillips Ø14, 4 walls", 9, {}, {walls: 4}],
+  ["Four screw heads in round holes (Ø18)", 10, {}, {}],
+  ["Two screw heads in a flat slot (Ø18), slides on from the side", 11, {}, {}],
+  ["Racetrack bosses round two heads, slides on (Ø18)", 12, {}, {}],
+  ["Square-ended bosses round two heads, slides on (Ø18)", 13, {}, {}],
+  ["Racetrack bosses round four heads, in sockets (Ø18)", 14, {}, {}],
+  ["Racetrack bar round both heads, slides on (Ø18)", 15, {}, {}],
+  ["Cross of two bars round four heads (Ø18)", 16, {}, {}],
 ].map(([name, preset, over, o], i) => {
   const pp = {...PRESETS[preset].p};
   pp.nl = Math.max(1, Math.round(pp.L / ((o.layer) || PRINT0.layer)));
@@ -1246,7 +1473,7 @@ function drawTags() {
       <td>${t.mode}</td>
       <td class="n">${f(t.wind, 2)}°</td>
       <td class="n ${t.journal > MAX_JOURNAL + 1e-9 ? "amb" : ""}">Ø${f(t.journal, 1)}${t.journal > MAX_JOURNAL + 1e-9 ? " (over Ø" + f(MAX_JOURNAL, 0) + ": not counted)" : ""}</td>
-      <td class="n">${t.o.walls} × ${f(t.o.line, 2)}, ${t.o.infill} %, ${t.p.nl} layers</td>
+      <td class="n">${t.o.walls} × ${f(t.o.line, 2)}, ${t.o.infill} %, ${STEEL(t.kind) ? f(depthOf(t.kind, t.p, 0)) + " mm engaged" : t.p.nl + " layers"}</td>
       <td><button data-load="${t.id}">load</button>${t.suggested ? "" : ` <button data-del="${t.id}" aria-label="remove">×</button>`}</td></tr>`).join("");
   const html = `<h2>Suggested designs${tags.length ? ` <button id="copyTags" type="button">copy yours as JSON</button>` : ""}</h2>
     <p class="desc">Ranked by the torque to break. The high score counts designs that clear the screws and keep the journal to Ø${f(MAX_JOURNAL, 0)}. Tag your own and they join the list.</p>

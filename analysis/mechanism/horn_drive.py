@@ -13,7 +13,10 @@ WHAT IT SHOWS: the X330 horn's face seen down the shaft (the four M2 holes on
 the 12 mm circle, the heads' counterbores) with one drive at a time over it:
 the as-built and rebuild crosses, screw-boss dogs, the HC-802 spline, a ring
 spline, a cup spline and a giant Phillips (the last two with the heads sunk
-under a floor). A rough slicer (nozzle, line, walls, layer, infill) slices
+under a floor), and steel M2 heads in the horn's own holes as the dogs: bare
+in round holes or a flat slot, or inside printed bosses (one per head, or one
+racetrack bar round two, a cross for four). A rough slicer (nozzle, line,
+walls, layer, infill) slices
 one layer of each part; every section the stress model uses is measured off
 that slice, so walls count, infill counts at its fraction and gaps do not.
 Each tooth is checked for bending and shear at its root; roots twist across a
@@ -74,6 +77,7 @@ def gather() -> dict:
             "hole_d": mm(mounts, "horn_hole_dia"),
             "hole_n": int(_v(mounts, "horn_hole_count")),
             "horn_d": mm(x330, "horn_diameter"),
+            "horn_t": mm(x330, "horn_thickness"),
         },
         "hub": {
             "r": mm(hub, "radius"),
@@ -81,6 +85,8 @@ def gather() -> dict:
             "shank_d": mm(hub, "screw_hole_dia"),
             "cb_d": mm(hub, "screw_head_dia") + mm(hub, "screw_head_clearance"),
             "cb_depth": mm(hub, "thickness") - mm(hub, "screw_flange"),
+            "head_d": mm(hub, "screw_head_dia"),       # the hub's M2 x 6 tapping screws
+            "head_h": mm(hub, "screw_head_height"),
         },
         "coupling": {
             "lug_w": mm(cp, "lug_width"),
@@ -104,6 +110,12 @@ def gather() -> dict:
             "lobe_deg": _v(spl, "lobe_deg"), "n": int(_v(spl, "lobes_n")),
             "length": mm(spl, "length"),
         },
+        # The dogs of the "screw heads" drives: M2 socket heads in the horn's own holes, to
+        # be tapped (user, 2026-11-28: head Ø3.8 x 2 mm; M2 x 3 is the common length). The
+        # horn's holes are 1.6 mm pilots, 3.0 deep max (servo_mounts.yaml), and the case is
+        # 3 mm below the horn face (user), so a printed shim under the heads keeps 2 mm of
+        # thread in the horn.
+        "dog_screw": {"head_d": 3.8, "head_h": 2.0, "thread": 3.0, "shim": 1.0},
         "min_wall": wall,
         # The recorded snaps the strength is taken from (the worst case by default).
         # Fixture hub pins: docs/plans/righting-servo-model.md step 0, 2026-09-26 -- the
