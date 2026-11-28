@@ -323,8 +323,8 @@ def _feature_body(feature_type: str, name: str, ns: str, params: dict,
 def insert_custom_feature(part_studio_url: str, studio_url: str, feature_type: str,
                           name: str, params: dict, mv: str | None = None) -> dict:
     """Insert a custom feature from a Feature Studio into a Part Studio.
-    One call given `mv` (the studio microversion `push_feature_studio`
-    returns), two without it.
+    One call given `mv` (the studio ELEMENT's microversion, see below), two
+    without it.
 
     `params` maps parameter id -> a length/angle EXPRESSION string ("30 mm",
     "45 deg"), a bool, or ("enum", EnumTypeName, "VALUE") for a dialog enum
@@ -338,10 +338,14 @@ def insert_custom_feature(part_studio_url: str, studio_url: str, feature_type: s
     recipe (2026-08-24, recorded only as "envelope form" in the call log)
     had been lost.
 
-    The insert reply may say ERROR even when it worked: the namespace wants
-    the studio ELEMENT's microversion, and the document microversion is what
-    a push or a GET of the studio returns. Onshape re-pins it to the right
-    one on regeneration -- every insert here came back INFO on the next read.
+    THE NAMESPACE WANTS THE STUDIO ELEMENT'S MICROVERSION, not the document
+    microversion that a push or a GET of the studio returns. Up to 2026-10
+    Onshape accepted the document one (the reply said ERROR, then re-pinned
+    it on regeneration). Since 2026-11-28 it refuses it with a 400: "a
+    document microversion cannot be used in an element reference". So
+    without `mv` this reads the element's own, `microversionId` from
+    GET /documents/.../elements?elementId=, and a push's
+    `sourceMicroversion` must NOT be passed as `mv`.
 
     AFTER THE INSERT, A PUSH IS ENOUGH (same document): the inserted feature
     follows its studio, and the stored namespace moves to the studio's new
@@ -353,10 +357,10 @@ def insert_custom_feature(part_studio_url: str, studio_url: str, feature_type: s
     """
     did, _, wid, sid = parse_url(studio_url)
     if mv is None:
-        raw, _ = _call("GET", f"/featurestudios/d/{did}/w/{wid}/e/{sid}",
-                       what="read studio microversion for a feature insert",
+        raw, _ = _call("GET", f"/documents/d/{did}/w/{wid}/elements?elementId={sid}",
+                       what="read studio element microversion for a feature insert",
                        doc=did, elem=sid)
-        mv = json.loads(raw)["sourceMicroversion"]
+        mv = json.loads(raw)[0]["microversionId"]
     body = _feature_body(feature_type, name, f"e{sid}::m{mv}", params)
     pdid, _, pwid, peid = parse_url(part_studio_url)
     raw, _ = _call("POST", f"/partstudios/d/{pdid}/w/{pwid}/e/{peid}/features", body,
