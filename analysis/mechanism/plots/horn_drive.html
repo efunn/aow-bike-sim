@@ -245,6 +245,7 @@ const SL = {
   rin:   ["boss runs in to radius", 0.5, 5.5, 0.1, "mm"],
   re:    ["boss end radius (half its width = racetrack)", 0.2, 4, 0.05, "mm"],
   ext:   ["racetrack's ends past the heads", 0, 4, 0.1, "mm"],
+  cs:    ["M2 x 8 screws into each crank lobe, from its face (cross: 1)", 0, 2, 1, ""],
 };
 const KINDS = {
   cross: ["R", "r0", "w", "clr", "nl", "fr"],
@@ -255,7 +256,7 @@ const KINDS = {
   phillips: ["R", "tip", "hc", "clr", "nl", "fr"],
   heads: ["R", "nh", "hg", "clr", "fr"],
   track: ["R", "nh", "bt", "rin", "re", "hg", "clr", "fr"],
-  track1: ["R", "nh", "bt", "ext", "fg", "clr", "fr"],
+  track1: ["R", "nh", "bt", "ext", "fg", "clr", "cs", "fr"],
 };
 const PCLR = 0.1;         // the head's pocket in a printed boss, a side (design)
 const TRACK = k => k === "track" || k === "track1";
@@ -267,6 +268,12 @@ const SLOT_TOP = 0.3;     // the slot's roof clears the heads' tops by this (des
 const depthOf = (kind, p, layer) => kind === "track1" ? D.hub.thickness - p.fg
   : STEEL(kind) ? DOG.head_h - p.hg : p.nl * layer;
 const FR = 0.2;
+// The crank-lobe screws: M2 x 8 tapping screws (the X330's case screws, user 2026-11-29), one
+// into each lobe from the crank's face. Their head is taken as the hub's M2 x 6 one (Ø3.4 x 1.5,
+// NOT MEASURED), so the same Ø3.7 x 1.8 counterbore; Ø1.6 pilot (design). Walls: 2 lines.
+const CS = {len: 8, pr: 0.8, cw: 2 * 0.45};
+// the crank radius that leaves CS.cw round a counterbored screw on the 45° line of a cross (on size)
+const CROSS_CS_R = (CBR + 0.9 + CBR + CS.cw) * Math.SQRT2 + CBR + CS.cw;
 const PRESETS = [
   {kind: "cross", name: "Righting cross, as built (Ø14)",
    desc: "Four lugs on the crank's journal end, at 45° between the screws, into the hub's cross socket. This is what broke.",
@@ -315,10 +322,16 @@ const PRESETS = [
    p: {R: D.steering.upper_r, nh: 4, bt: 1.0, rin: 3.5, re: DOGR + PCLR + 1.0, hg: C.hub_gap, clr: C.clr, L: DOG.head_h - C.hub_gap, fr: FR}},
   {kind: "track1", name: "Racetrack bar round both heads, slides on (Ø18)",
    desc: "The printed coupon: one racetrack bar on the horn, held by two of today's M2 × 6 tapping screws through the hub's own stack (Ø3.4 heads in Ø3.7 × 1.8 counterbores over a 3.4 mm flange), 5.2 tall. Its round ends wrap the heads, two line widths of wall; its straight sides run between them, the screw behind them all the way up. The crank's straight slot slides over it from the side. Its ends reach a little past the Ø16 horn.",
-   p: {R: D.steering.upper_r, nh: 2, bt: 0.9, ext: 0, fg: C.hub_gap, clr: C.clr, L: D.hub.thickness - C.hub_gap, fr: FR}},
+   p: {R: D.steering.upper_r, nh: 2, bt: 0.9, ext: 0, fg: C.hub_gap, clr: C.clr, cs: 0, L: D.hub.thickness - C.hub_gap, fr: FR}},
   {kind: "track1", name: "Cross of two bars round four heads (Ø18)",
    desc: "The four-screw version: two racetrack bars crossed, one through each opposite pair of screws, printed as one cross on the same M2 × 6 stack. The crank has a cross-shaped slot over it, so it goes on along the shaft, not from the side.",
-   p: {R: D.steering.upper_r, nh: 4, bt: 0.9, ext: 0, fg: C.hub_gap, clr: C.clr, L: D.hub.thickness - C.hub_gap, fr: FR}},
+   p: {R: D.steering.upper_r, nh: 4, bt: 0.9, ext: 0, fg: C.hub_gap, clr: C.clr, cs: 0, L: D.hub.thickness - C.hub_gap, fr: FR}},
+  {kind: "track1", name: "Racetrack bar, two screws into each half-moon (Ø18)",
+   desc: "The bar as printed (on size), plus two M2 × 8 tapping screws driven into each of the crank's half-moons from its face, heads sunk in Ø3.7 × 1.8 counterbores. Two line widths of wall everywhere: one perimeter round the counterbore, one of the half-moon's own. The screws cross the half-moon's root, where the coupon broke. (The slider gives one screw a half-moon instead.)",
+   p: {R: D.steering.upper_r, nh: 2, bt: 0.9, ext: 0, fg: C.hub_gap, clr: 0, cs: 2, L: D.hub.thickness - C.hub_gap, fr: FR}},
+  {kind: "track1", name: "Cross, a screw into each crank lobe: 8 screws",
+   desc: "Four M2 × 6 screws hold the cross on the horn's Ø12 circle, as before. Four more M2 × 8 tapping screws go into the crank's four lobes from its face, on the 45° lines between the slots, heads sunk in Ø3.7 × 1.8 counterbores. The crank grows until each counterbore has two line widths of wall to the slot and to the outside. Each lobe's inner corner is rounded round its counterbore, so what is left between the screws and the slots is a two-line spacer at each slot wall.",
+   p: {R: CROSS_CS_R, nh: 4, bt: 0.9, ext: 0, fg: C.hub_gap, clr: 0, cs: 1, L: D.hub.thickness - C.hub_gap, fr: FR}},
 ];
 const TORQ = [
   ["XC330 rated stall, 0.80 N·m", D.torque.xc330_rated],
@@ -333,6 +346,7 @@ const REFS = [["750 mA", D.torque.xc330_750ma], ["rated 0.80", D.torque.xc330_ra
 function circ(cx, cy, r) {
   return `M${cx + r},${cy}a${r},${r} 0 1,0 ${-2 * r},0a${r},${r} 0 1,0 ${2 * r},0Z`;
 }
+function rot([x, y], a) { return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; }
 function poly(pts) { return "M" + pts.map(p => p[0].toFixed(4) + "," + p[1].toFixed(4)).join("L") + "Z"; }
 function barPts(a, r0, r1, hw) {
   const c = Math.cos(a), s = Math.sin(a), nx = -s, ny = c;
@@ -545,6 +559,36 @@ function build(kind, p) {
       : bars.map(a => poly(barPts(a * deg, -(p.R + 1), p.R + 1, hw + p.clr)));
     body = [circ(0, 0, p.R)];
     for (const [x, y] of used) teeth.push({a: Math.atan2(y, x), rm: PCD, flank: hw});
+    // screws into the crank's lobes: the half-moons' centrelines (bar), or the 45° lines (cross),
+    // a counterbore's radius + 2 lines off the slot wall
+    // Walls are CS.cw: one perimeter round the counterbore, one of the lobe's own.
+    if (one && p.cs) {
+      const sw = hw + p.clr, rho = CBR + CS.cw;
+      if (p.nh === 4) {
+        // cross: one per island, CS.cw off both slot walls; the island's inner corner is
+        // rounded concentric with the counterbore, so only the CS.cw spacers at the slot
+        // walls and the outside are left
+        const a = sw + rho;
+        g.cscrews = [0, 1, 2, 3].map(i => rot([a, a], i * 90 * deg));
+        g.csWall = [["to each slot wall", a - sw - CBR], ["outside", p.R - a * Math.SQRT2 - CBR]];
+        const n = 12, tip = [[sw - 0.5, sw - 0.5], [a, sw - 0.5]];
+        for (let k = 0; k <= n; k++) { const t = (270 - 90 * k / n) * deg; tip.push([a + rho * Math.cos(t), a + rho * Math.sin(t)]); }
+        tip.push([sw - 0.5, a]);
+        for (let i = 0; i < 4; i++) drive.sub.push(poly(tip.map(q => rot(q, i * 90 * deg))));
+      } else if (p.cs === 1) {
+        // bar, one per half-moon, on its centreline
+        const y = (sw + p.R) / 2;
+        g.cscrews = [[0, y], [0, -y]];
+        g.csWall = [["to the slot", y - sw - CBR], ["outside", p.R - y - CBR]];
+      } else {
+        // bar, two per half-moon: CS.cw off the slot, then as far apart as CS.cw from the outside allows
+        const y = sw + rho, x = Math.sqrt(Math.max(0, (p.R - rho) ** 2 - y * y));
+        g.cscrews = [[x, y], [-x, y], [x, -y], [-x, -y]];
+        g.csWall = [["to the slot", y - sw - CBR], ["outside", p.R - Math.hypot(x, y) - CBR], ["between", 2 * x - 2 * CBR]];
+        g.csMinR = Math.hypot(CBR + CS.cw / 2, y) + rho;
+      }
+      g.csR = Math.hypot(...g.cscrews[0]);
+    }
     // where the crank bears: along the boss's straight side (two heads, a flat wall), or all of
     // its length (four, a socket that fits it). Only what lies within a wall's spread of the head
     // (d/2 + bt either side of it) reaches the head by squeezing; the rest only by bending.
@@ -599,8 +643,13 @@ function build(kind, p) {
     g.prof.hubSlice = g.prof.hubTop;
     g.hubStack = [["hubBase", 0, g.H - g.S], ["hubSock", g.H - g.S, g.H - cb], ["hubTop", g.H - cb, g.H]];
   }
-  g.prof.drive = {add: drive.add, sub: drive.sub, plus: drive.plus || [], sub2: []};
-  g.prof.body = {add: body, sub: [], plus: [], sub2: []};
+  const cs = g.cscrews || [];
+  g.prof.drive = {add: drive.add, sub: drive.sub, plus: drive.plus || [], sub2: cs.map(([x, y]) => circ(x, y, CS.pr))};
+  g.prof.body = {add: body, sub: [], plus: [], sub2: cs.map(([x, y]) => circ(x, y, CS.pr))};
+  if (cs.length) {
+    g.prof.driveCb = {add: drive.add, sub: drive.sub, plus: drive.plus || [], sub2: cs.map(([x, y]) => circ(x, y, CBR))};
+    g.prof.csHeads = {add: cs.map(([x, y]) => circ(x, y, D.hub.head_d / 2)), sub: [], plus: [], sub2: []};
+  }
   return g;
 }
 
@@ -873,12 +922,14 @@ function classify(m, N, res, o) {
 }
 const rasterCache = new Map();
 function spanOf(g) { return Math.max(13, g.journal / 2 + 1.5, g.hubR + 1.5); }
-// the hub at its socket face (through the counterbores) and the crank through its drive, sliced
+// the hub at its socket face (through the counterbores) and the crank through its drive (through
+// the lobe screws' counterbores, where it has them), sliced
 function rasterParts(g, o) {
   const key = JSON.stringify([g.kind, g.p, o.line, o.walls, o.infill]);
   if (rasterCache.has(key)) return rasterCache.get(key);
   const span = spanOf(g), res = Math.min(0.04, o.line / 10), N = Math.ceil(2 * span / res);
-  const crank = classify(shapeMask(N, res, span, g.prof.drive, g.p.fr), N, res, o);
+  // with lobe screws, the crank's layer through their counterbores: the widest hole, the thinnest wall
+  const crank = classify(shapeMask(N, res, span, g.prof.driveCb || g.prof.drive, g.p.fr), N, res, o);
   const hubM = shapeMask(N, res, span, g.prof.hubSlice, g.p.fr);
   for (let i = 0; i < N * N; i++) if (crank.m[i]) hubM[i] = 0;
   const rs = {N, res, span, crank, hub: classify(hubM, N, res, o)};
@@ -1091,6 +1142,7 @@ function stats(g, T, ms, sl) {
       row("crank's wall on the boss side, reaching the head", `${f(g.lc)} mm × ${f(g.p.L)} engaged`, g.lc < 2 ? "amb" : "") +
       (g.one ? row("bar on the screw: head + shank below it", `${f(D.hub.head_d)} × ${f(D.hub.head_h)} + 2.0 × ${f(g.stack.seat)} = ${f(g.pA, 1)} mm²`)
              : row("boss on the head, in its pocket", `${f(g.hp)} × ${f(DOG.head_d)} mm`)) +
+      (g.cscrews ? row(`M2 × 8 into the crank's lobes (${g.cscrews.length})`, `on r ${f(g.csR, 2)}, Ø3.7 counterbores, walls: ` + g.csWall.map(([k, v]) => `${f(v, 2)} ${k}`).join(", ") + (g.csMinR ? `; fits down to Ø${f(2 * g.csMinR, 1)}` : ""), Math.min(...g.csWall.map(w => w[1])) < CS.cw - 1e-6 ? "amb" : "") : "") +
       row("printed part reaches", `r ${f(g.reach, 1)}` + (g.reach > D.horn.horn_d / 2 + 1e-9 ? `, ${f(g.reach - D.horn.horn_d / 2, 1)} mm past the Ø${f(D.horn.horn_d, 0)} horn` : ""));
   } else if (g.kind === "heads") {
     fitRow = row("head engaged × width it bears on", `${f(g.p.L)} × ${f(g.deff)} mm, ${g.n === 4 ? "holes Ø" + f(2 * g.rho) : "slot " + f(2 * g.rho) + " wide"}`) + set;
@@ -1261,10 +1313,15 @@ function build3d(g, span) {
   const nSlab = Math.max(1, Math.round((L + gap) / lh));
   const mc2 = mc.clone(); mc2.color.multiplyScalar(0.8);
   const slab = new THREE.ExtrudeGeometry(dshapes, {depth: lh, bevelEnabled: false, curveSegments: 1});
+  // with lobe screws: the counterbores' layers from the face, each screw's head sunk in them
+  const cbSlab = g.prof.driveCb ? new THREE.ExtrudeGeometry(sh("driveCb"), {depth: lh, bevelEnabled: false, curveSegments: 1}) : null;
   for (let i = 0; i < nSlab; i++) {
-    const m = new THREE.Mesh(slab, i % 2 ? mc2 : mc); m.position.z = H - L + i * lh; crankIn.add(m);
+    const m = new THREE.Mesh(cbSlab && (i + 0.5) * lh < cb ? cbSlab : slab, i % 2 ? mc2 : mc); m.position.z = H - L + i * lh; crankIn.add(m);
   }
-  crankIn.add(solid(sh("body"), H + gap, H + gap + 4, mc));
+  if (cbSlab) crankIn.add(solid(sh("csHeads"), H - L + cb - D.hub.head_h, H - L + cb, mat("--horn")));
+  // the body runs on past the lobe screws' tips
+  const bodyT = cbSlab ? Math.max(4, cb + CS.len - (L + gap) + 1) : 4;
+  crankIn.add(solid(sh("body"), H + gap, H + gap + bodyT, mc));
   three.H = H; three.reach = Math.max(g.hubR, g.journal / 2) + 2;
   if (refit) {          // frame a new preset to the canvas; keep the user's zoom otherwise
     const c = $("three"), asp = c.clientWidth / Math.max(1, c.clientHeight), tv = Math.tan(17.5 * deg);
@@ -1435,6 +1492,8 @@ const SUGGEST = [
   ["Racetrack bosses round four heads, in sockets (Ø18)", 14, {}, {}],
   ["Racetrack bar round both heads, slides on (Ø18)", 15, {}, {}],
   ["Cross of two bars round four heads (Ø18)", 16, {}, {}],
+  ["Racetrack bar, two screws into each half-moon (Ø18)", 17, {}, {}],
+  [`Cross, a screw into each crank lobe: 8 screws (Ø${f(2 * CROSS_CS_R, 1)})`, 18, {}, {}],
 ].map(([name, preset, over, o], i) => {
   const pp = {...PRESETS[preset].p};
   pp.nl = Math.max(1, Math.round(pp.L / ((o.layer) || PRINT0.layer)));
