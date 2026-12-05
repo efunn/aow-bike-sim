@@ -4,7 +4,7 @@ Goal: measure the torque at which the racetrack bar's crank lobe breaks off at i
 root, and use it to set the strength behind the **crank lobe root** check on the
 horn-drive page (`analysis/mechanism/plots/horn_drive.html`). Today that check is
 scaled from older snaps: the fixture hub pins (the page's default, the weaker) or
-the righting cross's lugs, which give about 2.95× more. The first coupon broke at
+the righting cross's lugs, which give about 3.26× more. The first coupon broke at
 the root but its torque was not measured (2026-11-29).
 
 ## What the model predicts
@@ -15,12 +15,12 @@ the push spread along the face at mid-depth, both lobes bearing:
 
 | crank print | pins calibration | lugs calibration |
 |---|---|---|
-| 2 walls | 0.93 | 2.74 |
-| 6 walls (solid lobes) | 1.37 | 4.04 |
-| 6 walls, 3° anti-cam | 1.27 | 3.73 |
+| 2 walls | 0.97 | 3.16 |
+| 6 walls (solid lobes) | 1.43 | 4.66 |
+| 6 walls, 3° anti-cam | 1.32 | 4.29 |
 
 If the crank cams out (lifts, one lobe at its open edge), all of these drop to
-about a third: 0.35 / 0.48 / 0.46 under the pins calibration.
+about a third: 0.36 / 0.50 / 0.46 under the pins calibration.
 
 Two things in that table don't depend on the calibration, so the test checks the
 model itself as well as setting its strength:
