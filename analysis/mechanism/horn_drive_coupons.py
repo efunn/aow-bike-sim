@@ -17,6 +17,16 @@ The "racetrack bar round both heads" drive on the horn-drive page
                  one half's face: the bar's fit is set by the printer's line
                  widths, so the crank side is the one to vary.
 
+    bar_ac,      the same two with 3 degrees of anti-cam (ANTICAM_DEG): the bar's straight
+    crank_end_ac sides and round ends lean out going up from the horn, and the slot's walls
+                 with them, a slight dovetail, so the crank can't lift off the bar. Widths
+                 are set at the counterbores' floor (the flange's top), where the bar's wall
+                 round them is thinnest: two line widths there, more above and below. On
+                 size; the bar has a dimple in the middle of its top, the crank one dimple on
+                 the other half. Slides on from the side like the plain ones.
+    hex_sleeve   joins two 15 mm hexes end to end (two crank ends), so two coupons run back
+                 to back take the same torque and the weaker breaks.
+
 In the test the crank's face rests on the dummy horn's face (no 0.5 mm gap as in
 the bike, where the frame sets it), so the slot engages the bar's full height.
 Nothing holds the crank centred along the slot: keep the two hexes in line.
@@ -61,6 +71,11 @@ SLOT_TOP = 0.3       # the slot's roof clears the bar's top
 SEG = 32             # quarter-circle segments
 CLEARANCES = (0.00, 0.10, 0.15, 0.20)   # the crank slot's clearance a side (0 = exactly on size), one crank end each
 MARK_D, MARK_DEPTH, MARK_PITCH, MARK_Y = 1.5, 0.6, 2.5, 6.5   # dimples: 1, 2, 3 by clearance
+ANTICAM_DEG = 3.0    # the anti-cam pair's lean (horn_drive page: "Bar, solid, anti-cam 3°")
+LAYER = 0.2          # the STL steps the leaning walls one layer at a time, as printed
+SLEEVE_CLR = 0.2     # the hex sleeve's bore, a side over the 15 mm hex
+SLEEVE_DEPTH = 9.0   # each hex goes this far in (the hexes are 10 long); they butt in the middle
+SLEEVE_R = 13.0      # Ø26 round outside: 4 mm of wall at the bore's corners
 
 
 def hexagon(af: float) -> Polygon:
@@ -244,7 +259,46 @@ def parts() -> dict:
         out[name] = crank
         info[name] = (f"Ø{2 * R:.1f}, slot {2 * shw:.2f} wide ({c:.2f} a side) x {bar_h + SLOT_TOP:.2f} deep, "
                       f"{k + 1} dimple{'s' * (k > 0)}, hex {HEX_AF:.0f} AF")
+    # ---- the anti-cam pair: everything leans out going up by ANTICAM_DEG, widths set at the
+    # flange's top (the counterbores' floor). Stepped a layer at a time, as printed.
+    ta = math.tan(math.radians(ANTICAM_DEG))
+    half = lambda zb: hw + (zb - flange) * ta        # noqa: E731  the bar's half-width at zb above the horn
+    bar_ac = []
+    for z0, z1_ in layer_bounds(0.0, bar_h, [flange, bar_h - MARK_DEPTH]):
+        zm = (z0 + z1_) / 2
+        g = LineString(pair).buffer(half(zm), quad_segs=SEG).difference(shanks if zm < flange else cbs)
+        if zm > bar_h - MARK_DEPTH:
+            g = g.difference(disc(MARK_D / 2))
+        bar_ac.append((g, z0, z1_))
+    out["bar_ac"] = bar_ac
+    info["bar_ac"] = (f"{ANTICAM_DEG:.1f} deg anti-cam: {2 * half(0):.2f} wide at the horn, {2 * hw:.2f} at the "
+                      f"counterbores' floor, {2 * half(bar_h):.2f} at the top; dimple on top")
+    mark_ac = disc(MARK_D / 2, 0, -MARK_Y)
+    crank = [(hexa, 0, HEX_LEN)] + fl + [(journal, zf, z1)]
+    for z0, z1_ in layer_bounds(z1, top, [top - MARK_DEPTH]):
+        zm = (z0 + z1_) / 2
+        shw = half(top - zm)                           # the bar's height here, from the crank's face
+        g = journal.difference(box(-R - 1, -shw, R + 1, shw))
+        crank.append((g.difference(mark_ac) if zm > top - MARK_DEPTH else g, z0, z1_))
+    out["crank_end_ac"] = crank
+    info["crank_end_ac"] = (f"Ø{2 * R:.1f}, on size, slot {2 * half(0):.2f} wide at the face, {2 * half(bar_h + SLOT_TOP):.2f} "
+                            f"at the roof, {bar_h + SLOT_TOP:.2f} deep; one dimple on the other half")
+    # ---- the hex sleeve
+    bore = hexagon(HEX_AF + 2 * SLEEVE_CLR)
+    out["hex_sleeve"] = [(disc(SLEEVE_R).difference(bore), 0, 2 * SLEEVE_DEPTH)]
+    info["hex_sleeve"] = (f"Ø{2 * SLEEVE_R:.0f} x {2 * SLEEVE_DEPTH:.0f}, hex bore {HEX_AF + 2 * SLEEVE_CLR:.1f} AF through; "
+                          f"print solid")
     return out, info
+
+
+def layer_bounds(z0: float, z1: float, cuts: list) -> list:
+    """Layers LAYER thick from z1 down to z0 (the last one may be thinner), also split at `cuts`."""
+    zs = {round(z0, 6), round(z1, 6)} | {round(c, 6) for c in cuts if z0 < c < z1}
+    k = 1
+    while z1 - k * LAYER > z0 + 1e-6:
+        zs.add(round(z1 - k * LAYER, 6)); k += 1
+    zs = sorted(zs)
+    return list(zip(zs[:-1], zs[1:]))
 
 
 def mark_xs(n: int) -> list:
@@ -259,7 +313,7 @@ def dims() -> dict:
     return {"pcd": hn["pcd"] / 2, "pilot_r": hn["hole_d"] / 2, "horn_r": hn["horn_d"] / 2,
             "cbr": cbr, "hw": cbr + WALLS * LINE, "shank_r": hub["shank_d"] / 2,
             "flange": hub["thickness"] - hub["cb_depth"], "bar_h": hub["thickness"],
-            "R": d["steering"]["upper_r"]}
+            "R": d["steering"]["upper_r"], "ta": math.tan(math.radians(ANTICAM_DEG))}
 
 
 # ---------------------------------------------------------------- the same parts as FeatureScript
@@ -330,6 +384,39 @@ def featurescript() -> str:
             add(f'cyl(context, id + "{tag}Cut" + "mark{j}", {n(x + mx)}, {n(MARK_Y)}, {n(top - MARK_DEPTH)}, {n(top + 0.1)}, {n(MARK_D / 2)});')
         label = "crank end, on size" if c == 0 else f"crank end, {c:.2f} a side"
         add(f'part(context, id, "{tag}", "{label}");')
+    # the anti-cam bar: cones at the round ends, a trapezoid prism between, all leaning out
+    # going up by ANTICAM_DEG; widths set at the flange's top
+    x = 5 * GAP
+    fl_, bh, ta = m["flange"], m["bar_h"], m["ta"]
+    h0, h1 = hw - fl_ * ta, hw + (bh - fl_) * ta
+    for s, sx in (("a", -p), ("b", p)):
+        add(f'fCone(context, id + "barAC" + "end{s}", {{"bottomCenter": vector({n(x + sx)}, 0, 0) * millimeter, '
+            f'"topCenter": vector({n(x + sx)}, 0, {n(bh)}) * millimeter, "bottomRadius": {n(h0)} * millimeter, '
+            f'"topRadius": {n(h1)} * millimeter}});')
+    add(f'trapX(context, id + "barAC" + "mid", {n(x - p)}, {n(x + p)}, [{n(-h0)}, 0, {n(h0)}, 0, {n(h1)}, {n(bh)}, {n(-h1)}, {n(bh)}]);')
+    for s, sx in (("a", -p), ("b", p)):
+        add(f'cyl(context, id + "barACCut" + "shank{s}", {n(x + sx)}, 0, -0.1, {n(bh + 0.1)}, {n(m["shank_r"])});')
+        add(f'cyl(context, id + "barACCut" + "cb{s}", {n(x + sx)}, 0, {n(fl_)}, {n(bh + 0.1)}, {n(m["cbr"])});')
+    add(f'cyl(context, id + "barACCut" + "mark", {n(x)}, 0, {n(bh - MARK_DEPTH)}, {n(bh + 0.1)}, {n(MARK_D / 2)});')
+    add(f'part(context, id, "barAC", "bar, {ANTICAM_DEG:.0f} deg anti-cam");')
+    # the anti-cam crank end: on size, its slot leaning with the bar (narrowest at the face)
+    x = 6 * GAP
+    sh_face, sh_roof = hw - fl_ * ta, hw + (bh + SLOT_TOP - fl_) * ta
+    add(f'hexPrism(context, id + "crankAC" + "hex", {n(x)}, 0, {n(hz + cf)});')
+    add(f'fCone(context, id + "crankAC" + "flare", {{"bottomCenter": vector({n(x)}, 0, {n(hz)}) * millimeter, '
+        f'"topCenter": vector({n(x)}, 0, {n(hz + cf)}) * millimeter, "bottomRadius": {n(HEX_AF / 2)} * millimeter, '
+        f'"topRadius": {n(m["R"])} * millimeter}});')
+    add(f'cyl(context, id + "crankAC" + "journal", {n(x)}, 0, {n(hz + cf)}, {n(top)}, {n(m["R"])});')
+    add(f'trapX(context, id + "crankACCut" + "slot", {n(x - m["R"] - 1)}, {n(x + m["R"] + 1)}, '
+        f'[{n(-sh_roof)}, {n(z1)}, {n(sh_roof)}, {n(z1)}, {n(sh_face - 0.1 * ta)}, {n(top + 0.1)}, {n(-sh_face + 0.1 * ta)}, {n(top + 0.1)}]);')
+    add(f'cyl(context, id + "crankACCut" + "mark", {n(x)}, {n(-MARK_Y)}, {n(top - MARK_DEPTH)}, {n(top + 0.1)}, {n(MARK_D / 2)});')
+    add(f'part(context, id, "crankAC", "crank end, on size, {ANTICAM_DEG:.0f} deg anti-cam");')
+    # the hex sleeve
+    x = 7 * GAP
+    add(f'cyl(context, id + "sleeve" + "body", {n(x)}, 0, 0, {n(2 * SLEEVE_DEPTH)}, {n(SLEEVE_R)});')
+    add(f'hexPrismR(context, id + "sleeveCut" + "bore", {n(x)}, -0.1, {n(2 * SLEEVE_DEPTH + 0.1)}, '
+        f'{n((HEX_AF / 2 + SLEEVE_CLR) / math.cos(math.pi / 6))});')
+    add('part(context, id, "sleeve", "hex sleeve");')
     inner = "\n        ".join(body)
     helpers = f"""
         const hexPrism = function(ctx is Context, hid is Id, x is number, z0 is number, z1 is number)
@@ -339,6 +426,27 @@ def featurescript() -> str:
             skSolve(sk);
             opExtrude(ctx, hid + "ex", {{"entities": qSketchRegion(hid + "sk"), "direction": vector(0, 0, 1),
                                            "endBound": BoundingType.BLIND, "endDepth": (z1 - z0) * millimeter}});
+            opDeleteBodies(ctx, hid + "del", {{"entities": qCreatedBy(hid + "sk")}});
+        }};
+        const hexPrismR = function(ctx is Context, hid is Id, x is number, z0 is number, z1 is number, r is number)
+        {{
+            const sk = newSketchOnPlane(ctx, hid + "sk", {{"sketchPlane": plane(vector(x, 0, z0) * millimeter, vector(0, 0, 1))}});
+            skRegularPolygon(sk, "hex", {{"center": vector(0, 0) * millimeter, "firstVertex": vector(r, 0) * millimeter, "sides": 6}});
+            skSolve(sk);
+            opExtrude(ctx, hid + "ex", {{"entities": qSketchRegion(hid + "sk"), "direction": vector(0, 0, 1),
+                                           "endBound": BoundingType.BLIND, "endDepth": (z1 - z0) * millimeter}});
+            opDeleteBodies(ctx, hid + "del", {{"entities": qCreatedBy(hid + "sk")}});
+        }};
+        // a prism along X from x0 to x1 over a quadrilateral in the YZ plane: c = [y0, z0, y1, z1, ...]
+        const trapX = function(ctx is Context, hid is Id, x0 is number, x1 is number, c is array)
+        {{
+            const sk = newSketchOnPlane(ctx, hid + "sk", {{"sketchPlane": plane(vector(x0, 0, 0) * millimeter, vector(1, 0, 0), vector(0, 1, 0))}});
+            skPolyline(sk, "quad", {{"points": [vector(c[0], c[1]) * millimeter, vector(c[2], c[3]) * millimeter,
+                                                vector(c[4], c[5]) * millimeter, vector(c[6], c[7]) * millimeter,
+                                                vector(c[0], c[1]) * millimeter]}});
+            skSolve(sk);
+            opExtrude(ctx, hid + "ex", {{"entities": qSketchRegion(hid + "sk"), "direction": vector(1, 0, 0),
+                                           "endBound": BoundingType.BLIND, "endDepth": (x1 - x0) * millimeter}});
             opDeleteBodies(ctx, hid + "del", {{"entities": qCreatedBy(hid + "sk")}});
         }};
         const cyl = function(ctx is Context, hid is Id, x is number, y is number, z0 is number, z1 is number, r is number)
@@ -371,7 +479,8 @@ import(path : "onshape/std/geometry.fs", version : "3044.0");
 /* GENERATED, do not hand-edit: the next push overwrites the whole studio.
  *   python analysis/mechanism/horn_drive_coupons.py --push
  * Print coupons for the racetrack-bar horn drive: a dummy horn, the bar, and a
- * crank end per slot clearance ({", ".join(f"{c:.2f}" for c in CLEARANCES)} mm a side; 1-4 dimples, tightest first).
+ * crank end per slot clearance ({", ".join(f"{c:.2f}" for c in CLEARANCES)} mm a side; 1-4 dimples, tightest first);
+ * the bar and an on-size crank end with {ANTICAM_DEG:.0f} deg of anti-cam; a hex sleeve joining two crank ends.
  * Dimensions from the yamls via analysis/mechanism/horn_drive.py gather(). */
 
 annotation {{ "Feature Type Name" : "Horn coupon" }}
@@ -459,7 +568,7 @@ def main() -> int:
         rows = [r.split("|")[1:] for r in console.splitlines() if r.startswith("PART|")]
         for r in rows:
             print("  {:28s} volume {:>9s} mm^3, box {} x {} x {}".format(*r))
-        if len(rows) != 2 + len(CLEARANCES) or any(l.startswith("[ERROR") for l in onshape.notice_lines(reply)):
+        if len(rows) != 5 + len(CLEARANCES) or any(l.startswith("[ERROR") for l in onshape.notice_lines(reply)):
             raise SystemExit("check FAILED -- not pushing")
     if a.push:
         reply = onshape.push_feature_studio(text, onshape.resolve("horn_coupon_features", "horn_coupon_features"))
