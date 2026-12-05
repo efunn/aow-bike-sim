@@ -346,6 +346,35 @@ bench tests inform.
 
 ---
 
+## 8. A floor for tricks (2026-11-03)
+
+The question was what to put down to try tricks on: a sandpaper-like sport court,
+a thin sticky rubber, or something else. The answer was **hard, flat and
+seamless, with smooth texture and roughly today's grip or a bit more**: sealed
+concrete, a vinyl or marmoleum sheet, or painted hardboard.
+
+| property | call | basis |
+|---|---|---|
+| hard, not soft | **hard** | the sim's soft floor is the one that reproduced the bike's reversing wobble and its 60 %-of-command speed (sim, not bike); the yoga mat made get-ups harder, as the blade squashes foam instead of lifting |
+| grip | **today's or a bit more is fine** | the pointer at the time (`general_puffer_a40_v4_80M`) trained at μ 0.9 ±20 % and flies on floors measured at 0.52 sliding / 0.31 breakaway (pull test 2026-10-31); nothing in the logs says more grip hurts. One open effect: standing 90° left snaps fell with floor grip plus axle drag, and more grip could move that either way |
+| texture | **smooth, not gritty** | rubber wear goes with load × distance slid (Archard): rolling wears almost nothing; what wears is scrub in pivots and steering in place, and sharp grit cuts rubber where smooth surfaces only fatigue it. At 4.2 N on the front (~0.14 MPa over a guessed 10 × 3 mm patch, against a road bike's ~0.5 MPa) it is slow either way: an estimate, not a measurement |
+| seams | **not a concern** | the logs show the bike crossing from one surface to another without trouble |
+
+Concrete, wood and marmoleum all broke away at a similar force on the pull
+sensor (the user's measurement, wood a little more slippery at first pull,
+concrete a little less), so any of them is a reasonable choice.
+
+**For a new surface, painted or otherwise:** once it has cured, run P0b (§5) on it
+before driving and record it in `floor-measurements.yaml` like any other floor.
+How a given paint's finish grips is not known here: the pull test answers it. If
+it lands well outside 0.5–0.9, fly the current pointer in the sim at that μ
+with `analysis/policy/per_command.py` first.
+
+Grip doesn't make a cautious policy bold: that is a training question, not a
+floor one.
+
+---
+
 ## Related
 
 - `docs/measurements/contact-protocol.md` — the procedures, and the CORRECTION.
