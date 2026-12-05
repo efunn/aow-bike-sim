@@ -69,6 +69,8 @@ h2.sub{font-size:13px;margin:14px 0 0;color:var(--muted);font-weight:500}
 .stat span{font-size:12px;color:var(--muted)}
 .stat b{font:500 15px var(--mono)}
 svg.plan{width:100%;height:auto;display:block;max-height:560px}
+#lobe{width:100%;max-width:980px;height:auto;display:block;margin:4px auto 0;font-family:var(--sans)}
+#dove{width:100%;max-width:800px;height:auto;display:block;margin:18px auto 0;font-family:var(--sans)}
 .view3d{position:relative}
 .view3d .gest{position:absolute;right:8px;bottom:8px;display:flex;gap:8px;align-items:center;font-size:11px;color:var(--muted);pointer-events:none;opacity:.8}
 .view3d .gest svg{width:18px;height:18px}
@@ -107,6 +109,10 @@ code{font-family:var(--mono);font-size:12px}
       <label>Teeth bearing<select id="kmode">
         <option value="2">2 (clearance and print error)</option>
         <option value="all">all of them</option>
+      </select></label>
+      <label>Push on a crank lobe<select id="push">
+        <option value="mid">spread, at mid-depth</option>
+        <option value="edge">cammed out: one lobe, at its open edge</option>
       </select></label>
       <button id="tag" type="button">Tag this design</button>
       <div class="hiscore"><span>high score</span><b id="hiscore">—</b><small id="hiname"></small></div>
@@ -167,6 +173,18 @@ code{font-family:var(--mono);font-size:12px}
 
   <section class="panel" id="tags"></section>
 
+  <section class="panel" id="lobeEx">
+    <h2>Crank lobe root: the loads</h2>
+    <svg id="lobe" viewBox="0 0 760 370" role="img" aria-label="The loaded crank lobe of the selected design, down the shaft and in section, with the push, the twist and where its root opens"></svg>
+    <div class="legend" id="lobeLegend">
+      <span><i class="sw" style="background:var(--crank)"></i>loaded lobe</span>
+      <span><i class="sw" style="background:var(--hub)"></i>bar</span>
+      <span><i class="sw" style="background:var(--warn)"></i>root opens first</span>
+      <span id="lobeNums"></span>
+    </div>
+    <svg id="dove" viewBox="0 0 620 290" role="img" aria-label="Anti-cam: the bar and the crank's lobes cut across the bar, the lean drawn larger than true, with the widths and the push's pull onto the horn"></svg>
+  </section>
+
   <details class="notes" id="assume">
     <summary>Strength assumptions</summary>
       <div class="controls" style="margin-top:6px">
@@ -193,6 +211,7 @@ code{font-family:var(--mono);font-size:12px}
       <li><b>Giant Phillips:</b> the screw heads sink into the hub's floor, as in the cup. On the floor stands a cross whose four inside corners are the heads' columns, so the screwdriver still reaches them. The crank caps it with a round post down each head column, joined by a rim outside the arm tips. Each side's root is found by scanning sections across its tooth, from where the tooth starts to where the force acts: the arm from the core out, the post from the force out to the rim. Moving the arm tip trades between them: longer arms make longer posts and a thinner rim. Posts about Ø3.4 need about 4 walls to print solid.</li>
       <li><b>Screw heads:</b> no printed hub. M2 × 3 socket heads (Ø3.8, 2 mm tall) go in the horn's own Ø1.6 holes, tapped M2. The holes are 3.0 mm deep at most and the case is 3 mm below the horn face, so a 1 mm printed shim under the heads keeps 2 mm of thread in the horn. The heads are the dogs. The crank's face sits a set height above the heads' base, so the engaged depth is the head's 2 mm minus that. <i>Four heads:</i> a round hole in the crank over each; it goes on along the shaft. <i>Two heads:</i> a straight slot through both, open at its ends, so the servo slides on from the side. Steel doesn't bend or shear here (an M2 takes over 1 kN), so what's checked is the printed side being <i>crushed</i>: the push over engaged depth × head width, against the within-layer strength. Nobody has measured how hard printed plastic can be pressed before it squashes, so the within-layer strength stands in for it, a GUESS, and probably a pessimistic one. Crushed all the way, a flat wall holds what a round hole does, so the break torque is the same either way. What differs is the <i>set</i>: a round hole already wraps the head, but a flat slot wall touches it along a line and dents until the dent carries the push. The dent stays, as play each way once the load reverses. Not modelled: the head tipping (its clamp resists it if tight), the thread's hold in the horn, the shim, and the horn itself.</li>
       <li><b>Bosses round the heads:</b> the shim grows a printed boss round each head, a rounded rectangle long along the ray through the head. Its end radius at half its width makes a racetrack. Its top is level with the head's, so nothing printed stands above the steel: the boss is only squeezed, between the crank's wall and the head in its pocket. Two checks, both crushing against the within-layer strength (a GUESS, as for bare heads). <i>Side:</i> the crank's wall on the boss's side. With two heads that wall is flat, so it bears only where the boss's side is straight. With four, the socket fits the boss all round, so the whole length bears. Either way, only the stretch within a wall's spread of the head counts (head radius plus the boss wall, either side of it); further out the boss would have to bend to pass the push on. <i>Pocket:</i> the boss on the head, over the engaged depth spread down through the wall, at most the head's 2 mm. A true racetrack at Ø18 turns its straight side away right at the head, since the round end starts there, so a flat slot hardly touches it. Squarer ends keep the side straight past the head. <i>Racetrack bar round both heads:</i> a single boss whose round ends wrap the two heads and whose straight sides run between them. Four heads make a cross of two bars, which goes on along the shaft. Moving the ends out past the heads carries the straight side on past each head. The straight side's middle, between the heads, adds little even if all of it is counted, because it sits close to the axis. The bar and the cross use today's hub screw stack instead, as the printed coupon does: M2 × 6 tapping screws, Ø3.4 × 1.5 heads in Ø3.7 × 1.8 counterbores over a 3.4 mm flange, so the bar stands 5.2 mm on the horn. The screw backs the bar all the way up, with the head at the top and the shank below it. So the crank bears on the bar's side from its face (a set height above the horn) to the top, and the bar presses on the head and the shank together. The separate bosses keep the M2 × 3 socket heads on a 1 mm shim, only as tall as the heads.</li>
+      <li><b>Crank lobe's root</b> (the bar and the cross bar): each of the crank's lobes stands on the slot's roof and is joined to it across one layer, which is how the bar coupon broke (2026-11-29). The bar pushes square on the lobe's slot face. Along the face the push grows with distance from the axis, as a turning bar closes the fit, so it acts two thirds of the way along by moment. Down the face it acts at mid-depth, or at the open edge when the bar cams out (<i>Push on a crank lobe</i>; cammed out also puts it all on one lobe, as seen on the coupon). At the root that is a shear, a bend that opens the joint at the slot face, and a twist. The joint is checked as a glued patch: the lobe's sliced footprint at the root, bending stress off its own section, shear as force / area plus twist × radius / polar moment, and the largest principal stress anywhere on it against the across-layer strength. The lugs that set that strength broke the same way. <i>Lobe screws</i> cross the joint. They are far softer than the bond, so they don't add to it: they keep a cracked lobe on, and the lobe goes at the larger of the two. Once cracked, the lobe rocks on its outer edge. The screws hold it down by their thread past the roof, stripping a Ø2 cylinder of plastic (across-layer strength, because that shear also runs along the layers; capped at an M2's 830 N). They hold it sideways as dowels: a Ø1.6 steel core bearing on plastic, a beam on an elastic foundation (Hetényi), peak bearing 2Pβ per mm, against the within-layer strength. One screw can't take a twist, so the cracked lobe turns until the push runs through it. <i>Anti-cam</i> leans the bar's sides and the slot's walls out going up from the horn, a slight dovetail: the crank can't lift off, and the push pulls it onto the horn instead. Widths are set at the counterbores' floor, where the bar's wall round them is thinnest, as in the anti-cam coupon. So the slot is a little wider at its roof and the root a little thinner, and the push's pull, force × tan(angle), also opens the root: about 8 % at 3°. The slice and 3D keep the width at the counterbores' floor. Under <i>Crank lobe root: the loads</i>, the sections draw all of this for the selected design, the cut across the bar with its lean drawn larger than true. Not checked against a break torque yet: see docs/plans/horn-drive-break-test.md.</li>
       <li><b>Break torque</b> = T × strength / stress, mode by mode; the lowest gives first.</li>
       <li><b>Wind-up</b> is the crank's turn against the horn at the chosen torque. <b>Elastic:</b> each bearing tooth as a cantilever, bending plus shear, at the same arm and sliced section as its stress, divided by its radius; for a stub or cup, plus its twist over the drive's height. E is a GUESS (about 2 GPa is a typical datasheet figure; a print's is lower and differs across and along layers, which this does not split). <b>Play:</b> the clearance at the contact radius, each way. A fit printed off-centre by a fraction of the clearance gives more play one way than the other, so the same torque winds the crank further in one direction. The model is otherwise symmetric: a direction difference needs that, or teeth that bear differently each way.</li>
       <li><b>Cup spline</b> swaps the screws to the other side of the drive: the hub is a floor with the M2 heads sunk in it, and the drive is a cup on top whose teeth sit just outside the screw circle. Put the hub on the horn first, then the crank in. The crank's end is a plain spline with nothing cut out, so it can be as big as the journal; the hub grows a little taller (the floor) and wider (the cup wall).</li>
@@ -246,6 +265,7 @@ const SL = {
   re:    ["boss end radius (half its width = racetrack)", 0.2, 4, 0.05, "mm"],
   ext:   ["racetrack's ends past the heads", 0, 4, 0.1, "mm"],
   cs:    ["M2 x 8 screws into each crank lobe, from its face (cross: 1)", 0, 2, 1, ""],
+  ac:    ["anti-cam: bar and slot walls lean out going up (dovetail)", 0, 10, 0.5, "°"],
 };
 const KINDS = {
   cross: ["R", "r0", "w", "clr", "nl", "fr"],
@@ -256,7 +276,7 @@ const KINDS = {
   phillips: ["R", "tip", "hc", "clr", "nl", "fr"],
   heads: ["R", "nh", "hg", "clr", "fr"],
   track: ["R", "nh", "bt", "rin", "re", "hg", "clr", "fr"],
-  track1: ["R", "nh", "bt", "ext", "fg", "clr", "cs", "fr"],
+  track1: ["R", "nh", "bt", "ext", "fg", "clr", "cs", "ac", "fr"],
 };
 const PCLR = 0.1;         // the head's pocket in a printed boss, a side (design)
 const TRACK = k => k === "track" || k === "track1";
@@ -269,69 +289,70 @@ const depthOf = (kind, p, layer) => kind === "track1" ? D.hub.thickness - p.fg
   : STEEL(kind) ? DOG.head_h - p.hg : p.nl * layer;
 const FR = 0.2;
 // The crank-lobe screws: M2 x 8 tapping screws (the X330's case screws, user 2026-11-29), one
-// into each lobe from the crank's face. Their head is taken as the hub's M2 x 6 one (Ø3.4 x 1.5,
-// NOT MEASURED), so the same Ø3.7 x 1.8 counterbore; Ø1.6 pilot (design). Walls: 2 lines.
-const CS = {len: 8, pr: 0.8, cw: 2 * 0.45};
+// into each lobe from the crank's face. The same screw as the hub's M2 x 6, 2 mm longer (user
+// 2026-12-05): Ø3.4 x 1.5 head, so the same Ø3.7 x 1.8 counterbore; Ø1.6 pilot (design). Walls:
+// 2 lines. d: thread major diameter, for the hold past the root (lobeRoot).
+const CS = {len: 8, pr: 0.8, cw: 2 * 0.45, d: 2.0};
 // the crank radius that leaves CS.cw round a counterbored screw on the 45° line of a cross (on size)
 const CROSS_CS_R = (CBR + 0.9 + CBR + CS.cw) * Math.SQRT2 + CBR + CS.cw;
 const PRESETS = [
-  {kind: "cross", name: "Righting cross, as built (Ø14)",
+  {kind: "cross", name: "Cross Ø14, as built",
    desc: "Four lugs on the crank's journal end, at 45° between the screws, into the hub's cross socket. This is what broke.",
    p: {R: D.righting.journal_r, r0: D.righting.lug_r0, w: C.lug_w, clr: C.clr, L: C.engaged, fr: FR}},
-  {kind: "cross", name: "Steering cross (Ø18)",
+  {kind: "cross", name: "Steering cross Ø18",
    desc: "The headset upper's lugs: out to r 9, starting outside the central 6-32 nut pocket.",
    p: {R: D.steering.upper_r, r0: D.steering.lug_r0, w: C.lug_w, clr: C.clr, L: C.engaged, fr: FR}},
-  {kind: "cross", name: "Cross at Ø18, no centre nut (the rebuild)",
+  {kind: "cross", name: "Cross Ø18, no nut",
    desc: "The rebuild: the righting crank at the steering's diameter. With no nut in the middle, the lugs can start at the righting's r 3.1.",
    p: {R: D.steering.upper_r, r0: D.righting.lug_r0, w: C.lug_w, clr: C.clr, L: C.engaged, fr: FR}},
-  {kind: "dogs", name: "Screw-boss dogs (Ø14)",
+  {kind: "dogs", name: "Boss dogs Ø14",
    desc: "The crank's end is a disc with four scallops; the hub keeps a boss round each screw, and the bosses are the dogs. The lobes are fat wedges on a solid core, not posts.",
    p: {R: D.righting.journal_r, wall: MINW, clr: C.clr, L: C.engaged, fr: FR}},
-  {kind: "dogs", name: "Screw-boss dogs (Ø18)",
+  {kind: "dogs", name: "Boss dogs Ø18",
    desc: "The same at the rebuild's diameter. The lobes only join into a ring past r 9 (screw circle + boss + clearance), so at Ø18 they are still four wedges, just longer; the hub has to grow to keep a rim.",
    p: {R: D.steering.upper_r, wall: MINW, clr: C.clr, L: C.engaged, fr: FR}},
-  {kind: "spline", name: "HC-802 rear spline (config 5), as is",
+  {kind: "spline", name: "HC-802 rear spline",
    desc: "The rear wheel's 5-lobe spline at its own size, as a male on the crank into a female in the hub. It lands right on the screw circle.",
    p: {n: S.n, ro: S.ro, ri: S.ri, lobe: S.lobe_deg, phase: 90, clr: C.clr, L: S.length, fr: FR}},
-  {kind: "ring", name: "Ring spline outside the screws",
+  {kind: "ring", name: "Ring spline",
    desc: "A splined island on the hub, over the counterbores, into a splined cup on the crank. The teeth sit outside the screws, but the crank's journal gets big.",
    p: {n: 6, wall: MINW, h: 1.5, lobe: 30, phase: 90, clr: C.clr, L: 3.0, cup: 2.0, fr: FR}},
-  {kind: "cup", name: "Cup spline, screws under its floor (Ø18)",
+  {kind: "cup", name: "Cup spline",
    desc: "The screws swapped below the drive: their heads sink into the hub's floor, and the drive is a cup on top with its teeth outside the screw circle. The crank's end is a plain Ø18 spline, nothing cut out for the screws.",
    p: {n: 8, acc: 0.15, h: 1.0, lobe: 22, phase: 22.5, clr: C.clr, L: C.engaged, cup: 2.0, fr: FR}},
-  {kind: "phillips", name: "Giant Phillips, screws under its floor (Ø18)",
+  {kind: "phillips", name: "Giant Phillips Ø18",
    desc: "The heads sink into the hub's floor; on top stands a cross whose inside corners are the screw heads' columns. The crank caps it: a round post down each head column, joined by a rim outside the cross's arm tips.",
    p: {R: D.steering.upper_r, tip: 6.8, hc: 0.15, clr: C.clr, L: C.engaged, fr: FR}},
-  {kind: "phillips", name: "Giant Phillips, screws under its floor (Ø14)",
+  {kind: "phillips", name: "Giant Phillips Ø14",
    desc: "The same at the as-built journal: the rim cuts the posts off at r 7, so they are shorter than the head columns.",
    p: {R: D.righting.journal_r, tip: 6.0, hc: 0.15, clr: C.clr, L: C.engaged, fr: FR}},
-  {kind: "heads", name: "Four screw heads in round holes (Ø18)",
+  {kind: "heads", name: "Four heads in holes",
    desc: "No printed hub: four M2 socket heads in the horn's own holes, on a thin printed shim, are the dogs. The crank's face has a round hole over each head. Goes on along the shaft.",
    p: {R: D.steering.upper_r, nh: 4, hg: C.hub_gap, clr: C.clr, L: DOG.head_h - C.hub_gap, fr: FR}},
-  {kind: "heads", name: "Two screw heads in a flat slot (Ø18), slides on from the side",
+  {kind: "heads", name: "Two heads in a slot",
    desc: "Two heads on opposite holes, and a plain straight slot across the crank's face, open at both ends, so the servo slides on from the side. Each head touches its wall along a line, so the wall dents under any real load until it has made its own seat; the dent stays as play.",
    p: {R: D.steering.upper_r, nh: 2, hg: C.hub_gap, clr: C.clr, L: DOG.head_h - C.hub_gap, fr: FR}},
-  {kind: "track", name: "Racetrack bosses round two heads, slides on (Ø18)",
+  {kind: "track", name: "Two round bosses",
    desc: "The shim grows a racetrack boss round each of two heads, long along the line through them, its top level with the head's. The crank's straight slot slides over both from the side; its flat walls bear on the bosses' straight sides, and each boss passes the push to the steel head inside it.",
    p: {R: D.steering.upper_r, nh: 2, bt: 1.0, rin: 2.0, re: DOGR + PCLR + 1.0, hg: C.hub_gap, clr: C.clr, L: DOG.head_h - C.hub_gap, fr: FR}},
-  {kind: "track", name: "Square-ended bosses round two heads, slides on (Ø18)",
+  {kind: "track", name: "Two square bosses",
    desc: "The same with nearly square ends, so the straight sides run on past the head instead of turning away at its centre.",
    p: {R: D.steering.upper_r, nh: 2, bt: 1.0, rin: 2.0, re: 0.5, hg: C.hub_gap, clr: C.clr, L: DOG.head_h - C.hub_gap, fr: FR}},
-  {kind: "track", name: "Racetrack bosses round four heads, in sockets (Ø18)",
+  {kind: "track", name: "Four bosses in sockets",
    desc: "Four bosses, each in its own racetrack socket in the crank; goes on along the shaft. A socket fits its boss all round, so the round ends bear too.",
    p: {R: D.steering.upper_r, nh: 4, bt: 1.0, rin: 3.5, re: DOGR + PCLR + 1.0, hg: C.hub_gap, clr: C.clr, L: DOG.head_h - C.hub_gap, fr: FR}},
-  {kind: "track1", name: "Racetrack bar round both heads, slides on (Ø18)",
+  {kind: "track1", name: "Bar",
    desc: "The printed coupon: one racetrack bar on the horn, held by two of today's M2 × 6 tapping screws through the hub's own stack (Ø3.4 heads in Ø3.7 × 1.8 counterbores over a 3.4 mm flange), 5.2 tall. Its round ends wrap the heads, two line widths of wall; its straight sides run between them, the screw behind them all the way up. The crank's straight slot slides over it from the side. Its ends reach a little past the Ø16 horn.",
-   p: {R: D.steering.upper_r, nh: 2, bt: 0.9, ext: 0, fg: C.hub_gap, clr: C.clr, cs: 0, L: D.hub.thickness - C.hub_gap, fr: FR}},
-  {kind: "track1", name: "Cross of two bars round four heads (Ø18)",
+   p: {R: D.steering.upper_r, nh: 2, bt: 0.9, ext: 0, fg: C.hub_gap, clr: C.clr, cs: 0, ac: 0, L: D.hub.thickness - C.hub_gap, fr: FR}},
+  {kind: "track1", name: "Cross bar",
    desc: "The four-screw version: two racetrack bars crossed, one through each opposite pair of screws, printed as one cross on the same M2 × 6 stack. The crank has a cross-shaped slot over it, so it goes on along the shaft, not from the side.",
-   p: {R: D.steering.upper_r, nh: 4, bt: 0.9, ext: 0, fg: C.hub_gap, clr: C.clr, cs: 0, L: D.hub.thickness - C.hub_gap, fr: FR}},
-  {kind: "track1", name: "Racetrack bar, two screws into each half-moon (Ø18)",
+   p: {R: D.steering.upper_r, nh: 4, bt: 0.9, ext: 0, fg: C.hub_gap, clr: C.clr, cs: 0, ac: 0, L: D.hub.thickness - C.hub_gap, fr: FR}},
+  {kind: "track1", name: "Bar + 4 lobe screws",
    desc: "The bar as printed (on size), plus two M2 × 8 tapping screws driven into each of the crank's half-moons from its face, heads sunk in Ø3.7 × 1.8 counterbores. Two line widths of wall everywhere: one perimeter round the counterbore, one of the half-moon's own. The screws cross the half-moon's root, where the coupon broke. (The slider gives one screw a half-moon instead.)",
-   p: {R: D.steering.upper_r, nh: 2, bt: 0.9, ext: 0, fg: C.hub_gap, clr: 0, cs: 2, L: D.hub.thickness - C.hub_gap, fr: FR}},
-  {kind: "track1", name: "Cross, a screw into each crank lobe: 8 screws",
+   p: {R: D.steering.upper_r, nh: 2, bt: 0.9, ext: 0, fg: C.hub_gap, clr: 0, cs: 2, ac: 0, L: D.hub.thickness - C.hub_gap, fr: FR}},
+  {kind: "track1", name: "Cross bar + 4 lobe screws",
    desc: "Four M2 × 6 screws hold the cross on the horn's Ø12 circle, as before. Four more M2 × 8 tapping screws go into the crank's four lobes from its face, on the 45° lines between the slots, heads sunk in Ø3.7 × 1.8 counterbores. The crank grows until each counterbore has two line widths of wall to the slot and to the outside. Each lobe's inner corner is rounded round its counterbore, so what is left between the screws and the slots is a two-line spacer at each slot wall.",
-   p: {R: CROSS_CS_R, nh: 4, bt: 0.9, ext: 0, fg: C.hub_gap, clr: 0, cs: 1, L: D.hub.thickness - C.hub_gap, fr: FR}},
+   p: {R: CROSS_CS_R, nh: 4, bt: 0.9, ext: 0, fg: C.hub_gap, clr: 0, cs: 1, ac: 0, L: D.hub.thickness - C.hub_gap, fr: FR}},
 ];
 const TORQ = [
   ["XC330 rated stall, 0.80 N·m", D.torque.xc330_rated],
@@ -589,6 +610,14 @@ function build(kind, p) {
       }
       g.csR = Math.hypot(...g.cscrews[0]);
     }
+    // anti-cam (p.ac): the bar's sides and the slot's walls lean out going up from the horn, a
+    // slight dovetail, so the crank can't lift off the bar and the push pulls it onto the horn.
+    // The widths set here are at the counterbores' floor (the flange's top), where the bar's wall
+    // round them is thinnest, as the coupon (horn_drive_coupons.py, bar_ac / crank_end_ac):
+    // above it the bar and the slot widen, so the slot at its roof, the lobes' root, is wider
+    // by g.dr; below it they narrow. The slice and the 3D keep that width; drawDove draws the lean.
+    g.dr = one && p.ac ? (D.hub.cb_depth + SLOT_TOP) * Math.tan(p.ac * deg) : 0;
+    if (g.dr) g.rootSub = [...bars.map(a => poly(barPts(a * deg, -(p.R + 1), p.R + 1, hw + p.clr + g.dr))), ...drive.sub.slice(bars.length)];
     // where the crank bears: along the boss's straight side (two heads, a flat wall), or all of
     // its length (four, a socket that fits it). Only what lies within a wall's spread of the head
     // (d/2 + bt either side of it) reaches the head by squeezing; the rest only by bending.
@@ -596,6 +625,7 @@ function build(kind, p) {
     // (in a cross, each bar's side starts where the other bar's side crosses it)
     const seg = one ? [p.nh === 4 ? hw : 0, Math.min(L1, p.R)] : p.nh === 4 ? [rin, Math.min(rout, p.R)] : [rin + re, Math.min(rout - re, p.R)];
     const lc = Math.max(0, Math.min(seg[1], band[1]) - Math.max(seg[0], band[0]));
+    g.seg = seg;
     g.H = S.top; g.S = p.L; g.gap = SLOT_TOP;
     hubR = Math.max(rout, D.horn.horn_d / 2);
     Object.assign(g, {wall: p.bt, journal: 2 * p.R, n: used.length, rm: PCD, used, hw, rin, rout, re, lc, cseg: [Math.max(seg[0], band[0]), Math.min(seg[1], band[1])],
@@ -645,6 +675,7 @@ function build(kind, p) {
   }
   const cs = g.cscrews || [];
   g.prof.drive = {add: drive.add, sub: drive.sub, plus: drive.plus || [], sub2: cs.map(([x, y]) => circ(x, y, CS.pr))};
+  g.prof.driveRoot = g.rootSub ? {...g.prof.drive, sub: g.rootSub} : g.prof.drive;
   g.prof.body = {add: body, sub: [], plus: [], sub2: cs.map(([x, y]) => circ(x, y, CS.pr))};
   if (cs.length) {
     g.prof.driveCb = {add: drive.add, sub: drive.sub, plus: drive.plus || [], sub2: cs.map(([x, y]) => circ(x, y, CBR))};
@@ -667,21 +698,22 @@ function modes(g, rs, kmode, E) {
     // steel heads don't bend or shear (an M2 takes over 1 kN); the printed side only gets
     // pressed. Crushing: the push over the projected contact, engaged depth x the head's
     // width. A flat slot reaches that only after denting itself a seat (see the set row).
-    out.push({id: "crush", what: "crank's seat, crushing within layers (strength: GUESS)", short: "seat crush", dir: "within",
+    out.push({id: "crush", what: "crank's seat, crushing within layers (strength: GUESS)", short: "crank seat crush", dir: "within",
               s: F / (p.L * Math.max(g.deff, 1e-6))});
     const pol = secPolar(rs, rs.crank.W);
-    out.push({id: "twist", what: "crank's slotted layer, twist across a layer", short: "slot twist", dir: "shear", s: 1000 * pol.c / pol.J});
+    out.push({id: "twist", what: "crank's slotted layer, twist across a layer", short: "crank slot twist", dir: "shear", s: 1000 * pol.c / pol.J});
     comp = 1000 * (p.L + g.gap) / (G * pol.J);
   } else if (TRACK(g.kind)) {
     // all squeezing: the crank's wall on the boss's side, then the boss on the head in its pocket
     out.push({id: "pocket", what: g.one ? "bar on the screw (head and shank), crushing (strength: GUESS)"
                                          : "boss on the head, crushing in its pocket (strength: GUESS)",
-              short: g.one ? "screw crush" : "pocket crush", dir: "within",
+              short: g.one ? "bar crush at screw" : "boss crush at head", dir: "within",
               s: F / g.pA});
-    out.push({id: "face", what: "boss side under the crank's wall, crushing (strength: GUESS)", short: "side crush", dir: "within",
+    out.push({id: "face", what: "boss side under the crank's wall, crushing (strength: GUESS)", short: g.one ? "bar side crush" : "boss side crush", dir: "within",
               s: F / (p.L * Math.max(g.lc, 0.05))});
     const pol = secPolar(rs, rs.crank.W);
-    out.push({id: "twist", what: "crank's slotted layer, twist across a layer", short: "slot twist", dir: "shear", s: 1000 * pol.c / pol.J});
+    if (g.one) out.push(lobeRoot(g, rs, k, E));
+    else out.push({id: "twist", what: "crank's slotted layer, twist across a layer", short: "crank slot twist", dir: "shear", s: 1000 * pol.c / pol.J});
     comp = 1000 * (p.L + g.gap) / (G * pol.J);
   } else if (g.kind === "phillips") {
     // scan each tooth's sections from where it starts to where the force acts; the worst is its root
@@ -712,8 +744,8 @@ function modes(g, rs, kmode, E) {
     out.push({id: "tooth", what: wb.who + ", bending within layers", short: nick(wb.who) + " bend", dir: "within", s: wb.sg, ...at(wb)});
     out.push({id: "toothshear", what: ws.who + ", shear within layers", short: nick(ws.who) + " shear", dir: "within", s: ws.sh, ...at(ws)});
     const pol = secPolar(rs, rs.crank.W), hp = secPolar(rs, rs.hub.W);
-    out.push({id: "twist", what: "crank's rim, twist across a layer", short: "rim twist", dir: "shear", s: 1000 * pol.c / pol.J});
-    out.push({id: "cuptwist", what: "hub cross's root, twist across a layer", short: "cross twist", dir: "shear", s: 1000 * hp.c / hp.J});
+    out.push({id: "twist", what: "crank's rim, twist across a layer", short: "crank rim twist", dir: "shear", s: 1000 * pol.c / pol.J});
+    out.push({id: "cuptwist", what: "hub cross's root, twist across a layer", short: "hub cross twist", dir: "shear", s: 1000 * hp.c / hp.J});
     comp = tilt(wb.arm, L * wb.sc.Iper, L * wb.sc.Aper) + 1000 * (L + g.gap) / (G * pol.J);
   } else if (g.kind === "cross") {
     const arm = g.gap + p.L / 2, hw = p.w / 2, r1 = Math.sqrt(Math.max(p.R ** 2 - hw ** 2, 0)) - 0.1;
@@ -726,8 +758,8 @@ function modes(g, rs, kmode, E) {
       if (!worst || sg > worst.sg) worst = {...sc, sg};
     }
     // bending first: the lug calibration reads out[0]
-    out.push({id: "lug", what: "lug root, bending across layers", short: "lug bend", dir: "across", s: worst.sg});
-    out.push({id: "lugshear", what: "lug root, shear across a layer", short: "lug shear", dir: "shear", s: sh});
+    out.push({id: "lug", what: "lug root, bending across layers", short: "crank lug bend", dir: "across", s: worst.sg});
+    out.push({id: "lugshear", what: "lug root, shear across a layer", short: "crank lug shear", dir: "shear", s: sh});
     comp = tilt(arm, worst.I, worst.A);
   } else {
     const L = p.L, d = r => Math.min(0.25, 0.25 * r);
@@ -735,7 +767,7 @@ function modes(g, rs, kmode, E) {
     const step = 2 * Math.PI / g.n;
     for (const t of g.teeth) {
       if (g.kind === "dogs") {
-        cands.push({who: "lobe root", sc: secArc(rs, rs.crank.W, g.rcore + d(g.rsm), t.a - 45 * deg, t.a + 45 * deg), arm: g.rsm});
+        cands.push({who: "crank lobe root", sc: secArc(rs, rs.crank.W, g.rcore + d(g.rsm), t.a - 45 * deg, t.a + 45 * deg), arm: g.rsm});
       } else {
         const lobe = p.lobe * deg, ring = g.kind === "ring", cup = g.kind === "cup";
         const ri = ring || cup ? g.ri : p.ri, ro = ring || cup ? g.ro : p.ro, rt = ro + p.clr, h = ro - ri;
@@ -743,7 +775,7 @@ function modes(g, rs, kmode, E) {
         const gapH = (step - lobe) / 2 - p.clr / rt;
         const fem = secArc(rs, ring ? rs.crank.W : rs.hub.W, rt - d(h), t.a + step / 2 - gapH, t.a + step / 2 + gapH);
         cands.push({who: ring ? "hub tooth root" : cup ? "crank tooth root" : "crank lobe root", sc: male, arm: h / 2});
-        cands.push({who: ring ? "crank tooth root" : cup ? "cup tooth root" : "hub tooth root", sc: fem, arm: h / 2});
+        cands.push({who: ring ? "crank tooth root" : cup ? "hub cup tooth root" : "hub tooth root", sc: fem, arm: h / 2});
       }
     }
     for (const c of cands) { c.sg = F * c.arm * c.sc.c / (L * c.sc.Iper); c.sh = 1.5 * F / (L * c.sc.Aper); }
@@ -755,10 +787,10 @@ function modes(g, rs, kmode, E) {
     out.push({id: "toothshear", what: ws.who + ", shear within layers", short: nick(ws.who) + " shear", dir: "within", s: ws.sh, who: ws.who});
     // the crank's drive joins its journal across one layer: the whole sliced section twists
     const pol = secPolar(rs, rs.crank.W);
-    out.push({id: "twist", what: "drive's root, twist across a layer", short: "root twist", dir: "shear", s: 1000 * pol.c / pol.J});
+    out.push({id: "twist", what: "drive's root, twist across a layer", short: "crank root twist", dir: "shear", s: 1000 * pol.c / pol.J});
     if (g.kind === "cup") {      // the cup's wall joins its floor across a layer too
       const hp = secPolar(rs, rs.hub.W);
-      out.push({id: "cuptwist", what: "cup's root, twist across a layer", short: "cup twist", dir: "shear", s: 1000 * hp.c / hp.J});
+      out.push({id: "cuptwist", what: "cup's root, twist across a layer", short: "hub cup twist", dir: "shear", s: 1000 * hp.c / hp.J});
     }
     comp = tilt(w.arm, L * w.sc.Iper, L * w.sc.Aper) + 1000 * (L + g.gap) / (G * pol.J);
   }
@@ -811,6 +843,96 @@ function secPolar(rs, W) {
     J += wv * r2 * a; if (r2 > c * c) c = Math.sqrt(r2);
   }
   return {J: Math.max(J, 1e-9), c: c + res / 2};
+}
+
+// A crank lobe breaking off at its root (track1: the bar's half-moons, the cross's four lobes).
+// The lobe stands on the slot's roof, the crank's first full layer, and is joined to it across
+// one layer: the joint is the lobe's sliced footprint there (pilot holes and their walls in it).
+// The bar pushes square on the lobe's slot face. Along the face the push grows with distance from
+// the axis (a rigid bar turning: u from u0 to u1), so it acts at uc = 2/3 (u1³-u0³)/(u1²-u0²);
+// down the face, at mid-depth or (cammed out) at the open edge. At the joint that is a shear F,
+// a bend F·h (tension at the slot face) and a twist F·(uc - centroid) about the footprint's
+// centroid. Checked as a bonded joint: bending stress off the footprint's own section, shear as
+// F/A plus twist·r/J, and the largest principal stress anywhere on it against the across-layer
+// strength (the lugs that calibrate it broke the same way).
+// With screws, the joint cracking need not free the lobe: the screws cross it. The cracked lobe
+// rocks on its outer edge; the screws hold it down by their thread past the roof (stripping a
+// Ø2 cylinder of plastic, at the across-layer strength: its shear also runs along the layers)
+// and sideways as dowels (a steel M2 core bearing on plastic, Hetényi's beam on an elastic
+// foundation: peak bearing 2Pβ per mm, at the within-layer strength). The screws are much
+// softer than the bond, so they take over after the crack rather than adding to it: the lobe
+// goes at the larger of the two.
+const STEEL_E = 200000, M2_TENSILE = 2.07 * 400;    // MPa; M2 stress area x property class 4.8 (N)
+const F_ = (kl, u) => 1000 / (kl * u);      // N per N m on each of kl lobes, pushed at u
+function lobeRoot(g, rs, k, E) {
+  const p = g.p, sw = g.hw + p.clr, cam = $("push").value === "edge", ta = Math.tan((p.ac || 0) * deg);
+  const nl = g.p.nh === 4 ? 4 : 2, kl = cam ? 1 : Math.min(k, nl);
+  const u0 = g.seg[0], u1 = Math.min(g.seg[1], Math.sqrt(Math.max(0, p.R * p.R - sw * sw)));
+  const uc = 2 / 3 * (u1 ** 3 - u0 ** 3) / (u1 ** 2 - u0 ** 2);
+  const h = g.gap + (cam ? p.L : p.L / 2);
+  const W = rs.root.W, res = rs.res, a = res * res;
+  // the loaded lobe: the one above the bar along +x, pushed +y (the cross's in the first quadrant)
+  const inLobe = (x, y) => y > 0 && (nl === 2 || x > 0);
+  const px = [];
+  let S0 = 0, Sx = 0, Sy = 0, ymax = -Infinity;
+  for (let j = 0; j < rs.N; j++) for (let i = 0; i < rs.N; i++) {
+    const w = W[j * rs.N + i]; if (!w) continue;
+    const x = -rs.span + (i + 0.5) * res, y = rs.span - (j + 0.5) * res;
+    if (!inLobe(x, y)) continue;
+    px.push([x, y]); S0 += w; Sx += w * x; Sy += w * y; ymax = Math.max(ymax, y);
+  }
+  const A = S0 * a, xb = Sx / S0, yb = Sy / S0;
+  let Ixx = 0, Iyy = 0, Ixy = 0;
+  for (let j = 0; j < rs.N; j++) for (let i = 0; i < rs.N; i++) {
+    const w = W[j * rs.N + i]; if (!w) continue;
+    const x = -rs.span + (i + 0.5) * res, y = rs.span - (j + 0.5) * res;
+    if (!inLobe(x, y)) continue;
+    const dx = x - xb, dy = y - yb;
+    Ixx += w * dy * dy * a; Iyy += w * dx * dx * a; Ixy += w * dx * dy * a;
+  }
+  const J = Ixx + Iyy, det = Ixx * Iyy - Ixy * Ixy;
+  // per N m: the bond
+  // anti-cam: the leaning wall also pulls the lobe away from its root, F tan(angle), at the push
+  const yp = sw + (g.dr || 0) - h * ta, Fz = F_(kl, uc) * ta;
+  const F = F_(kl, uc), Mz = F * (uc - xb);
+  const Mx = Fz * (uc - xb), My = Fz * (yp - yb) - F * h;   // targets for the integrals of sigma x', sigma y'
+  const s0 = Fz / A, al = (Mx * Ixx - Ixy * My) / det, be = (Iyy * My - Ixy * Mx) / det;   // tension at the slot face
+  let s1 = 0, at = null;
+  for (const [x, y] of px) {
+    const dx = x - xb, dy = y - yb, sg = s0 + al * dx + be * dy;
+    const tx = -Mz * dy / J, ty = F / A + Mz * dx / J, t2 = tx * tx + ty * ty;
+    const v = sg / 2 + Math.sqrt(sg * sg / 4 + t2);
+    if (v > s1) { s1 = v; at = [x, y]; }
+  }
+  // per N m: the screws, once the bond has cracked
+  const cs = (g.cscrews || []).filter(([x, y]) => inLobe(x, y));
+  let held = null;
+  if (cs.length) {
+    const Le = CS.len + D.hub.cb_depth - (p.L + g.gap);     // thread past the roof
+    const Is = Math.PI * (2 * CS.pr) ** 4 / 64, beta = (E / (4 * STEEL_E * Is)) ** 0.25;
+    const n = cs.length, xs = cs.reduce((t, q) => t + q[0], 0) / n, ys = cs.reduce((t, q) => t + q[1], 0) / n;
+    const Jp = cs.reduce((t, [x, y]) => t + (x - xs) ** 2 + (y - ys) ** 2, 0);
+    // one screw can't take a twist: the cracked lobe turns until the push runs through it
+    // (if the screw lies along the contact), so the push acts at the screw instead
+    const ue = n === 1 ? xs : uc, free = n === 1 && (xs < u0 || xs > u1);
+    const Fs = F_(kl, ue), Mzs = Fs * (ue - xs), Mtoe = Fs * h + Fs * ta * (ymax - yp);
+    const d2 = cs.reduce((t, q) => t + (ymax - q[1]) ** 2, 0);
+    const per = cs.map(([x, y]) => ({t: Mtoe * (ymax - y) / d2,
+                                      v: Math.hypot(-Mzs * (y - ys) / (Jp || 1), Fs / n + Mzs * (x - xs) / (Jp || 1))}));
+    held = {Le, beta, per, free, n};
+  }
+  return {id: "lobe", what: cs.length ? "crank lobe's root: cracks across a layer, then its screws hold it" : "crank lobe's root, breaking off across a layer",
+          short: "crank lobe root", dir: "across", s: s1, at, held, uc, h, kl, xb, yb, sw, F,
+          tb(allow) {
+            const bond = allow.across / s1;
+            this.bond = bond;
+            if (!held || held.free) return bond;
+            const Pt = Math.min(Math.PI * CS.d * held.Le * allow.across, M2_TENSILE);
+            const Vd = allow.within * CS.d / (2 * held.beta);
+            this.Pt = Pt; this.Vd = Vd;
+            this.screws = Math.min(...held.per.map(q => 1 / Math.hypot(q.t / Pt, q.v / Vd)));
+            return Math.max(bond, this.screws);
+          }};
 }
 
 // ---------------------------------------------------------------- raster tools
@@ -933,6 +1055,8 @@ function rasterParts(g, o) {
   const hubM = shapeMask(N, res, span, g.prof.hubSlice, g.p.fr);
   for (let i = 0; i < N * N; i++) if (crank.m[i]) hubM[i] = 0;
   const rs = {N, res, span, crank, hub: classify(hubM, N, res, o)};
+  // the crank's lobes at their root, the slot's last layer under its roof: pilot holes, no counterbores
+  if (g.one) rs.root = g.prof.driveCb || g.rootSub ? classify(shapeMask(N, res, span, g.prof.driveRoot, g.p.fr), N, res, o) : crank;
   if (rasterCache.size > 40) rasterCache.delete(rasterCache.keys().next().value);
   rasterCache.set(key, rs);
   return rs;
@@ -1090,6 +1214,12 @@ function drawLoad(g, sl, span, ms, kmode) {
       }
     }
   }
+  for (const lr of ms.filter(m => m.id === "lobe" && m.at)) {
+    // where the loaded lobe's root cracks first, and the push on it
+    const c = lr === first ? red : amber;
+    el(svg, "circle", {cx: lr.at[0], cy: lr.at[1], r: 0.45, fill: c, "fill-opacity": 0.8}, top);
+    el(svg, "line", {x1: lr.uc, y1: g.hw + g.p.clr - 1.6, x2: lr.uc, y2: g.hw + g.p.clr, stroke: c, "stroke-width": 0.16}, top);
+  }
   for (const tw of ms.filter(m => m.id === "twist" || m.id === "cuptwist")) {
     const r = tw.id === "cuptwist" ? g.cupR : g.kind === "ring" ? g.cupR : g.kind === "dogs" ? g.rcore : g.kind === "cup" ? g.ri : g.kind === "phillips" ? g.rimR : g.kind === "heads" ? PCD - g.rho : TRACK(g.kind) ? Math.max(1.5, g.rin - g.p.clr) : g.p.ri;
     const c = tw === first ? red : amber;
@@ -1099,16 +1229,26 @@ function drawLoad(g, sl, span, ms, kmode) {
 }
 
 // the stats column: the break torque with its bars, then four numbers
+function lobeRow(ms) {
+  const lr = ms.find(m => m.id === "lobe");
+  if (!lr) return "";
+  const row = (lab, val, cls = "") => `<div class="stat"><span>${lab}</span><b class="${cls}">${val}</b></div>`;
+  const where = `${lr.kl} lobe${lr.kl > 1 ? "s" : ""} pushed at u ${f(lr.uc, 1)}, ${f(lr.h, 1)} below the root`;
+  let v = `cracks at ${f(lr.bond)} N·m`;
+  if (lr.held && lr.held.free) v += "; one screw off the contact can't hold it";
+  else if (lr.held) v += `; ${lr.held.n} screw${lr.held.n > 1 ? "s" : ""} hold it to ${f(lr.screws)} N·m (strip ${f(lr.Pt, 0)} N over ${f(lr.held.Le, 1)} mm, dowel ${f(lr.Vd, 0)} N)`;
+  return row(`crank lobe's root (${where})`, v, lr.Tb < D.torque.xc330_rated ? "bad" : "");
+}
 function stats(g, T, ms, sl) {
   const max = Math.min(3, Math.max(1.2, ...ms.map(m => m.Tb))) * 1.08;
   const W = 300, rowH = 24, top = 34, H = top + rowH * ms.length + 16;
-  const x = v => 92 + (W - 100) * v / max;
+  const x = v => 112 + (W - 120) * v / max;
   let bars = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin:6px 0 4px" role="img" aria-label="Break torque per mode">`;
   ms.forEach((m, i) => {
     const y = top + i * rowH, c = i === 0 ? "var(--warn)" : "var(--caution)";
     const clip = m.Tb > max, xe = clip ? x(max) - 30 : x(m.Tb);
     bars += `<text x="0" y="${y + 13}" font-size="10" fill="var(--muted)">${m.short}</text>`;
-    bars += `<rect x="92" y="${y + 2}" width="${Math.max(2, xe - 92)}" height="15" rx="3" fill="${c}" fill-opacity="${i ? 0.55 : 0.9}"/>`;
+    bars += `<rect x="112" y="${y + 2}" width="${Math.max(2, xe - 112)}" height="15" rx="3" fill="${c}" fill-opacity="${i ? 0.55 : 0.9}"/>`;
     bars += `<text x="${xe + 4}" y="${y + 13}" font-size="10" fill="var(--ink)" font-family="IBM Plex Mono, monospace">${clip ? "› " : ""}${f(m.Tb, m.Tb >= 10 ? 0 : 2)}</text>`;
   });
   REFS.forEach(([lab, v], j) => {
@@ -1143,6 +1283,7 @@ function stats(g, T, ms, sl) {
       (g.one ? row("bar on the screw: head + shank below it", `${f(D.hub.head_d)} × ${f(D.hub.head_h)} + 2.0 × ${f(g.stack.seat)} = ${f(g.pA, 1)} mm²`)
              : row("boss on the head, in its pocket", `${f(g.hp)} × ${f(DOG.head_d)} mm`)) +
       (g.cscrews ? row(`M2 × 8 into the crank's lobes (${g.cscrews.length})`, `on r ${f(g.csR, 2)}, Ø3.7 counterbores, walls: ` + g.csWall.map(([k, v]) => `${f(v, 2)} ${k}`).join(", ") + (g.csMinR ? `; fits down to Ø${f(2 * g.csMinR, 1)}` : ""), Math.min(...g.csWall.map(w => w[1])) < CS.cw - 1e-6 ? "amb" : "") : "") +
+      lobeRow(ms) +
       row("printed part reaches", `r ${f(g.reach, 1)}` + (g.reach > D.horn.horn_d / 2 + 1e-9 ? `, ${f(g.reach - D.horn.horn_d / 2, 1)} mm past the Ø${f(D.horn.horn_d, 0)} horn` : ""));
   } else if (g.kind === "heads") {
     fitRow = row("head engaged × width it bears on", `${f(g.p.L)} × ${f(g.deff)} mm, ${g.n === 4 ? "holes Ø" + f(2 * g.rho) : "slot " + f(2 * g.rho) + " wide"}`) + set;
@@ -1153,6 +1294,130 @@ function stats(g, T, ms, sl) {
     fitRow +
     row("crank journal", "Ø" + f(g.journal, 1) + " mm", g.journal > 2 * D.steering.upper_r + 1e-9 ? "amb" : "") +
     row("crank layer: walls / infill / gaps", `${f(c.walls, 0)} / ${f(c.infill, 0)} / ${f(c.gaps, 0)} %`, c.gaps > 2 ? "bad" : "");
+}
+
+// The explainer under the suggestions: the selected design's loaded lobe, down the shaft (its
+// own outline) and in section (to scale), with what the root check puts on it.
+function drawLobe(g, ms) {
+  const svg = $("lobe"), lr = ms.find(m => m.id === "lobe");
+  $("lobeEx").hidden = !lr;
+  drawDove(g, lr);
+  if (!lr) return;
+  svg.innerHTML = "";
+  const p = g.p, R = p.R, nl4 = p.nh === 4, ta = Math.tan((p.ac || 0) * deg), dr = g.dr || 0, sw = lr.sw;
+  const ink = "var(--ink)", warn = "var(--warn)", FS = 16;
+  const defs = el(svg, "defs", {});
+  const mk = el(svg, "marker", {id: "lx-arr", viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse"}, defs);
+  el(svg, "path", {d: "M1 1L9 5L1 9z", fill: ink}, mk);
+  const cp = el(svg, "clipPath", {id: "lx-clip", clipPathUnits: "userSpaceOnUse"}, defs);
+  el(svg, "rect", {x: nl4 ? 0 : -R - 1, y: 0, width: nl4 ? R + 1 : 2 * R + 2, height: R + 1}, cp);
+  const text = (x, y, t, a = {}) => { const n = el(svg, "text", {x, y, "font-size": FS, fill: ink, ...a}); n.textContent = t; return n; };
+  const line = (x1, y1, x2, y2, a = {}) => el(svg, "line", {x1, y1, x2, y2, stroke: ink, "stroke-width": 1.5, ...a});
+  // ---- down the shaft
+  const cx = 175, cy = 150, s = 125 / R, P = (x, y) => [cx + x * s, cy - y * s];
+  const G = el(svg, "g", {transform: `translate(${cx},${cy}) scale(${s},${-s})`});
+  el(svg, "circle", {cx: 0, cy: 0, r: R, fill: "var(--crank)", "fill-opacity": 0.22}, G);
+  el(svg, "circle", {cx: 0, cy: 0, r: R, fill: "var(--crank)", "fill-opacity": 0.85, "clip-path": "url(#lx-clip)"}, G);
+  const rootP = g.prof.driveRoot;
+  for (const d of rootP.sub.concat(rootP.sub2)) el(svg, "path", {d, fill: "var(--panel)"}, G);
+  for (const d of g.bosses) el(svg, "path", {d, fill: "var(--hub)", "fill-opacity": 0.9}, G);
+  const yf = sw + dr, c = Math.sqrt(Math.max(0, R * R - yf * yf));
+  el(svg, "line", {x1: nl4 ? yf : -c, y1: yf, x2: c, y2: yf, stroke: warn, "stroke-width": 4 / s}, G);
+  if (lr.at) el(svg, "circle", {cx: lr.at[0], cy: lr.at[1], r: 5 / s, fill: warn}, G);
+  el(svg, "circle", {cx: lr.xb, cy: lr.yb, r: 3 / s, fill: ink}, G);
+  // the push, on the slot face at u
+  const [ux, uy] = P(lr.uc, sw);
+  line(ux, uy + 46, ux, uy - 2, {"stroke-width": 3, "marker-end": "url(#lx-arr)"});
+  text(ux + 8, uy + 40, "push");
+  // the twist about the lobe's centroid
+  const [gx, gy] = P(lr.xb, lr.yb), rt = 22;
+  el(svg, "path", {d: `M${gx - rt},${gy} A${rt},${rt} 0 1,0 ${gx - rt * 0.5},${gy - rt * 0.87}`, fill: "none", stroke: ink, "stroke-width": 2, "marker-end": "url(#lx-arr)"});
+  text(gx + rt + 6, gy - rt + 2, "twist");
+  // u, from the axis
+  const yd = cy + R * s + 22;
+  line(cx, yd, ux, yd, {"marker-start": "url(#lx-arr)", "marker-end": "url(#lx-arr)"});
+  line(cx, cy, cx, yd + 6, {"stroke-width": 0.8, "stroke-dasharray": "3 3", stroke: "var(--muted)"});
+  line(ux, uy, ux, yd + 6, {"stroke-width": 0.8, "stroke-dasharray": "3 3", stroke: "var(--muted)"});
+  text((cx + ux) / 2, yd + 20, "u", {"text-anchor": "middle"});
+  text(cx, 358, "down the shaft", {"text-anchor": "middle", fill: "var(--muted)", "font-size": 14});
+  // ---- section through the lobe, to scale: radius across, depth down
+  const x0 = 470, s2 = 225 / R, Dz = p.L + g.gap, fg = p.fg || 0;
+  const X = r => x0 + r * s2, yr = 104, Y = z => yr + z * s2;       // z: depth below the root
+  const face = z => sw + dr - z * ta;                                  // the slot wall at depth z
+  el(svg, "rect", {x: X(0), y: yr - 56, width: R * s2, height: 56, fill: "var(--crank)", "fill-opacity": 0.85});
+  el(svg, "path", {d: poly([[X(face(0)), Y(0)], [X(R), Y(0)], [X(R), Y(Dz)], [X(face(Dz)), Y(Dz)]]), fill: "var(--crank)", "fill-opacity": 0.85});
+  el(svg, "path", {d: poly([[X(0), Y(g.gap)], [X(face(g.gap) - p.clr), Y(g.gap)], [X(face(Dz + fg) - p.clr), Y(Dz + fg)], [X(0), Y(Dz + fg)]]), fill: "var(--hub)", "fill-opacity": 0.9});
+  el(svg, "rect", {x: X(0), y: Y(Dz + fg), width: D.horn.horn_d / 2 * s2, height: 12, fill: "var(--horn)"});
+  line(X(0), yr - 64, X(0), Y(Dz + fg) + 18, {"stroke-width": 1, "stroke-dasharray": "6 4", stroke: "var(--muted)"});
+  line(X(face(0)), Y(0), X(R), Y(0), {"stroke-width": 1.2, "stroke-dasharray": "5 3"});
+  line(X(face(0)), Y(0), X(face(0)) + 0.3 * (R - sw) * s2, Y(0), {stroke: warn, "stroke-width": 5});
+  const zh = lr.h, xp = X(face(zh));
+  line(xp - 48, Y(zh) - 48 * ta, xp - 2, Y(zh), {"stroke-width": 3, "marker-end": "url(#lx-arr)"});
+  text(xp - 52, Y(zh) - 10, "push", {"text-anchor": "end"});
+  const xd = X(R) + 14;
+  line(xd, Y(0), xd, Y(zh), {"marker-start": "url(#lx-arr)", "marker-end": "url(#lx-arr)"});
+  text(xd + 8, (Y(0) + Y(zh)) / 2 + 6, "h");
+  text(X(R) + 8, Y(0) - 8, "root");
+  text((X(0) + X(R)) / 2, yr - 22, "crank", {"text-anchor": "middle", fill: "var(--panel)"});
+  text(X(0) + 6, Y(Dz + fg) + 32, "horn", {fill: "var(--muted)"});
+  if (p.ac) text(X(R), Y(Dz + fg) + 32, `${f(p.ac, 1)}° anti-cam`, {"text-anchor": "end", fill: "var(--muted)"});
+  text((X(0) + X(R)) / 2, 358, "section through the lobe", {"text-anchor": "middle", fill: "var(--muted)", "font-size": 14});
+  $("lobeNums").textContent = `${lr.kl} lobe${lr.kl > 1 ? "s" : ""} pushed, each ${f(lr.F, 0)} N per N·m at u ${f(lr.uc, 1)} mm, h ${f(lr.h, 1)} mm below the root`;
+}
+
+// anti-cam, cut across the bar through the axis: the bar and the slot's walls lean out going up
+// from the horn. 3° is a quarter of a millimetre over the bar's height, so the lean is drawn
+// k times larger; the widths written on it are the true ones.
+function drawDove(g, lr) {
+  const svg = $("dove"), p = g.p;
+  svg.style.display = lr ? "" : "none";
+  if (!lr) return;
+  svg.innerHTML = "";
+  const R = p.R, ink = "var(--ink)", FS = 17;
+  const ac = p.ac || 0, k = ac ? Math.max(1, Math.round(15 / ac)) : 1, tx = Math.tan(ac * k * deg), ta = Math.tan(ac * deg);
+  const gap = g.gap, cb = D.hub.cb_depth, zf = gap + cb, Dz = p.L + gap, zh = Dz + (p.fg || 0), sw = lr.sw, clr = p.clr;
+  const cx = 330, s = 215 / R, yr = 92, X = x => cx + x * s, Y = z => yr + z * s;     // z: depth below the root
+  const wall = z => sw + (zf - z) * tx, bar = z => wall(z) - clr;
+  const defs = el(svg, "defs", {});
+  const mk = el(svg, "marker", {id: "dv-arr", viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse"}, defs);
+  el(svg, "path", {d: "M1 1L9 5L1 9z", fill: ink}, mk);
+  const text = (x, y, t, a = {}) => { const n = el(svg, "text", {x, y, "font-size": FS, fill: ink, ...a}); n.textContent = t; return n; };
+  const line = (x1, y1, x2, y2, a = {}) => el(svg, "line", {x1, y1, x2, y2, stroke: ink, "stroke-width": 1.5, ...a});
+  const P = pts => poly(pts.map(([x, z]) => [X(x), Y(z)]));
+  // the crank: its body above the roof, a lobe each side of the slot
+  el(svg, "rect", {x: X(-R), y: yr - 42, width: 2 * R * s, height: 42, fill: "var(--crank)", "fill-opacity": 0.85});
+  for (const sg of [1, -1]) el(svg, "path", {d: P([[sg * wall(0), 0], [sg * R, 0], [sg * R, Dz], [sg * wall(Dz), Dz]]), fill: "var(--crank)", "fill-opacity": 0.85});
+  // the bar, standing on the horn
+  el(svg, "path", {d: P([[-bar(gap), gap], [bar(gap), gap], [bar(zh), zh], [-bar(zh), zh]]), fill: "var(--hub)", "fill-opacity": 0.9});
+  const hr = Math.min(D.horn.horn_d / 2, R + 0.6);
+  el(svg, "rect", {x: X(-hr), y: Y(zh), width: 2 * hr * s, height: 12, fill: "var(--horn)"});
+  line(cx, yr - 50, cx, Y(zh) + 20, {"stroke-width": 1, "stroke-dasharray": "6 4", stroke: "var(--muted)"});
+  // the bar's true widths: top, the counterbores' floor (where they are set), at the horn
+  const hw = g.hw, wd = ac ? [["top", gap, 2 * (hw + cb * ta)], ["floor", zf, 2 * hw], ["horn", zh, 2 * (hw - (zh - zf) * ta)]] : [["bar", zf, 2 * hw]];
+  for (const [nm, z, w] of wd) {
+    line(X(-R) - 8, Y(z), X(-bar(z)), Y(z), {"stroke-width": 1, "stroke-dasharray": "3 3", stroke: "var(--muted)"});
+    text(X(-R) - 14, Y(z) + 5, `${f(w, 2)} ${nm}`, {"text-anchor": "end"});
+  }
+  // the push, square to the leaning face at depth h, and its two parts
+  const zp = Math.min(lr.h, Dz - 0.3), fx = X(wall(zp)), fy = Y(zp), n = Math.hypot(1, tx), nx = 1 / n, ny = tx / n;
+  line(fx - 64 * nx, fy - 64 * ny, fx - 2 * nx, fy - 2 * ny, {"stroke-width": 3, "marker-end": "url(#dv-arr)"});
+  text(fx - 70, fy - 30, "push", {"text-anchor": "end"});
+  const ox = fx + 26;
+  line(ox, fy, ox + 58, fy, {"stroke-width": 2, "marker-end": "url(#dv-arr)"});
+  text(ox + 64, fy + 5, "turn");
+  if (ac) {
+    line(ox, fy, ox, fy + 40, {"stroke-width": 2, "marker-end": "url(#dv-arr)"});
+    text(ox + 8, fy + 44, "onto horn");
+  }
+  // and the crank can't come up off the bar
+  const ux = X(0.55 * R), uy = yr - 46;
+  line(ux, uy, ux, uy - 30, {"stroke-width": 2, "marker-end": "url(#dv-arr)", stroke: "var(--muted)"});
+  if (ac) {
+    line(ux - 9, uy - 24, ux + 9, uy - 6, {stroke: "var(--warn)", "stroke-width": 3});
+    line(ux - 9, uy - 6, ux + 9, uy - 24, {stroke: "var(--warn)", "stroke-width": 3});
+  }
+  text(ux + 16, uy - 10, ac ? "can't lift" : "can lift");
+  text(cx, Y(zh) + 44, ac ? `across the bar · ${f(ac, 1)}° anti-cam, lean drawn ×${k}` : "across the bar · no anti-cam: set it on the anti-cam slider", {"text-anchor": "middle", fill: "var(--muted)", "font-size": 14});
 }
 
 // ---------------------------------------------------------------- 3D
@@ -1429,7 +1694,7 @@ function evaluate(kind, p, o, kmode, cal) {
   const allow = {across: Sz, shear: Sz, within: Sz * +$("ratio").value};
   g.allowW = allow.within;
   const ms = modes(g, rs, kmode, 1000 * +$("E").value)
-    .map(m => ({...m, Tb: allow[m.dir] / m.s})).sort((a, b) => a.Tb - b.Tb);
+    .map(m => { const Tb = m.tb ? m.tb(allow) : allow[m.dir] / m.s; return {...m, Tb}; }).sort((a, b) => a.Tb - b.Tb);
   return {g, ms, rs};
 }
 function update() {
@@ -1448,6 +1713,7 @@ function update() {
   drawPrint(g, sl, span);
   drawLoad(g, sl, span, ms, kmode);
   stats(g, T, ms, sl);
+  drawLobe(g, ms);
   drawTags();
   const key = JSON.stringify([pr.kind, cur, o.layer]);
   if (key !== geomKey) { geomKey = key; clearTimeout(update.t3); update.t3 = setTimeout(() => build3d(g, span), 200); }
@@ -1463,7 +1729,7 @@ function bindLine() {
 }
 $("nozzle").addEventListener("input", () => { bindLine(); schedule(); });
 presetSel.addEventListener("change", () => loadPreset());
-for (const id of ["tpreset", "kmode", "showKeep", "calib"]) $(id).addEventListener("change", update);
+for (const id of ["tpreset", "kmode", "push", "showKeep", "calib"]) $(id).addEventListener("change", update);
 for (const id of ["showHub", "showCrank"]) $(id).addEventListener("change", () => { update(); place3d(); });
 for (const id of ["line", "walls", "layer", "infill", "hl", "tfail", "cwalls", "cline", "ratio", "E", "off"]) $(id).addEventListener("input", schedule);
 $("open").addEventListener("input", () => { $("o_open").textContent = (+$("open").value).toFixed(2); place3d(); });
@@ -1478,22 +1744,15 @@ const PRINT_IDS = ["nozzle", "line", "walls", "layer", "infill"];
 // Suggestions: a preset, what changes from it, and the print. They score live like your tags.
 const PRINT0 = {nozzle: 0.4, line: 0.45, walls: 2, layer: 0.2, infill: 15};
 const SUGGEST = [
-  ["As built, reprinted solid", 0, {}, {infill: 100}],
-  ["The rebuild", 2, {}, {}],
-  ["The rebuild, 10 layers (shorter lever)", 2, {nl: 10}, {}],
-  ["Screw-boss dogs Ø14, 3 walls", 3, {}, {walls: 3}],
-  ["Ring spline outside the screws", 6, {}, {walls: 3}],
-  ["Cup spline, screws under its floor (Ø18)", 7, {}, {}],
-  ["Giant Phillips Ø14, 4 walls", 9, {}, {walls: 4}],
-  ["Four screw heads in round holes (Ø18)", 10, {}, {}],
-  ["Two screw heads in a flat slot (Ø18), slides on from the side", 11, {}, {}],
-  ["Racetrack bosses round two heads, slides on (Ø18)", 12, {}, {}],
-  ["Square-ended bosses round two heads, slides on (Ø18)", 13, {}, {}],
-  ["Racetrack bosses round four heads, in sockets (Ø18)", 14, {}, {}],
-  ["Racetrack bar round both heads, slides on (Ø18)", 15, {}, {}],
-  ["Cross of two bars round four heads (Ø18)", 16, {}, {}],
-  ["Racetrack bar, two screws into each half-moon (Ø18)", 17, {}, {}],
-  [`Cross, a screw into each crank lobe: 8 screws (Ø${f(2 * CROSS_CS_R, 1)})`, 18, {}, {}],
+  ["Cross Ø18, no nut", 2, {}, {}],
+  ["Cup spline", 7, {}, {}],
+  ["Four heads in holes", 10, {}, {}],
+  ["Bar", 15, {}, {}],
+  ["Bar, solid", 15, {}, {walls: 6}],
+  ["Bar, solid, anti-cam 3°", 15, {ac: 3}, {walls: 6}],
+  ["Bar + 4 lobe screws", 17, {}, {}],
+  ["Cross bar", 16, {}, {}],
+  [`Cross bar + 4 lobe screws (Ø${f(2 * CROSS_CS_R, 1)})`, 18, {}, {}],
 ].map(([name, preset, over, o], i) => {
   const pp = {...PRESETS[preset].p};
   pp.nl = Math.max(1, Math.round(pp.L / ((o.layer) || PRINT0.layer)));
@@ -1555,16 +1814,24 @@ $("tags").addEventListener("click", e => {
   if (!id) return;
   const t = tags.concat(SUGGEST).find(q => q.id === id);
   if (e.target.dataset.del) { tags = tags.filter(q => q.id !== id); save(); drawTags(); return; }
+  if (t.suggested) history.replaceState(null, "", "#" + slug(t.name));
+  loadTag(t);
+});
+function loadTag(t) {
   for (const k of PRINT_IDS) $(k).value = t.o[k];
   bindLine(); $("line").value = t.o.line;
   presetSel.value = t.preset; loadPreset(t.p);
-});
+}
+// a link to a suggested design: horn_drive.html#bar-solid-anti-cam-3
+const slug = n => n.toLowerCase().replace(/[^a-z0-9.]+/g, "-").replace(/^-+|-+$/g, "");
+const fromHash = () => SUGGEST.find(t => slug(t.name) === decodeURIComponent(location.hash.slice(1)));
+addEventListener("hashchange", () => { const t = fromHash(); if (t) loadTag(t); });
 $("tags").addEventListener("change", e => {
   const t = e.target.dataset.id && tags.find(q => q.id === e.target.dataset.id);
   if (t) { t.name = e.target.value; save(); drawTags(); }
 });
 
 bindLine();
-loadPreset();
+if (fromHash()) loadTag(fromHash()); else loadPreset();
 </script>
 </body>
