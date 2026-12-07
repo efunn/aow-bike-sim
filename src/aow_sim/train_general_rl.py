@@ -188,6 +188,7 @@ class DifficultyLog(BaseCallback):
             self.logger.record_mean("falls/per_episode", float(i["falls"]))
             self.logger.record_mean("falls/overload", float(i["overload"]))
             self.logger.record_mean("falls/blade_frac", float(i["blade_frac"]))
+            self.logger.record_mean("falls/scrape", float(i["scrape"]))
         return True
 
 
@@ -450,7 +451,8 @@ def _finish(model, vecnorm, params, cfg, total, source=None, name="general_rl"):
     print("deterministic eval:", metrics)
 
     trained = {"algo": a["algorithm"], "timesteps": int(total),
-               "net_arch": list(a["net_arch"]),
+               "net_arch": (dict if isinstance(a["net_arch"], dict) else list)(a["net_arch"]),
+               **({"start_from": a["start_from"]} if a.get("start_from") else {}),
                "export_max_diff": float(err), "metrics": metrics}
     smooth = parse_smooth(a.get("smooth"))
     if any(smooth.values()):
@@ -638,7 +640,9 @@ def main():
     vn_path = RUN_DIR / "vecnormalize.pkl"       # save target, written at the end
     venv = _resume_vecnormalize(venv, args.resume, last_ckpt, vn_path)
 
-    policy_kwargs = dict(net_arch=list(a["net_arch"]), activation_fn=torch.nn.Tanh)
+    arch = a["net_arch"]                 # a list for both, or {pi: [], vf: [..]}
+    policy_kwargs = dict(net_arch=dict(arch) if isinstance(arch, dict) else list(arch),
+                         activation_fn=torch.nn.Tanh)
     if "log_std_init" in a:            # absent: SB3's 0 (std 1), every run before
         policy_kwargs["log_std_init"] = float(a["log_std_init"])
     # Smoothness terms on the policy mean (smooth_ppo.py). Stock PPO unless a
@@ -670,8 +674,15 @@ def main():
                          n_epochs=a["n_epochs"], gamma=a["gamma"],
                          gae_lambda=a["gae_lambda"], clip_range=a["clip_range"],
                          ent_coef=a["ent_coef"], policy_kwargs=policy_kwargs,
+                         target_kl=a.get("target_kl"),     # absent: no early stop
                          seed=a["seed"], tensorboard_log=str(RUN_DIR), verbose=1,
                          **extra)
+    # START FROM AN EXPORTED MOVE'S WEIGHTS (warm_start.py) instead of from
+    # nothing. A --resume has its own weights and needs neither half.
+    warm = a.get("start_from")
+    if warm and not args.resume:
+        from .warm_start import load_actor
+        load_actor(model, venv, warm["move"])
 
     cb = [CheckpointCallback(save_freq=max(1, 100_000 // a["n_envs"]),
                              save_path=str(ckpt), name_prefix="ppo",
@@ -680,6 +691,9 @@ def main():
                       eval_freq=max(1, a.get("eval_every", 200_000) // a["n_envs"]),
                       save_path=RUN_DIR, verbose=1),
           DifficultyLog()]
+    if warm:
+        from .warm_start import CriticFirst
+        cb.append(CriticFirst(int(warm.get("critic_steps", 0))))
     total = args.timesteps or a["total_timesteps"]
     model.learn(total_timesteps=total, callback=cb,
                 reset_num_timesteps=not args.resume, progress_bar=True)

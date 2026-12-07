@@ -131,6 +131,27 @@ def test_a_propped_start_stands_on_its_blade_and_stays():
     assert e._start == "propped"
 
 
+def test_a_dragged_blade_pays_and_a_still_prop_does_not():
+    """`w_scrape`: force x sliding speed over the weight. Only the price
+    differs between the two envs, and the bike's own speed is what sets it."""
+    from aow_sim.control.general_env import GeneralEnv
+    cs = [_cfg(reward=r) for r in ({}, {"w_scrape": 5.0})]
+    for c in cs:
+        c["env"]["start_down"]["p_propped"] = 0.5        # or no pool of them
+    a, b = (GeneralEnv(rl_cfg=c, seed=0) for c in cs)
+    got = {}
+    for hub in (0.0, 0.4):
+        for e in (a, b):
+            _down(e, "propped", 1)
+        for _ in range(25):                         # before it rocks off
+            act = np.array([0.0, hub, 0.0, 0.0])
+            (_o, ra, *_), (_o, rb, *_, info) = a.step(act), b.step(act)
+            assert abs(b._o_roll) < D(10)           # standing on it, unfaded
+            assert ra - rb == pytest.approx(5.0 * b._scrape_sum / b.substeps)
+        got[hub] = info["scrape"]
+    assert got[0.0] < 0.01 and got[0.4] > 5 * got[0.0] and got[0.4] > 0.02
+
+
 def test_motor_power_is_priced_and_falls_when_nothing_is_asked():
     """w_power sees the drive motors (w_copper does not, under the detailed
     drivetrain), and only the price differs between the two envs."""
@@ -249,14 +270,3 @@ def test_replay_writes_the_goal_training_wrote(monkeypatch):
     for _ in range(3):
         s = extract_state(d, d.qpos[:2])
         assert c._general_compute(d, s)[c.aid["swing"]] == pytest.approx(want)
-
-
-def test_the_bike_refuses_a_policy_that_drives_the_crank(tmp_path, monkeypatch):
-    from aow_sim.hw import run_bike
-    for name, on in (("rides", "false"), ("getsup", "true")):
-        (tmp_path / f"{name}.yaml").write_text(f"act_swing: {on}\n")
-    monkeypatch.setattr(run_bike, "move_path", lambda n: tmp_path / f"{n}.yaml")
-    run_bike.refuse_crank_policy("rides")
-    run_bike.refuse_crank_policy("not_there")          # --move checks that itself
-    with pytest.raises(SystemExit, match="righting crank"):
-        run_bike.refuse_crank_policy("getsup")

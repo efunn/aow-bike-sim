@@ -106,9 +106,14 @@ class _SplitExtractor(nn.Module):
 
     def __init__(self, hidden, obs_dim, net_arch, activation_fn, device):
         super().__init__()
-        self.policy_net = MlpExtractor(hidden, net_arch, activation_fn, device).policy_net
-        self.value_net = MlpExtractor(obs_dim, net_arch, activation_fn, device).value_net
-        self.latent_dim_pi = self.latent_dim_vf = int(net_arch[-1]) if net_arch else 0
+        pi, vf = ((list(net_arch["pi"]), list(net_arch["vf"])) if isinstance(net_arch, dict)
+                  else (net_arch, net_arch))
+        self.policy_net = MlpExtractor(hidden, dict(pi=pi, vf=[]), activation_fn, device).policy_net
+        self.value_net = MlpExtractor(obs_dim, dict(pi=[], vf=vf), activation_fn, device).value_net
+        # No actor layers: the MinGRU output goes straight to the action layer,
+        # which is PufferLib's network (warm_start.py).
+        self.latent_dim_pi = int(pi[-1]) if pi else hidden
+        self.latent_dim_vf = int(vf[-1]) if vf else obs_dim
 
     def forward_actor(self, x):
         return self.policy_net(x)
@@ -133,11 +138,8 @@ class MemoryPolicy(ActorCriticPolicy):
         self.encoder = nn.Linear(self.features_dim, H)
         self.memory = MinGRU(H)
         arch = self.net_arch
-        if isinstance(arch, dict):
-            if list(arch.get("pi", [])) != list(arch.get("vf", [])):
-                raise ValueError("MemoryPolicy takes one net_arch list for both")
-            arch = list(arch["pi"])
-        self.mlp_extractor = _SplitExtractor(H, self.features_dim, list(arch),
+        self.mlp_extractor = _SplitExtractor(H, self.features_dim,
+                                             dict(arch) if isinstance(arch, dict) else list(arch),
                                              self.activation_fn, self.device)
 
     def _get_constructor_parameters(self):

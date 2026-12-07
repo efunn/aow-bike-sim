@@ -485,6 +485,18 @@ class GeneralEnv(gym.Env):
                              or self._crank is None):
             raise ValueError("w_power needs the detailed drivetrain's servo "
                              "and the crank's")
+        # SCRAPING: how hard a blade is pressed on the floor times how fast it
+        # slides there, what wears it (`_scrape`, m/s at the bike's weight).
+        # A still prop pays nothing, a blade dragged at 0.6 m/s does. Faded
+        # with the roll like everything earned, so a get-up is nearly free.
+        self.w_scrape = float(self.rw.get("w_scrape", 0.0))
+        if self.w_scrape and not self.fall_continues:
+            raise ValueError("w_scrape needs fall_continues (its blade sensors)")
+        self._is_blade = np.array([(self.model.geom(g).name or "").startswith(
+            "swing_wing_") for g in range(self.model.ngeom)])
+        self._inv_weight = 1.0 / float(self.model.body_mass.sum()
+                                       * np.linalg.norm(self.model.opt.gravity))
+        self._scrape_sum = 0.0
         self.obs_pitch = bool(env.get("obs_pitch", False))
         # THE STYLE BIT (general_spec.wheel_err): one command entry, drawn
         # with every command, on with probability style_p x difficulty so it
@@ -1054,6 +1066,27 @@ class GeneralEnv(gym.Env):
         c = self._crank.torque * self._cu_inv_stall[0]      # the steer's XC330
         return float(st * st + a * a + b * b + c * c)
 
+    def _scrape(self) -> float:
+        """Normal force x sliding speed over the blades' contacts right now,
+        over the bike's weight [m/s]. The force and not the touching: a blade
+        dragged along skips, on the floor ~15 % of the time and pressed as
+        hard on average as one standing still."""
+        m, d, out = self.model, self.data, 0.0
+        if not self._blade_on_floor():
+            return out
+        f, v = np.zeros(6), np.zeros(6)
+        for c in np.flatnonzero(self._is_blade[d.contact.geom].any(axis=1)):
+            g1, g2 = d.contact.geom[c]
+            g = int(g1 if self._is_blade[g1] else g2)
+            mujoco.mj_contactForce(m, d, int(c), f)
+            if f[0] <= 0.0:
+                continue
+            mujoco.mj_objectVelocity(m, d, mujoco.mjtObj.mjOBJ_GEOM, g, v, 0)
+            rx, ry, rz = d.contact.pos[c] - d.geom_xpos[g]
+            out += f[0] * np.hypot(v[3] + v[1] * rz - v[2] * ry,
+                                   v[4] + v[2] * rx - v[0] * rz)
+        return float(out * self._inv_weight)
+
     def _blade_on_floor(self) -> bool:
         return bool(self.data.sensordata[self._blade_adr].any())
 
@@ -1298,6 +1331,7 @@ class GeneralEnv(gym.Env):
             self.data.ctrl[self._aid["wings"]] = self._wing
         self._down = self._start in ("rest", "falling")
         self._falls = self._ups = self._blade_steps = self._still = 0
+        self._scrape_ep = 0.0
         # crank_side, latched from the roll. A propped start is on its blade
         # already, so the centre keeps it there, as after a lift.
         self._side = side if self._start == "propped" else 0
@@ -1410,7 +1444,7 @@ class GeneralEnv(gym.Env):
             self.data.xfrc_applied[self._chassis, 1] = (
                 self._np_random.uniform(-1, 1) * self.rand["disturb_force_N"])
 
-        self._cu_sum = self._pw_sum = 0.0
+        self._cu_sum = self._pw_sum = self._scrape_sum = 0.0
         for _k in range(self.substeps):
             if self._drive is not None:
                 self._drive.pre_step(self.data)
@@ -1423,6 +1457,8 @@ class GeneralEnv(gym.Env):
                 self._heat_step(self.model.opt.timestep)
             if self.w_power:
                 self._pw_sum += self._power_share()
+            if self.w_scrape:
+                self._scrape_sum += self._scrape()
             if self.wing_touch_fails and self._wing_touches_floor():
                 self._wing_touched = True
                 break
@@ -1500,6 +1536,7 @@ class GeneralEnv(gym.Env):
         # meaning must not change with a training flag -- otherwise a nolat
         # policy would look better than a crabbing one purely by measuring less.
         v_err2_full = (v_cl - s.v_lon) ** 2 + (v_ct - s.v_lat) ** 2
+        self._scrape_ep += self._scrape_sum / self.substeps
         copper = self._cu_sum / self.substeps    # 0.0 whenever w_copper is
         r_vel = np.exp(-v_err2 / self.sigma_v ** 2)
         r_head = np.exp(-(psi_err / self.sigma_psi) ** 2)
@@ -1569,6 +1606,7 @@ class GeneralEnv(gym.Env):
                      * (self._wing / max(self.wing_max, 1e-9)) ** 2  # static cap: normalising by the scheduled one would divide by ~0
                      if (self.wings or self.swing) else 0.0)
                   - self.w_power * self._pw_sum / self.substeps
+                  - self.w_scrape * up * self._scrape_sum / self.substeps
                   - rw["w_effort"] * float(action @ action)
                   # Per-channel: w_smooth may be one number (broadcast, the
                   # historical behaviour) or one per action channel.
@@ -1645,7 +1683,8 @@ class GeneralEnv(gym.Env):
             **({"start": self._start, "down": bool(self._down),
                 "falls": self._falls, "ups": self._ups, "t_up": self._t_up,
                 "overload": bool(self._tripped),
-                "blade_frac": self._blade_steps / self._step}
+                "blade_frac": self._blade_steps / self._step,
+                "scrape": self._scrape_ep / self._step}      # 0 unless w_scrape
                if self.fall_continues else {})}
 
 
