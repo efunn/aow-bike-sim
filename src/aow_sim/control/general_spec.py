@@ -103,6 +103,7 @@ import numpy as np
 # Re-export so env + replay import the action contract from one place.
 from .flick_spec import ActionBounds, scale_action  # noqa: F401
 from .steer import wrap_pi  # noqa: F401
+from .crank_lead import lead_goal
 
 OBS_DIM = 15            # no optional blocks (the original spec)
 OBS_DIM_WINDOWED = 17   # ...plus v_bar_lon, v_bar_lat
@@ -320,6 +321,9 @@ def policy_env_overrides(pol) -> dict:
                 righting_rigid=bool(getattr(pol, "righting_rigid", False)),
                 swing_tip_mass_kg=float(getattr(pol, "swing_tip_mass_kg", 0.0)),
                 wing_touch_fails=bool(getattr(pol, "wing_touch_fails", False)),
+                # The crank driven as a goal (crank_goal): its 4th action means
+                # an ANGLE, not a rate, and the layout cannot tell. None: a rate.
+                crank=getattr(pol, "crank", None),
                 # The plant, not a sensor, but the same invisible failure: an
                 # env built without it runs a detailed-drivetrain policy on the
                 # ideal drives. None = ideal, every export before 2026-09-14.
@@ -359,6 +363,50 @@ def act_dim_for(act_wings: bool = False, act_swing: bool = False) -> int:
     # mirrored pair only deploys outward (0..cap) while the swing pair is
     # signed (-cap..+cap), which is what lets a policy choose a side.
     return ACT_DIM + (1 if (act_wings or act_swing) else 0)
+
+
+def crank_side(side: int, roll: float, cfg: dict) -> int:
+    """Which way crank_goal's centre points: +1 over on the right, -1 left, 0
+    riding. LATCHED: past `over_deg` of roll it is that side, and it stays
+    that side until the bike is within `clear_deg` of upright or past it, so a
+    lift carries on to the prop and stays there (4-6 deg in the sim). Faded on the roll instead (the first version, 15 to 25 deg) the goal
+    came back down as the bike came up, and it hung at 19-24 deg on a
+    half-raised blade (smoke run, 2026-12-07)."""
+    if abs(roll) > np.deg2rad(cfg["over_deg"]):
+        return 1 if roll > 0 else -1
+    return 0 if side * roll < np.deg2rad(cfg["clear_deg"]) else int(side)
+
+
+def crank_goal(offset: float, side: int, crank: float, stroke: float,
+               cfg: dict) -> float:
+    """The righting crank's goal [rad] for a policy that DRIVES IT AS A GOAL
+    (the move's `crank:` block, GeneralEnv `crank`), shared by training and
+    replay. `offset` is the 4th action [rad], `side` is crank_side's.
+
+    THE ACTION IS AN OFFSET FROM A CENTRE: stow while riding, `center_deg`
+    toward the side the bike is on once it is over. So a zero action already
+    puts the blade down on a falling bike and lifts a lying one, and an
+    untrained policy explores around a get-up instead of around a stowed
+    crank. righting_spec centres its own goal on 110 deg for the same reason: a
+    first version centred on stow got up in 0 of 80 random episodes and its run
+    learned to lie still. `offset` spans the whole stroke, so the policy can
+    always ask for another angle, stow included.
+
+    `lead_deg` keeps the goal that close to the crank (crank_lead.lead_goal),
+    and the lead IS the pull (~31 mA a degree). Going out it shrinks from
+    `ease_from_deg` of crank to `lead_end_deg` at `center_deg`, as the bike's
+    scripted lift eases (run_bike LIFT_EASE_DEG): at the full lead a strong
+    servo throws the bike over the top, here as on the bike. Coming back in it
+    does not.
+    Sign: +roll is over on the right, and +crank puts the right blade down."""
+    goal = side * np.deg2rad(cfg["center_deg"]) + offset
+    goal = min(stroke, max(-stroke, goal))
+    lead = cfg["lead_deg"]
+    if (goal - crank) * crank > 0:                      # further out
+        f = (np.rad2deg(abs(crank)) - cfg["ease_from_deg"]) / (
+            cfg["center_deg"] - cfg["ease_from_deg"])
+        lead += (cfg["lead_end_deg"] - lead) * min(1.0, max(0.0, f))
+    return float(lead_goal(goal, crank, np.deg2rad(lead)))
 
 
 def vel_filter_alpha(dt: float, window_s: float) -> float:

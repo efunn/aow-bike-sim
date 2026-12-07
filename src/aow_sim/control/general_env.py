@@ -37,11 +37,13 @@ from ..build_model import (SWING_LINKAGE_CFG, build_model, load_params,
                            reset_actuator_state)
 from .balance import extract_state, mix
 from .general_spec import (ACT_DIM, ActionBounds, act_dim_for, build_obs,
-                           command_to_body, detent_angle, obs_dim_for, obs_layout,
+                           command_to_body, crank_goal, crank_side, detent_angle,
+                           obs_dim_for, obs_layout,
                            righting_module_for, style_active,
                            wheel_err, wheel_world_heading,
                            rotate_to_body, scale_action, vel_filter_alpha,
                            vel_filter_step, wrap_pi)
+from .down_starts import drop_pool
 from .linearize import design_crawl_fallback, settle_upright
 from .steer import advance_target
 from .randomize import DomainRandomizer
@@ -173,6 +175,35 @@ class GeneralEnv(gym.Env):
         # A wing touching the floor ENDS the episode as a fall: the wings are
         # there for their inertia, and standing on one is a kickstand.
         self.wing_touch_fails = bool(env.get("wing_touch_fails", False))
+        # THE CRANK AS A GOAL (`crank:`), and EPISODES THAT GO ON THROUGH A
+        # FALL (`fall_continues`), 2026-12-07: one policy that rides and gets
+        # up (docs/plans/wings-in-the-policy.md). Both off by default, and
+        # every line they add is then a no-op.
+        #   crank           general_spec.crank_goal's block, plus `current`
+        #                   (Goal Current) and `overload` (the XC330's trip
+        #                   law, righting_env): a trip ENDS the episode, as it
+        #                   ends the crank on the bike until a reboot.
+        #   fall_continues  past fall_roll_deg the bike is DOWN, charged
+        #                   penalty_fall once, until it is up again (`up_deg`
+        #                   and `up_rate` for `up_hold_s`). What it earns is scaled by how upright
+        #                   it is (reward.upright_fade_deg).
+        #   start_down      a share `p` of episodes start mid-fall or lying
+        #                   (down_starts.drop_pool).
+        self.crank_cfg = env.get("crank")
+        if self.crank_cfg and not (self.swing_linkage and self.act_swing):
+            raise ValueError("crank: needs swing_linkage and act_swing")
+        self.fall_continues = bool(env.get("fall_continues", False))
+        self.start_down = env.get("start_down")
+        if self.fall_continues and self.wing_touch_fails:
+            raise ValueError("fall_continues and wing_touch_fails disagree: "
+                             "one ends the episode where the other goes on")
+        if (self.fall_continues or self.start_down) and self.righting_rigid:
+            raise ValueError("fall_continues / start_down need the live "
+                             "righting module: righting_rigid false")
+        if self.start_down and not (self.fall_continues and self.crank_cfg):
+            raise ValueError("start_down needs fall_continues (the episode "
+                             "would end on its first step) and crank (the "
+                             "only way up)")
         if self.wing_touch_fails and self.righting_rigid:
             raise ValueError("wing_touch_fails needs the wings' floor contact, "
                              "which righting_rigid switches off")
@@ -280,6 +311,14 @@ class GeneralEnv(gym.Env):
         self.rand = self.cfg["randomization"]
         self._rand = DomainRandomizer(self.model, self.rand)
         self.fall = np.deg2rad(self.rw["fall_roll_deg"])
+        if self.fall_continues:
+            self.fade = tuple(np.deg2rad(x) for x in self.rw["upright_fade_deg"])
+            self.up_roll = np.deg2rad(float(env.get("up_deg", 15.0)))
+            self.up_rate = float(env.get("up_rate", 0.5))
+            self.up_hold = max(1, round(float(env.get("up_hold_s", 0.3)) / self.ctrl_dt))
+            if self.tilt_max > 0:
+                raise ValueError("fall_continues is not built for a tilted floor")
+        self._pool = None              # start_down's states, made on first use
         self.sigma_v = float(self.rw["sigma_v"])
         self.sigma_psi = np.deg2rad(self.rw["sigma_psi_deg"])
         self.w_smooth = _per_channel(
@@ -539,6 +578,9 @@ class GeneralEnv(gym.Env):
         self._touch_adr = (np.array([self.model.sensor(
             f"swing_wing_{t}_floor").adr[0] for t in ("right", "left")])
             if self.wing_touch_fails else None)
+        if self.fall_continues:
+            self._blade_adr = np.array([self.model.sensor(
+                f"swing_wing_{t}_floor").adr[0] for t in ("right", "left")])
         self._wing_touched = False
         self._r_rear = self.p["omni_wheel"]["outer_radius"]
         if self.hockey:
@@ -887,6 +929,89 @@ class GeneralEnv(gym.Env):
         of the env's step rate, a numpy match ~18% (measured 2026-10-09)."""
         return bool(self.data.sensordata[self._touch_adr].any())
 
+    # -- down, and up again (fall_continues) --------------------------------
+
+    def _start_kind(self, rng, opts) -> str:
+        """"upright", "falling" or "rest": `options["start"]`, else the
+        config's odds. No draw without `start_down`, so every older run's
+        random stream is unchanged."""
+        if "start" in opts:
+            if opts["start"] != "upright" and not self.start_down:
+                raise ValueError("options['start'] needs env.start_down")
+            return opts["start"]
+        st = self.start_down
+        if not st or rng.random() >= float(st["p"]):
+            return "upright"
+        return "rest" if rng.random() < float(st["p_rest"]) else "falling"
+
+    def _down_pool(self) -> dict:
+        """The states a down episode starts from, dropped once per env on the
+        first one that needs them (~0.2 s a drop), at nominal masses."""
+        if self._pool is not None:
+            return self._pool
+        rng = np.random.default_rng(int(self._np_random.integers(2**31)))
+
+        def hold(d, crank, current):
+            reset_actuator_state(self.model, d)
+            d.ctrl[:] = 0.0
+            d.ctrl[self._aid["steer"]] = float(d.qpos[self._sj])
+            d.ctrl[self._aid["wings"]] = crank
+            self._crank.set_goal_current(current)
+            mujoco.mj_forward(self.model, d)
+            for h in (*self._gearbox, self._crank):
+                h.reset(d)
+            if self._drive is not None:
+                self._drive.reset(d, rng)
+
+        def pre_step(d):
+            if self._drive is not None:
+                self._drive.pre_step(d)
+            for g in self._gearbox:
+                g.pre_step(d)
+            self._crank.pre_step(d)
+
+        keep = self.data.qpos.copy(), self.data.qvel.copy(), self.data.ctrl.copy()
+        self._pool = drop_pool(self.model, self.data, self._eq, pre_step, hold,
+                               lambda d: extract_state(d, d.qpos[:2]).roll,
+                               self.start_down, rng)
+        self.data.qpos[:], self.data.qvel[:], self.data.ctrl[:] = keep
+        reset_actuator_state(self.model, self.data)
+        return self._pool
+
+    def _heat_step(self, dt: float) -> None:
+        """The XC330's overload trip, measured (righting_env): the charge over
+        `floor_a` against `charge_as`, drained in `cool_s` under it."""
+        h, i = self.crank_cfg["overload"], abs(self._crank.current)
+        if i > h["floor_a"]:
+            self._heat += dt * (i - h["floor_a"]) / h["charge_as"]
+        else:
+            self._heat = max(0.0, self._heat - dt / h["cool_s"])
+        self._tripped = self._tripped or self._heat >= 1.0
+
+    def _track_down(self, s) -> bool:
+        """Keep `_down`; True on the step a ride becomes a fall. Up again is
+        inside `up_deg` AND slow, held, so a bike thrown over the top does not
+        count."""
+        self._blade_steps += self._blade_on_floor()
+        if not self._down and abs(s.roll) > self.fall:
+            self._down = True
+            self._falls += 1
+            return True
+        ok = abs(s.roll) < self.up_roll and abs(s.roll_rate) < self.up_rate
+        self._still = self._still + 1 if ok else 0
+        if self._down and self._still >= self.up_hold:
+            self._down = False
+            self._ups += 1
+            if self._t_up is None:
+                self._t_up = self._step * self.ctrl_dt
+        return False
+
+    def _is_up(self, s) -> bool:
+        return not self._down and abs(s.roll) < self.up_roll
+
+    def _blade_on_floor(self) -> bool:
+        return bool(self.data.sensordata[self._blade_adr].any())
+
     def diff_scale(self) -> float:
         """Fraction of the differential left at the current difficulty, in
         [0, 1]. 1.0 when no `diff_fade` is set."""
@@ -987,6 +1112,7 @@ class GeneralEnv(gym.Env):
             # (balance.py:91), body +Y pointing LEFT, so the raw gyro's middle
             # axis is also inverted relative to the observation's convention.
             o_pitch_rate = -float(g[1])
+        self._o_roll = float(o_roll)       # what crank_goal's centre follows
         v_cl, v_ct, psi_err = command_to_body(self._v_cmd_w, self._psi_cmd,
                                               self._psi)
         vb = None
@@ -1089,6 +1215,12 @@ class GeneralEnv(gym.Env):
             self.data.qpos[3:7] = [np.cos(a / 2), np.sin(a / 2), 0, 0]
         if self.tilt_max > 0:
             self._tilt_floor(rng)
+        self._start = self._start_kind(rng, opts)
+        if self._start != "upright":
+            cands = [c for c in self._down_pool()[self._start]
+                     if "side" not in opts or c[0] == opts["side"]]
+            _, q, v = cands[int(rng.integers(len(cands)))]
+            self.data.qpos[:], self.data.qvel[:] = q, v
         mujoco.mj_forward(self.model, self.data)
         self._p0 = self.data.qpos[:2].copy()
         self._psi = extract_state(self.data, self._p0).yaw
@@ -1115,6 +1247,13 @@ class GeneralEnv(gym.Env):
         # replay (engage_general) can seed itself the same way.
         self._wing = (float(self.data.qpos[self._wj])
                       if (self.wings or self.swing) else 0.0)
+        if self.crank_cfg:
+            self.data.ctrl[self._aid["wings"]] = self._wing
+        self._down = self._start != "upright"
+        self._falls = self._ups = self._blade_steps = self._still = 0
+        self._side = 0                     # crank_side, latched from the roll
+        self._t_up = None                  # first time up, from a start down [s]
+        self._heat, self._tripped = 0.0, False
         self._style = 0.0                  # an episode starts with the bit off
         self._sample_command(rng, first=True)
         # Deterministic-eval override: a fixed command held for the episode.
@@ -1138,6 +1277,11 @@ class GeneralEnv(gym.Env):
             # Same battery as the steer: follow actuator_frac's draw.
             self._crank.set_supply(self._rand.supply_scale
                                    if self.rand["enabled"] else 1.0)
+            if self.crank_cfg:
+                self._crank.set_goal_current(self.crank_cfg["current"])
+                band = self.rand.get("servo_strength")
+                self._crank.strength = (float(rng.uniform(*band))
+                                        if band and self.rand["enabled"] else 1.0)
             self._crank.reset(self.data)
         if self._drive is not None:
             # LAST, after every other draw, so the detent phase takes the one
@@ -1175,7 +1319,13 @@ class GeneralEnv(gym.Env):
         # DriveController makes, so training and the bike integrate alike.
         self._steer = advance_target(self._steer, steer_rate, self.ctrl_dt,
                                      float(self.data.qpos[self._sj]))
-        if self.act_wings or self.act_swing:
+        if self.crank_cfg:
+            # An ANGLE, not a rate: bounds.wing_rate_max is its span [rad].
+            self._side = crank_side(self._side, self._o_roll, self.crank_cfg)
+            self._wing = crank_goal(scaled[3], self._side,
+                                    float(self.data.qpos[self._wj]),
+                                    self.wing_max, self.crank_cfg)
+        elif self.act_wings or self.act_swing:
             # A RATE integrated into a position target, exactly like steer,
             # because the wing servo is the same multi-turn XC330 in extended
             # position mode. UNLIKE steer it is clipped: the joint is limited,
@@ -1220,6 +1370,8 @@ class GeneralEnv(gym.Env):
             if self._crank is not None:
                 self._crank.pre_step(self.data)
             mujoco.mj_step(self.model, self.data)
+            if self.crank_cfg:
+                self._heat_step(self.model.opt.timestep)
             if self.wing_touch_fails and self._wing_touches_floor():
                 self._wing_touched = True
                 break
@@ -1308,11 +1460,23 @@ class GeneralEnv(gym.Env):
                              self._latch_true, self._rake) if self._style else 0.0)
         r_style = np.exp(-(e_wheel / self.sigma_style) ** 2)
         r_bit = self.w_style * self._style * r_style
-        reward = (rw["w_vel"] * r_vel
-                  + (rw["w_head"] * r_head * r_bit if self.style_form == "mult" else r_bit)
-                  + rw["w_head"] * r_head
-                  + rw["w_alive"]
-                  - rw["w_upright"] * s.roll ** 2
+        task = (rw["w_vel"] * r_vel
+                + (rw["w_head"] * r_head * r_bit if self.style_form == "mult" else r_bit)
+                + rw["w_head"] * r_head
+                + rw["w_alive"]
+                - rw["w_upright"] * s.roll ** 2)
+        up = 1.0
+        if self.fall_continues:
+            # SCALED BY HOW UPRIGHT IT IS: 1 to upright_fade_deg[0], so riding
+            # and a prop earn exactly the reward they always did, and 0 from
+            # [1]. Without it a bike on its side under a hold command scores
+            # full marks for speed, and heading if it fell straight. The
+            # upright cost fades with the rest: left on, lying costs 0.8 a
+            # step, and tripping the crank to end the episode would pay.
+            up = float(np.clip((self.fade[1] - abs(s.roll))
+                               / (self.fade[1] - self.fade[0]), 0.0, 1.0))
+            task *= up
+        reward = (task
                   # Pitch was FREE until now: w_upright prices roll and
                   # nothing priced pitch, so a wheelie cost the policy
                   # nothing. Measured on general_rl_glide_og, the front wheel
@@ -1368,13 +1532,20 @@ class GeneralEnv(gym.Env):
         # settle_steps is 0 when the window is off, so this is exactly the
         # old `_track_sum / _step`.
         if self._step - self._resample_step >= self._settle_steps:
-            self._track_sum += 0.5 * (r_vel + r_head)
+            self._track_sum += 0.5 * (r_vel + r_head) * up
             self._track_n += 1
 
-        fell = (abs(s.roll) > self.fall or self._wing_touched
-                or not np.all(np.isfinite(self.data.qpos)))
+        broken = not np.all(np.isfinite(self.data.qpos))
+        fell = abs(s.roll) > self.fall or self._wing_touched or broken
         terminated = False
-        if fell:
+        if self.fall_continues:
+            if self._track_down(s):
+                reward -= rw["penalty_fall"]
+            fell = self._falls > 0 or broken     # at any time this episode
+            if self._tripped:
+                reward -= rw["penalty_overload"]
+            terminated = self._tripped or broken
+        elif fell:
             reward -= rw["penalty_fall"]
             terminated = True
         truncated = self._step >= self.max_steps
@@ -1385,7 +1556,9 @@ class GeneralEnv(gym.Env):
 
         track = self._track_sum / max(1, self._track_n)
         if terminated or truncated:
-            self._advance_curriculum(0.0 if fell else track)
+            # Through falls, `track` already pays only for time upright.
+            lost = terminated if self.fall_continues else fell
+            self._advance_curriculum(0.0 if lost else track)
         return obs, float(reward), terminated, truncated, {
             "track": float(track),
             # `vel_err` stays the INSTANTANEOUS error so the metrics blocks in
@@ -1413,8 +1586,15 @@ class GeneralEnv(gym.Env):
             "fell": bool(fell),
             "wing_touch": bool(self._wing_touched),
             # No task "success" for an always-on controller: surviving the
-            # episode while tracking well is the whole objective.
-            "success": bool(not fell), "is_success": bool(not fell)}
+            # episode while tracking well is the whole objective. Through
+            # falls: being up now, inside up_deg.
+            "success": bool(self._is_up(s) if self.fall_continues else not fell),
+            "is_success": bool(self._is_up(s) if self.fall_continues else not fell),
+            **({"start": self._start, "down": bool(self._down),
+                "falls": self._falls, "ups": self._ups, "t_up": self._t_up,
+                "overload": bool(self._tripped),
+                "blade_frac": self._blade_steps / self._step}
+               if self.fall_continues else {})}
 
 
 def make_env(params=None, rl_cfg=None, seed=None):

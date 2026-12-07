@@ -377,6 +377,9 @@ def load_move(name: str, moves_dir: Path | str | None = None):
         pol.righting_rigid = bool(d.get("righting_rigid", False))
         pol.swing_tip_mass_kg = float(d.get("swing_tip_mass_kg", 0.0))
         pol.wing_touch_fails = bool(d.get("wing_touch_fails", False))
+        # The 4th action as a crank GOAL (general_spec.crank_goal); None = a
+        # rate, every swing policy before 2026-12-07.
+        pol.crank = d.get("crank")
         pol.obs_layout = tuple(d.get("obs_layout", ()) or ())
         # The parameter set this policy was TRAINED against. `plant_digest` is
         # the one that means anything for a policy; `params_digest` is the

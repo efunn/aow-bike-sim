@@ -44,7 +44,8 @@ from .control.policy import save_policy_npz
 # re-exported here for every existing `from aow_sim.train_general_rl import`.
 from .eval_general import (FAMILIES, _EVAL_CMDS, _EVAL_EPISODE_S,  # noqa: F401
                            _HEAD_TOL_DEG, _TAIL_S, _behaviour_metrics, _by_family,
-                           _eval_cfg, _eval_episodes, _is_self_mirror, _med, _mirror,
+                           _eval_cfg, _eval_episodes, _eval_getups,
+                           _is_self_mirror, _med, _mirror,
                            _mirrored_grid, _print_rows, _score, eval_cmds)
 from .sim_ahrs import level_tau_orient_s
 
@@ -97,6 +98,10 @@ class BestByScore(BaseCallback):
         self.params, self.cfg = params, cfg
         self.eval_freq = eval_freq
         self.cmds = eval_cmds(cfg["env"]["v_max"])
+        if cfg["algo"].get("select_in_place"):
+            # A run that only trains standing and turning on the spot is
+            # picked on those commands; the exported eval is the whole grid.
+            self.cmds = [c for c in self.cmds if c[0] == 0.0 and c[1] == 0.0]
         self.save_path = Path(save_path)
         self.best = -1.0
         self.best_info = {}
@@ -111,6 +116,14 @@ class BestByScore(BaseCallback):
         act = sb3_actor(self.model, vn)        # stateful for a memory policy
         m, rows = _eval_episodes(self._env, act, self.cmds)
         score = _score(m)
+        if self._env.start_down:
+            g = _eval_getups(self._env, act)
+            m.update(g)
+            for k, v in g.items():
+                self.logger.record(f"eval/{k}", v)
+            # Half the score is getting up and staying up, so a snapshot that
+            # rides well and lies still is not the one kept.
+            score *= 0.5 + 0.5 * g["getup_stay"]
         keys = ["survive_rate", "track", "track_geo", "vel_err",
                 "head_err_deg", "drift_m", "drift_lon", "drift_lat",
                 "steer_rest_deg",
@@ -166,6 +179,15 @@ class DifficultyLog(BaseCallback):
              if "diff_scale" in i]
         if f and min(f) < 1.0:
             self.logger.record("curriculum/diff_scale", float(np.mean(f)))
+        # Through falls: how training episodes END, by how they started.
+        ends = [i for i in self.locals.get("infos", ())
+                if "start" in i and "episode" in i]
+        for i in ends:
+            kind = "upright" if i["start"] == "upright" else "down"
+            self.logger.record_mean(f"falls/up_at_end_{kind}", float(i["success"]))
+            self.logger.record_mean("falls/per_episode", float(i["falls"]))
+            self.logger.record_mean("falls/overload", float(i["overload"]))
+            self.logger.record_mean("falls/blade_frac", float(i["blade_frac"]))
         return True
 
 
@@ -270,6 +292,8 @@ def _eval(params, cfg, npz_path):
     act.reset = pol.reset
     m, rows = _eval_episodes(env, act, eval_cmds(cfg["env"]["v_max"]))
     _print_rows(rows)
+    if env.start_down:
+        m.update(_eval_getups(env, act))
     return m
 
 
@@ -387,6 +411,12 @@ def move_doc(name: str, params, cfg, trained: dict) -> dict:
            "ball_prob": float(cfg["env"].get("ball_prob", 0.0)),
            "swing_tip_mass_kg": float(cfg["env"].get("swing_tip_mass_kg", 0.0)),
            "wing_touch_fails": bool(cfg["env"].get("wing_touch_fails", False)),
+           # The crank driven as a GOAL (general_spec.crank_goal): what the 4th
+           # action means, so replay cannot do without it. null = a rate.
+           "crank": cfg["env"].get("crank"),
+           # Trained through its falls (GeneralEnv `fall_continues`): a record
+           # only, replay does not read it.
+           "fall_continues": bool(cfg["env"].get("fall_continues", False)),
            # The resulting entry names, recorded explicitly. Two optional
            # 2-entry blocks make WIDTH ambiguous (a windowed policy and a
            # pitch-observing one are both 17), so replay compares this list
@@ -609,6 +639,8 @@ def main():
     venv = _resume_vecnormalize(venv, args.resume, last_ckpt, vn_path)
 
     policy_kwargs = dict(net_arch=list(a["net_arch"]), activation_fn=torch.nn.Tanh)
+    if "log_std_init" in a:            # absent: SB3's 0 (std 1), every run before
+        policy_kwargs["log_std_init"] = float(a["log_std_init"])
     # Smoothness terms on the policy mean (smooth_ppo.py). Stock PPO unless a
     # weight is set, so every config without `algo.smooth` trains exactly as
     # before -- not merely equivalently.

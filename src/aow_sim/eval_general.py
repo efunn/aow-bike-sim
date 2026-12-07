@@ -249,6 +249,10 @@ def _eval_cfg(cfg: dict) -> dict:
            # metrics do not mention -- visible only when one rolled through
            # the `spin +170` panel of an eval video.
            "ball_prob": 0.0}
+    if env.get("start_down"):
+        # The grid starts upright, as it does for every policy; _eval_getups
+        # asks for its down starts by name.
+        env["start_down"] = {**env["start_down"], "p": 0.0}
     return {**cfg, "env": env,
             "randomization": {**cfg["randomization"], "enabled": False}}
 
@@ -459,6 +463,40 @@ def _eval_episodes(env, act_fn, cmds, style=None):
     m["by_family"] = _by_family(rows)
 
     return m, rows
+
+
+def _eval_getups(env, act_fn, n=3) -> dict:
+    """The get-ups of a policy trained through its falls (GeneralEnv
+    `start_down`), beside the grid, which starts every episode upright: from
+    lying and from mid-fall, both sides, `n` each, holding still. `up` is
+    held inside Enter's window at any time (the env's `ups`), `stay` is up
+    when the episode ends, `over` went down again after getting up."""
+    rows = []
+    for kind in ("rest", "falling"):
+        for side in (1, -1):
+            for k in range(n):
+                obs, _ = env.reset(seed=20_000 + k, options={
+                    "v_cmd": (0.0, 0.0), "psi_cmd_rel": 0.0, "difficulty": 1.0,
+                    "start": kind, "side": side})
+                if hasattr(act_fn, "reset"):
+                    act_fn.reset()
+                done = False
+                while not done:
+                    obs, _r, term, trunc, info = env.step(act_fn(obs))
+                    done = term or trunc
+                rows.append({"start": kind, "side": side, "up": info["ups"] > 0,
+                             "stay": info["success"] and not info["overload"],
+                             "over": info["falls"] > 0, "t_up": info["t_up"],
+                             "overload": info["overload"]})
+    frac = lambda sel, k: round(float(np.mean([r[k] for r in sel])), 3)
+    out = {"getup_rate": frac(rows, "up"), "getup_stay": frac(rows, "stay"),
+           "getup_falls_again": frac(rows, "over"),
+           "getup_overload": frac(rows, "overload"),
+           "getup_s": _med([r["t_up"] for r in rows if r["up"]], 2),
+           "getup_n": len(rows)}
+    for side, name in ((1, "right"), (-1, "left")):
+        out[f"getup_rate_{name}"] = frac([r for r in rows if r["side"] == side], "up")
+    return out
 
 
 def _behaviour_metrics(rows: list[dict]) -> dict:

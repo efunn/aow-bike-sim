@@ -200,6 +200,7 @@ class DriveController(LQRBalance):
         self._gen_act_wings = False     # does it DRIVE the wings?
         self._gen_wing = 0.0            # integrated wing position target
         self._gen_wing_max = 0.0
+        self._gen_crank = None          # the crank as a goal (general_spec.crank_goal)
         self._gen_vbar_alpha = 1.0      # 1.0 => v_bar is the instantaneous v
         self._gen_v_bar_w = np.zeros(2)  # low-passed WORLD velocity
 
@@ -521,6 +522,10 @@ class DriveController(LQRBalance):
         self._gen_swing = self._gen_obs_swing or self._gen_act_swing
         self._gen_wing_max = np.deg2rad(
             float(getattr(self._gen, "wing_max_deg", 90.0)))
+        # The 4th action as a crank GOAL (general_spec.crank_goal), or None
+        # for the integrated rate.
+        self._gen_crank = getattr(self._gen, "crank", None)
+        self._gen_side = 0                 # crank_side, latched from the roll
         if self._gen_swing and "swing" not in self.aid:
             raise ValueError(
                 f"moves/{name} expects the co-rotating swing wings, but this"
@@ -683,8 +688,9 @@ class DriveController(LQRBalance):
         start-pose frame: every error is measured against the live command.
         Steer is passed raw (multi-turn) — sin/cos(2*delta) is already
         winding-invariant, so no pi-park rebasing is needed here."""
-        from .general_spec import (build_obs, command_to_body, rotate_to_body,
-                                   style_active, vel_filter_step, wheel_err,
+        from .general_spec import (build_obs, command_to_body, crank_goal,
+                                   crank_side, rotate_to_body, style_active,
+                                   vel_filter_step, wheel_err,
                                    wheel_world_heading)
         pol = self._gen
         # Advance the velocity low-pass every CONTROLLER tick, for the same
@@ -734,6 +740,14 @@ class DriveController(LQRBalance):
             act = pol.action(obs)
             steer_rate, hub, diff = act[0], act[1], act[2]
             wing_rate = act[3] if len(act) > 3 else 0.0
+            if self._gen_crank:
+                # Once per POLICY step and held, as GeneralEnv does it, on the
+                # roll the policy was just shown.
+                self._gen_side = crank_side(self._gen_side, float(obs[0]),
+                                            self._gen_crank)
+                self._gen_wing = crank_goal(wing_rate, self._gen_side,
+                                            float(data.qpos[self._wj]),
+                                            self._gen_wing_max, self._gen_crank)
             # A zero bound means the channel is disabled; ActionBounds.normalize
             # handles that. Dividing here by hand raised ZeroDivisionError in
             # teleop on a policy trained with hub_max 0.
@@ -742,7 +756,7 @@ class DriveController(LQRBalance):
             self._gen_hold = self._gen_every
         steer_rate, hub, diff, wing_rate = self._gen_u
         self._gen_hold -= 1
-        if self._gen_act_wings or self._gen_act_swing:
+        if (self._gen_act_wings or self._gen_act_swing) and not self._gen_crank:
             # Same clipped rate integration as GeneralEnv.step, at the
             # CONTROLLER rate like the steer integrator beside it. The LOW
             # bound is the mechanism difference and must match the env exactly

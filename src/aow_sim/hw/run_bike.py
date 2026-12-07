@@ -333,6 +333,19 @@ PREFLIGHT_GYRO_MAX = np.deg2rad(2.0)     # at rest
 # enough for the average to mean something.
 
 
+def refuse_crank_policy(name: str) -> None:
+    """Stop before torque on a policy that drives the righting crank itself
+    (`act_swing`, config/rl/rl_general_getup.yaml): this program hands the
+    policy the steer and the drives only, so its get-up would be dropped
+    without a word, and the fall guard cuts it at the moment it is for."""
+    import yaml
+    p = move_path(name)
+    if p.exists() and (yaml.safe_load(p.read_text()) or {}).get("act_swing"):
+        raise SystemExit(f"{name} drives the righting crank itself, which "
+                         "run_bike does not give it yet "
+                         "(docs/plans/wings-in-the-policy.md): fly it in teleop")
+
+
 def pace(next_tick: float, now: float, dt: float) -> tuple[float, float, int]:
     """(this tick's time, how late it is [s], ticks skipped), for a tick due
     at `next_tick` that starts at `now`.
@@ -685,6 +698,7 @@ class BikeRunner:
         # the first engage, after the firmware gains fell back to factory.
         if move and not move_path(move, suffix=".npz").exists():
             raise SystemExit(f"--move {move}: no {move_path(move, suffix='.npz')}")
+        refuse_crank_policy(self.gen_name)
         gains, self.gain_note = resolve_gains(self.params, self.gen_name,
                                               override=servo_gains)
         # control_hz reaches the bus, and that is not cosmetic: RateFilter
