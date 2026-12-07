@@ -279,6 +279,7 @@ class OperatorState:
         # moment it finished. "lying" and "propped" are resting, and take
         # them back.
         self.state_actual = None
+        self.policy_crank = False         # the policy has the crank (telemetry)
         # The bike's own heading, from telemetry. None until the first packet.
         # `/` needs it to do what teleop's `/` does; without it that key
         # degrades to "zero the velocity" rather than lying about the heading.
@@ -318,6 +319,11 @@ class OperatorState:
         if telemetry.get("controller") is not None:
             self.controller_actual = str(telemetry["controller"])
         self.state_actual = telemetry.get("state", self.state_actual)
+        self.policy_crank = bool(telemetry.get("policy_crank", False))
+        if self.policy_crank:
+            # Drop this station's goal, or the crank would jump back to it
+            # the moment the policy let go.
+            self.righting, self.pos = None, 0
         if telemetry.get("righting_pos") is not None:
             self.righting_pos = float(telemetry["righting_pos"])
             # LET GO (a stall or idle hold at Goal Current 0): the target
@@ -398,8 +404,9 @@ class OperatorState:
 
     @property
     def sitting(self) -> bool:
-        """The swing-sit sequence is running on the bike (see state_actual)."""
-        return self.state_actual == "sit"
+        """The bike has the wings and not the operator: the swing-sit sequence
+        is running (see state_actual), or the policy drives the crank."""
+        return self.state_actual == "sit" or self.policy_crank
 
     def slew_righting(self, delta: float, measured: float | None = None) -> None:
         """Move the righting goal by `delta` [rad of servo shaft], clamped

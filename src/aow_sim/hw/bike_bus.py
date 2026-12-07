@@ -217,6 +217,9 @@ class BikeBus:
         self.righting_current_applied: int | None = None
         # The righting goal [rad, servo shaft], set by the operator and held.
         self._righting_goal = None
+        # True when the policy drives the crank too (run_bike): it is then
+        # one of `policy_ids`, armed and cut with the other three.
+        self.policy_crank = False
         self._prev = {}          # id -> (tick, counts)
         # Single-turn position, so unwrapped: the velocity-mode hubs only.
         self._wraps = {self.id_a, self.id_b}
@@ -504,9 +507,11 @@ class BikeBus:
 
     @property
     def policy_ids(self) -> tuple:
-        """The servos the balance policy drives. Not the righting servo: it is
-        operated by hand and stays live while the other three are cut."""
-        return (self.id_a, self.id_b, self.id_steer)
+        """The servos the policy drives. Not the righting servo, which is
+        operated by hand and stays live while the other three are cut --
+        unless the policy drives that too (`policy_crank`)."""
+        return (self.id_a, self.id_b, self.id_steer) + (
+            (self.id_right,) if self.policy_crank else ())
 
     def torque(self, on: bool, ids=None) -> None:
         """Torque Enable, one confirmed write per servo -- not the generic
@@ -605,6 +610,7 @@ class BikeBus:
             "steer_vel_reported": (sv[self.id_steer]["vel_reported"]
                                    * self.steer_sign / self.steer_ratio),
             "righting_pos": (sv[self.id_right]["pos"] if self.id_right else None),
+            "righting_vel": (sv[self.id_right]["vel"] if self.id_right else None),
             "health": {role: sv[i].get("health", {})
                        for i, role in self.roles.items()},
         }

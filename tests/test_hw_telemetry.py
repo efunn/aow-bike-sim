@@ -564,7 +564,7 @@ POSE_FIELDS = {"quat", "gyro", "v_world", "pos", "steer", "w_shaft", "shaft",
                "righting", "righting_pos"}
 DISPLAY_FIELDS = {"v", "t", "state", "cmd_v_world", "cmd_psi", "psi", "roll",
                   "roll_rate", "volts", "vlat_conf", "qos", "jitter_ms",
-                  "dt_ms", "cuts", "righting_current", "righting_let_go",
+                  "dt_ms", "cuts", "righting_current", "righting_let_go", "policy_crank",
                   "servos", "run", "log",
                   "hold", "warn", "controller"}
 

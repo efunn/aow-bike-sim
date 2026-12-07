@@ -83,7 +83,8 @@ FIELDS = (
     "cmd_v_world", "cmd_psi", "psi",
     "roll", "roll_rate", "volts", "vlat_conf", "qos",
     "jitter_ms", "dt_ms", "cuts", "righting", "righting_pos",
-    "righting_current", "righting_let_go", "servos", "run", "log", "hold",
+    "righting_current", "righting_let_go", "policy_crank", "servos", "run",
+    "log", "hold",
     "warn", "controller",
 )
 
@@ -120,7 +121,8 @@ def build(*, t, state, quat, gyro, v_world, pos, steer, w_shaft, shaft, psi,
           cmd_v_world, cmd_psi, roll, roll_rate, volts, vlat_conf, qos,
           jitter_ms, dt_ms, cuts, righting, righting_pos,
           righting_current, controller, servos=None, run=None, log=None,
-          hold=None, warn=None, righting_let_go=False) -> dict:
+          hold=None, warn=None, righting_let_go=False,
+          policy_crank=False) -> dict:
     """The packet. Pure, keyword-only, and rounded HERE rather than at the
     call site so the wire format is one decision in one place.
 
@@ -189,6 +191,10 @@ def build(*, t, state, quat, gyro, v_world, pos, steer, w_shaft, shaft, psi,
         # nothing and the current came back with a lurch (400-630 mA; runs
         # 261105-133158, 261103-174457).
         "righting_let_go": bool(righting_let_go),
+        # THE POLICY IS DRIVING THE CRANK: engaged, with a move whose fourth
+        # action it is. The station drops its own goal and ignores 9/4 and the
+        # triggers, as it does under the lie-down sequence.
+        "policy_crank": bool(policy_crank),
         # -- per servo, every tick (see `servo_health`). Already rounded.
         "servos": servos or {},
         # The onboard record this tick is being written into -- the name of
@@ -360,6 +366,8 @@ def status_text(tel: dict, crank_ref: tuple | None = None) -> tuple[str, str]:
             line += f"   crank {math.degrees((float(pos) - stow) * sign):+6.1f} deg"
             if goal is not None:
                 line += f" (goal {math.degrees((float(goal) - stow) * sign):+6.1f})"
+            if tel.get("policy_crank"):
+                line += " BY THE POLICY"
         row("roll", line)
     log = tel.get("log") or []
     if log:

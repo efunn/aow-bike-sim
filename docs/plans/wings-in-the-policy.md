@@ -2,8 +2,8 @@
 
 > **Status: opened 2026-12-07. The CPU env is built and two 20M driving runs on
 > general rules trained: they drive, turn and get up, always leaning on a blade.
-> Next: teach balance before giving it the crank ("The two driving runs",
-> below; not built). Everything GPU is not built.** The Pi's
+> `run_bike` flies them, not tried on the bike. Next: drive one, then fix the
+> blade's contact in the sim ("On the bike", below). Everything GPU is not built.** The Pi's
 > undervoltage is its own study: `fall-and-undervolt-study.md`.
 
 ## What we want (user, 12-07)
@@ -172,9 +172,7 @@ lying and mid-fall, both sides: got up, still up at the end, how fast,
 overloads.
 
 **Replay.** The crank block is in the move file and `DriveController` computes
-the same goal (tested); teleop itself has not been flown with one. `run_bike`
-refuses such a policy: it gives the policy three servos, and its fall guard
-would cut it at 60 deg.
+the same goal (tested), in teleop and on the bike ("On the bike", below).
 
 ### The two driving runs (20M each, 12-07): they do everything, on a blade
 
@@ -230,15 +228,49 @@ snapshot: 8M and 20M. Each flown on both floors:
   Much the same on the other's floor, so it is the policy, not the floor it
   flies on. One seed each. The crank stays out (median 103-107 deg).
 
-**Next, proposed: balance first, then the crank.** The same rules, but for the
-first few million steps the crank stays at stow and the starts are upright; then
-the crank and the lying and propped starts come in. `general_wings3` and `4`
-did the first half in August (wings shut until difficulty 0.4-0.5): they
-balanced, and then never used the wings, because episodes ended at 60 deg and
-there was nothing to use them for. Lying starts are the new part: there the crank
-is the only way up. Not known: whether balance lasts over a long run with the
-crank free (`wings4` had ~0.6M such steps). Dropped: more price on power or the blade
-(the 60 % attempt above did not produce it either).
+**What the crank action is: the blade down on the side it leans.** Replaced by a
+fixed goal, 105 deg on the lean side, everything else the policy's, 36 drives
+each: fell 1 and 0 (its own: 0 and 0), track 0.86 and 0.85 (0.85 and 0.87). At
+110 it fell 5 and 3; at 100 none, track 0.77. `general_rl_rules` gets the blade
+out through the latch at 25 deg, the other swings it out itself.
+
+### Two ways of riding (user, 12-07)
+
+**On its wing**: righting in the loop from the start, and it just drives that
+way. The two runs above. To be driven first.
+
+**On two wheels, the crank for getting up**: start from a policy that balances
+(user: rather than redo the first 5M each time). `rl_general_from_ride.yaml`,
+`src/aow_sim/warm_start.py`: the actor is `general_puffer_5090_v5floor_s3_80M`'s,
+the crank's inputs and output start at zero, so step 0 is that policy with the
+crank stowed and the automatic get-up past 25 deg. v5 s3 because, of the 80M
+v5 and v6 seeds, it and v6 s3 never passed 25 deg in 20 commands on either
+contact, and v6 s3 hardly reverses (0.18-0.33 of the command; v5 s3 0.98-1.06).
+
+A 1M smoke run (the actor held for the first 300k):
+
+| steps | past 25 deg, of 20 | the same, crank at stow | track | got up and stayed, of 12 |
+|---|---|---|---|---|
+| 200k (untrained actor) | 0 | 0 | 0.712 | 11 |
+| 600k | 0 | 0 | 0.688 | 10 |
+| 1M | 0 | 0 | 0.675 | 10 |
+
+It keeps balancing with the crank free, but training has not made it better.
+One stretch of updates was far too big (KL 0.2); `target_kl` is in the config
+for that, not yet run.
+
+First tried: the crank locked at stow until difficulty 0.5, from scratch. It
+reached 0.41-0.43 by 1.5M, and flown with the crank free it fell on 20 of 20,
+the crank's output never having been trained. Dropped, the code too.
+`general_wings3` and `4` (August) had learned balance first as well, and then
+never used the wings, with nothing to get up from.
+
+**A price on scraping**, `w_scrape`: a blade's force on the floor x its sliding
+speed, over the weight. The two 20M policies: 0.003-0.006 m/s standing, 0.08-0.10
+at 0.6 m/s, 0.15-0.17 at 1.0, ~1.7 summed over a get-up. So a still prop and a
+get-up are nearly free. At 5, from scratch (`rl_general_scrape.yaml`, 1M): it
+stands on its wing and hardly drives (0.14 of the command forwards). Too
+early to judge, but for riding on the wing try ~1.
 
 `swing_wing_*_floor` counts contacts, it is not a force: use `mj_contactForce`.
 
@@ -264,6 +296,44 @@ wheel's slide, 4 seeds of every run:
   it, is too cautious. That is a suspicion: no retrain has tested it.
 - Few falls on the bike side, and the commands are open loop (nobody reacts to
   the sim's bike).
+
+## On the bike (12-07, not flown yet)
+
+`run_bike --move general_rl_rules`: a move with a `crank:` block gets the
+righting servo as its fourth. The plan (user): drive one of these as they are,
+then fix the blade's contact in the sim from the log, then the long run.
+
+| | a normal policy | one that drives the crank |
+|---|---|---|
+| engage (Enter) | upright within 12 deg | lying, propped or upright, once still |
+| past 60 deg of roll | cut | goes on: getting up is its job |
+| Backspace, lost link, low pack, a faulted servo | three servos off, the crank holds | all four off |
+| stopped by itself | the fall cut | over 25 deg for 5 s, or the crank at 0.8 of its overload: all four off until Enter |
+| lie down / get up / park keys | the scripted sequence | refused: it gets up itself |
+| 9 / 4 and the triggers | the crank | only while it is not engaged |
+| [ / ] | Goal Current | the same, from the 785 it trained with |
+
+Engaged standing on a blade, it starts on that side (as a propped training
+start does; `DriveController.engage_general`), or it would pull the blade in first.
+
+**In the sim, through the bike's own code and servo registers**
+(`tests/test_hw_policy_crank.py`): 16 rides of 40 s, changing speed and
+heading every 3 s, from lying and propped on both sides, `general_rl_rules` and
+`_dead`. No fall and no cut. The crank draws 150-190 mA on average, and its
+overload estimate peaks at 0.08 of the trip.
+
+**What the sim may have wrong, in the order to watch:**
+1. The get-up. It is on its wheels in 0.6 s; the bike's scripted lift takes
+   1.25 s and went over the top on 12-06 until it was slowed.
+2. The blade on the floor. Friction is measured (0.10); its stiffness and bounce
+   are the default contact, and the sim's floor has no seams to catch on.
+3. The crank's rate: training sees the true one, the bike a 25 ms filter of its
+   counts. The rides above fly the bike's.
+
+**First time**: torque off (`bike.sh bench --move general_rl_rules`), Enter, tip
+it by hand: past 25 deg to its right the mirror's crank goal must go positive,
+to its left negative. Then `bike.sh on --move ...` standing on a blade, not
+lying, with a hand near it and Backspace ready.
 
 ## Getting it onto a pod
 
@@ -314,13 +384,12 @@ fails, the reward or the starts are wrong and a pod would not fix that.
 
 1. ~~The CPU env, tests, a smoke run.~~ Done 12-07.
 2. ~~The 5M pilot. The driving run, 20M, on both contacts.~~ Done 12-07. **Next:
-   balance first, then the crank**, on the CPU. Teleop these with `--no-auto-up`,
-   or the scripted get-up takes over.
+   drive `general_rl_rules` on the bike**, then the blade's contact, then a long
+   run of either way of riding. In teleop: `--no-auto-up`, or the scripted
+   get-up takes over.
 3. The kernels (the table above), each with its check.
 4. Pick the sim's grip and contact ("The sim first?").
 5. The full command mix as `rl_general_v7.yaml`, then a pod through
    `scripts/gpu.sh`, four seeds. v6 was 80M steps x 4 on a 5090: 90 min, ~$1.90.
 6. Judge with `per_command.py` against v4 and v6, and the get-ups on their own.
-7. The bike: `run_bike` gives the crank to the policy, Goal Current in the
-   SyncWrite, and a key that kills everything
-   (`righting-policy-integration.md`, step 6).
+7. ~~The bike: `run_bike` gives the crank to the policy.~~ Done 12-07, not flown.

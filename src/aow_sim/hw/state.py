@@ -13,6 +13,7 @@ What actually gets filled, out of a ~40-DOF model:
     qpos[steer_qposadr]  steer joint, multi-turn radians
     qvel[0:6]            chassis freejoint — [vx, vy, vz(world), wx, wy, wz(body)]
     qvel[steer_dofadr]   steer joint rate
+    qpos/qvel[crank]     the righting crank, for a policy that drives it
 
 Everything else stays zero. The rollers, hub, ring, and front wheel have no
 sensors and no controller reads them.
@@ -172,13 +173,17 @@ def load_bundle(path: str | Path, params: dict | None = None,
                  float(d["rate_hz"]) if "rate_hz" in d.files else None),
     )
     names = [str(n) for n in d["actuator_names"]]
+    joints = {"steer_joint": _Named(qposadr=d["steer_qposadr"],
+                                    dofadr=d["steer_dofadr"])}
+    if "crank_qposadr" in d.files:      # bundles before 2026-12-07 have none
+        joints["swing_crank_joint"] = _Named(qposadr=d["crank_qposadr"],
+                                             dofadr=d["crank_dofadr"])
     model = DeployModel(
         nq=int(d["nq"]), nv=int(d["nv"]), nu=int(d["nu"]),
         actuator_ctrlrange=d["actuator_ctrlrange"],
         actuator_ctrllimited=d["actuator_ctrllimited"],
         _actuators={n: _Named(id=i) for n, i in zip(names, d["actuator_ids"])},
-        _joints={"steer_joint": _Named(qposadr=d["steer_qposadr"],
-                                       dofadr=d["steer_dofadr"])},
+        _joints=joints,
     )
     return design, model
 

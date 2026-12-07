@@ -33,7 +33,8 @@ FAILSAFES, and the one that is not a failsafe
      state transition and not a reason to stop: `FallGuard` drops torque on
      the three servos the policy drives, leaves the righting servo live, and
      lets the policy back in once the bike has settled. A bike that has to be
-     power-cycled after every tip-over cannot be tested.
+     power-cycled after every tip-over cannot be tested. A policy that drives
+     the CRANK is not cut by a fall at all, it gets up: see CrankWatch.
 A physical switch cutting servo power independently of the Pi is the last one,
 and the only one that still works if this process is the thing that failed.
 """
@@ -333,17 +334,60 @@ PREFLIGHT_GYRO_MAX = np.deg2rad(2.0)     # at rest
 # enough for the average to mean something.
 
 
-def refuse_crank_policy(name: str) -> None:
-    """Stop before torque on a policy that drives the righting crank itself
-    (`act_swing`, config/rl/rl_general_getup.yaml): this program hands the
-    policy the steer and the drives only, so its get-up would be dropped
-    without a word, and the fall guard cuts it at the moment it is for."""
+# A POLICY THAT DRIVES THE CRANK (docs/plans/wings-in-the-policy.md) is not cut
+# by a fall: getting up is its job. What stops it instead (CrankWatch), all four
+# servos limp until Enter:
+#  * DOWN TOO LONG. In the sim a get-up takes 1.1-1.6 s. On the bike something
+#    may be in the way, and a retry loop against a wall ran a minute and killed
+#    the crank once (run 261026-173521).
+#  * THE CRANK NEAR ITS OVERLOAD, which would latch until a restart: the trip
+#    law of the bench (11-03) on the servo's own Present Current, stopped short.
+GETUP_MAX_S = 5.0
+CRANK_HEAT_MAX = 0.8
+
+
+def crank_of(name: str) -> dict | None:
+    """The move's `crank:` block when its policy drives the righting crank
+    (`act_swing`), else None. A policy that drives it as a RATE (no block) was
+    never flown on this module and is refused."""
     import yaml
     p = move_path(name)
-    if p.exists() and (yaml.safe_load(p.read_text()) or {}).get("act_swing"):
-        raise SystemExit(f"{name} drives the righting crank itself, which "
-                         "run_bike does not give it yet "
-                         "(docs/plans/wings-in-the-policy.md): fly it in teleop")
+    d = (yaml.safe_load(p.read_text()) or {}) if p.exists() else {}
+    if not d.get("act_swing"):
+        return None
+    if not d.get("crank"):
+        raise SystemExit(f"{name} drives the righting crank as a rate, which "
+                         "run_bike does not fly")
+    return dict(d["crank"])
+
+
+class CrankWatch:
+    """When to stop a policy that drives the crank. Pure: no clock, no I/O.
+    See GETUP_MAX_S."""
+
+    def __init__(self, crank: dict):
+        self.over = np.radians(float(crank["over_deg"]))
+        o = crank["overload"]
+        self.floor, self.charge = float(o["floor_a"]), float(o["charge_as"])
+        self.cool = float(o["cool_s"])
+        self.heat = 0.0
+        self.down_s = 0.0
+
+    def engage(self) -> None:
+        """A new try. The heat stays: the servo is as warm as it was."""
+        self.down_s = 0.0
+
+    def update(self, dt: float, roll: float, amps: float | None) -> str | None:
+        """One tick, driving or not. -> why to stop, or None."""
+        i = abs(amps or 0.0)
+        self.heat = (self.heat + dt * (i - self.floor) / self.charge if i > self.floor
+                     else max(0.0, self.heat - dt / self.cool))
+        self.down_s = self.down_s + dt if abs(roll) > self.over else 0.0
+        if self.heat >= CRANK_HEAT_MAX:
+            return "the crank is close to its overload"
+        if self.down_s >= GETUP_MAX_S:
+            return f"not up after {GETUP_MAX_S:g} s"
+        return None
 
 
 def pace(next_tick: float, now: float, dt: float) -> tuple[float, float, int]:
@@ -698,7 +742,9 @@ class BikeRunner:
         # the first engage, after the firmware gains fell back to factory.
         if move and not move_path(move, suffix=".npz").exists():
             raise SystemExit(f"--move {move}: no {move_path(move, suffix='.npz')}")
-        refuse_crank_policy(self.gen_name)
+        # DOES IT DRIVE THE CRANK? Then that servo is the policy's fourth:
+        # armed, commanded and cut with the others. --hold flies no policy.
+        crank = None if self.hold else crank_of(self.gen_name)
         gains, self.gain_note = resolve_gains(self.params, self.gen_name,
                                               override=servo_gains)
         # control_hz reaches the bus, and that is not cosmetic: RateFilter
@@ -744,6 +790,18 @@ class BikeRunner:
             zero = None
         if zero is not None:
             self.bus.steer_zero = np.deg2rad(float(zero))
+        self.crank_watch = None if crank is None else CrankWatch(crank)
+        self.bus.policy_crank = crank is not None
+        if crank is not None:
+            if not self.bus.id_right or "swing" not in self.aid:
+                raise SystemExit(
+                    f"{self.gen_name} drives the righting crank: "
+                    + ("no righting servo configured" if not self.bus.id_right
+                       else f"{bundle_path} does not know the crank -- re-run "
+                       "`python -m aow_sim.export_deploy` and sync"))
+            # The current it trained with, on the servo from the start.
+            self.bus.righting_current = int(crank["current"])
+            self.lqr_why = "this policy drives the crank and the LQR does not"
         self.torque = bool(torque)
         # A BENCH RUN MUST END ITSELF. `timeout` sends SIGTERM, which kills the
         # process without running `finally: shutdown()` -- so the servos stay
@@ -762,10 +820,17 @@ class BikeRunner:
             rearm_rate_dps=float(cfg.get("rearm_roll_rate_dps", REARM_RATE_DPS)),
             dwell_s=float(cfg.get("rearm_dwell_s", REARM_DWELL_S)),
             auto=auto_rearm)
+        if crank is not None:
+            # NO FALL CUT and NO RE-ARM ANGLE: Enter engages it lying, propped
+            # or upright, once it is still. CrankWatch is what stops it.
+            self.guard = FallGuard(cut_deg=np.inf, rearm_deg=180.0,
+                                   rearm_rate_dps=np.degrees(self.guard.rearm_rate),
+                                   dwell_s=self.guard.dwell_s)
         # SWING-SIT (control/swing_sit.py, the sequence teleop runs on PageDown
         # / PageUp): lie down onto a blade and get back up, at the operator's
         # press (`lie_n` / `up_n`). Built only with a righting servo and the
-        # module's stroke, never in --hold. While it owns the bike the fall
+        # module's stroke, never in --hold, and not for a policy that drives
+        # the crank, which gets up itself. While it owns the bike the fall
         # guard is not consulted -- lying down IS a roll past the cut -- and
         # the guard's `engaged` means only "policy servos torqued"; anything
         # that takes them off (disengage, lost link, pack, fault) ends it.
@@ -780,7 +845,8 @@ class BikeRunner:
             "crank_travel_deg")
         self.sit = (SwingSit(np.radians(float(travel)), **sit_settings(
                         float(travel), self.guard.rearm_deg))
-                    if self.bus.id_right and travel and not self.hold else None)
+                    if self.bus.id_right and travel and not self.hold
+                    and crank is None else None)
         self._r_stow = np.radians(float(cfg.get("righting_stow_deg", 180.0)))
         self._r_sign = float(cfg.get("righting_sign", 1))
         self._sit_gc = None               # the operator's Goal Current, restored after
@@ -861,6 +927,10 @@ class BikeRunner:
         self.data.set_orientation(a.quat, a.gyro)
         self.data.qpos[self.ctl._sj] = s["steer_pos"]
         self.data.qvel[self.ctl._sd] = s["steer_vel"]
+        if self.crank_watch is not None:
+            # From stow, + = the right blade down (onboard.yaml righting_sign).
+            self.data.qpos[self.ctl._wj] = self._crank_rad(s["righting_pos"])
+            self.data.qvel[self.ctl._wd] = s["righting_vel"] * self._r_sign
         # The LQR's crawl states come from the drive servos' own position
         # counts (balance.CrawlSensor): these are the same filtered rates
         # odometry reads below. Untested on hardware as of 2026-09-22.
@@ -889,6 +959,10 @@ class BikeRunner:
         self._qos = a.qos
         self._accel = a.accel
         self._health = s["health"]
+
+    def _crank_rad(self, servo: float) -> float:
+        """Righting-servo angle -> the crank's, from stow."""
+        return (servo - self._r_stow) * self._r_sign
 
     def _read_servos(self) -> dict:
         """One servo read in controller units, riding out a bad frame.
@@ -986,6 +1060,13 @@ class BikeRunner:
             self._stop_from(c.get("stop_n"))
             self._sit_from(c.get("lie_n"), c.get("up_n"), c.get("park_n"))
         if not self.bus.id_right:
+            return
+        if _crank_driven(self):
+            # The policy has the crank. [ / ] still move its Goal Current; a
+            # wing goal is not for now (the station drops its own).
+            want = c.get("righting_current")
+            if want is not None and int(want) != self._righting_current:
+                self._righting_current = self.bus.set_righting_current(int(want))
             return
         if self._sit_owns():
             self._stall_release()
@@ -1206,10 +1287,10 @@ class BikeRunner:
         peer = self.link.peer
         seen = self._stop_seen
         if seen is not None and seen[0] == peer and n != seen[1]:
-            if self.guard.standby() and self.torque:
-                self.bus.torque(False, self.bus.policy_ids)
+            if self.guard.standby():
+                _policy_off(self)
             self._event("standby", "STANDBY: disengaged by the operator -- "
-                                   "policy out, righting servo live. Enter / "
+                                   f"policy out, {_crank_after(self)}. Enter / "
                                    "Y to engage")
         self._stop_seen = (peer, n)
 
@@ -1274,8 +1355,11 @@ class BikeRunner:
         riding = self.guard.state == "engaged" and self.controller == "policy"
         why = None
         if self.sit is None:
-            why = ("no righting servo / module stroke" if not self.hold
-                   else "--hold")
+            why = ("--hold" if self.hold else
+                   "this policy drives the crank: it gets up by itself, and "
+                   "Backspace lets it down"
+                   if getattr(self, "crank_watch", None) is not None
+                   else "no righting servo / module stroke")
         elif self.sit.active:
             why = f"busy ({self.sit.phase})"
         elif self._hold_reason() is not None:
@@ -1528,8 +1612,7 @@ class BikeRunner:
             return (f"pack at {self.pack.v:.1f} V ({self.pack.cut_v:.1f} V "
                     "min) POWER OFF AND SWAP BATTERY")
         if self._servo_fault:
-            bad = [r for r in ("drive_a", "drive_b", "steer")
-                   if self._errs.get(r)]
+            bad = [r for r in _policy_roles(self) if self._errs.get(r)]
             return (f"{', '.join(bad) or 'a policy servo'} faulted -- restart "
                     "run_bike to reboot it")
         if self._link_lost:
@@ -1681,8 +1764,8 @@ class BikeRunner:
                                 f"({self.pack.cut_v:.1f} V min)")
         elif event == "cut":
             self._pack_low = True
-            if self.guard.cut_now() and self.torque:
-                self.bus.torque(False, self.bus.policy_ids)
+            if self.guard.cut_now():
+                _policy_off(self)
             self._event("cut", f"CUT: pack at {self.pack.v:.1f} V "
                                f"({self.pack.cut_v:.1f} V min) POWER OFF AND "
                                "SWAP BATTERY")
@@ -1726,10 +1809,10 @@ class BikeRunner:
             self._sit_release("the righting servo faulted -- restart run_bike "
                               "to reboot it", cut=self._sit_off)
         self._righting_fault = rfault
-        fault = any(self._errs.get(r) for r in ("drive_a", "drive_b", "steer"))
+        fault = any(self._errs.get(r) for r in _policy_roles(self))
         if fault and not self._servo_fault:
-            if self.guard.cut_now() and self.torque:
-                self.bus.torque(False, self.bus.policy_ids)
+            if self.guard.cut_now():
+                _policy_off(self)
             self._event("cut", "CUT: a policy servo faulted -- restart "
                                "run_bike to reboot it (a latched error "
                                "survives until then)")
@@ -1747,7 +1830,10 @@ class BikeRunner:
                                "once upright and still")
         elif event == "rearm":
             self._engage(fresh_read=False)   # this tick already sensed
-            self._stow_if_unset()
+            if getattr(self, "crank_watch", None) is None:
+                self._stow_if_unset()
+            else:
+                self._take_crank()
             # ONLY WITH --torque. This armed unconditionally until 2026-09-18,
             # so `r` after a cut ENERGISED a --no-torque session -- the one
             # mode whose whole promise is that nothing can move.
@@ -1755,6 +1841,39 @@ class BikeRunner:
                 self.bus.arm(self.bus.policy_ids)
             self._event("rearm", "ENGAGED: policy driving, command zeroed"
                         + ("" if self.torque else " (--no-torque: still limp)"))
+
+    def _take_crank(self) -> None:
+        """The policy gets the crank, from wherever it is: the goal set there
+        BEFORE torque, the operator's Goal Current back if a stall or an idle
+        hold had let it go."""
+        self._stall_release()
+        self.crank_watch.engage()
+        if self._righting_pos is not None:
+            self.bus.set_righting(self._righting_pos)
+        self._right_armed = self.torque
+
+    def _watch_crank(self) -> None:
+        """Stop a policy that drives the crank when it should (CrankWatch): as
+        the operator's disengage, so only Enter starts it again."""
+        if self.crank_watch is None:
+            return
+        why = self.crank_watch.update(
+            self._dt_meas, self._roll,
+            (self._health.get("righting") or {}).get("effort"))
+        if why is None or self.guard.state != "engaged":
+            return
+        self.guard.standby()
+        self.guard.cuts += 1
+        _policy_off(self)
+        self._event("cut", f"CUT: {why} (roll {np.degrees(self._roll):+.0f} deg) "
+                           "-- everything limp. Enter / Y to try again")
+
+    def _policy_tick(self) -> None:
+        """One tick of the policy, its crank goal to the righting servo."""
+        self.ctl.tick(self.model, self.data)
+        if self.crank_watch is not None:
+            self.bus.set_righting(self._r_stow + self._r_sign
+                                  * float(self.data.ctrl[self.aid["swing"]]))
 
     def _watch_link(self) -> None:
         """Dead link -> cut and hold; link back -> say so and wait for `r`.
@@ -1770,8 +1889,8 @@ class BikeRunner:
         if dead and not self._link_lost:
             self._link_lost = True
             self.guard.hold = True
-            if self.guard.cut_now() and self.torque:
-                self.bus.torque(False, self.bus.policy_ids)
+            if self.guard.cut_now():
+                _policy_off(self)
             self._event("link", f"LINK LOST ({self.link.age():.1f} s): policy "
                                 "out, torque off -- waiting for a station")
         elif not dead and self._link_lost:
@@ -1961,9 +2080,14 @@ class BikeRunner:
         print(f"  pack: warn below {self.pack.warn_v:.1f} V, cut below "
               f"{self.pack.cut_v:.1f} V (max servo reading, "
               f"{self.pack.tau_s:g} s low-pass)")
-        print(f"  cut at {np.degrees(self.guard.cut):.0f} deg, re-arm below "
-              f"{np.degrees(self.guard.rearm):.0f} deg"
-              + ("" if self.guard.auto else " on request"))
+        if self.crank_watch is not None:
+            print("  IT DRIVES THE CRANK: no fall cut, it gets up by itself. "
+                  f"Enter engages it at any roll; Backspace, {GETUP_MAX_S:g} s "
+                  "down or a hot crank takes all four servos off")
+        else:
+            print(f"  cut at {np.degrees(self.guard.cut):.0f} deg, re-arm below "
+                  f"{np.degrees(self.guard.rearm):.0f} deg"
+                  + ("" if self.guard.auto else " on request"))
 
         self.data.time = 0.0
         self._engage()
@@ -1984,9 +2108,12 @@ class BikeRunner:
                 print("  righting servo UNPOWERED until 9/4, the triggers, "
                       "a lie-down / get-up / park, or an engage")
         elif self.torque:
+            if self.crank_watch is not None:
+                self._take_crank()
             self.bus.arm()                   # <- the first torque of the run
             self._right_armed = True
-            self._stow_if_unset()            # --no-link: this IS the engage
+            if self.crank_watch is None:
+                self._stow_if_unset()        # --no-link: this IS the engage
         else:
             # EVERY OTHER PART OF THE TICK STILL RUNS. Goal writes are simply
             # discarded by a servo with torque off (measured, see
@@ -2047,6 +2174,7 @@ class BikeRunner:
                 break
             self._watch_link()
             self._watch_errors()
+            self._watch_crank()
             self._hold_cut()
 
             # The fall guard runs on the SENSED state and before the
@@ -2072,7 +2200,7 @@ class BikeRunner:
                 self.bus.write_commands(c, a)
                 write_s = time.perf_counter() - t_w
             elif self.guard.state == "engaged":
-                self.ctl.tick(self.model, self.data)
+                self._policy_tick()
                 t_w = time.perf_counter()
                 self.bus.write_commands(self.data.ctrl, self.aid)
                 write_s = time.perf_counter() - t_w
@@ -2154,6 +2282,7 @@ class BikeRunner:
                                   else self._righting_current),
                 righting_let_go=(self._stall.holding
                                  and self._stall.gc == 0),
+                policy_crank=_crank_driven(self),
                 servos=telemetry.servo_health(self._health,
                                               self._effort_unit),
                 run=self.run_id,
@@ -2260,6 +2389,34 @@ class BikeRunner:
                     _say(f"  ticks over 10 ms late: {self._late}")
                 if self._skipped:
                     _say(f"  ticks skipped: {self._skipped}")
+
+
+def _crank_driven(run) -> bool:
+    """The policy is engaged and the crank is its."""
+    return (getattr(run, "crank_watch", None) is not None
+            and run.guard.state == "engaged")
+
+
+def _policy_roles(run) -> tuple:
+    """Every servo a fault of which stops the policy."""
+    return ("drive_a", "drive_b", "steer") + (
+        ("righting",) if getattr(run, "crank_watch", None) is not None else ())
+
+
+def _crank_after(run) -> str:
+    return ("crank limp too" if getattr(run, "crank_watch", None) is not None
+            else "righting servo live")
+
+
+def _policy_off(run) -> None:
+    """Torque off what the policy drives: its three servos, and the crank when
+    that is one of them. The crank is then as at startup, unpowered and with no
+    goal, until something drives it (`_arm_righting`)."""
+    if run.torque:
+        run.bus.torque(False, run.bus.policy_ids)
+    if getattr(run, "crank_watch", None) is not None:
+        run.bus.set_righting(None)
+        run._right_armed = False
 
 
 def lqr_unavailable(design, loop_hz: float) -> str | None:

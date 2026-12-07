@@ -610,6 +610,12 @@ class DriveController(LQRBalance):
         self._gen_wing = (float(data.qpos[self._wj]) if self._wj is not None
                           else 0.0)
         s = extract_state(data, self._ref_pos)
+        if self._gen_crank and abs(self._gen_wing) > np.deg2rad(45.0) \
+                and self._gen_wing * s.roll > 0.0:
+            # Engaged STANDING ON A BLADE: that side, as a propped training
+            # start has it (GeneralEnv.reset). At 0 the goal's centre is stow
+            # and the first thing it does is pull the blade out from under.
+            self._gen_side = 1 if self._gen_wing > 0.0 else -1
         self._gen_psi_cmd = self._psi
         self._gen_v_cmd = data.qvel[:2].copy()
         self.mode = "general"

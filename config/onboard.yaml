@@ -49,8 +49,9 @@ servo_ids: [102, 101, 103]
 # 09-13 testbed read 2.8-2.9): re-measure with one ~45 s diff creep.
 detent_flip: {deg: 0.43, frame_ids: [101, 102], frame_signs: [1, -1]}
 # The self-righting servo; omit it for a three-servo bench. It shares the
-# SyncRead/SyncWrite but is driven by hand, not by the policy
-# (docs/plans/self-righting.md).
+# SyncRead/SyncWrite. Driven by hand or by the lie-down / get-up sequence
+# (docs/plans/self-righting.md), or by the policy if its move drives the crank
+# (docs/plans/wings-in-the-policy.md).
 righting_id: 104
 # Goal Current(102) on the righting servo, in raw register counts, written at
 # every startup: it is RAM, and comes up at Current Limit(38) = 910, no cap.

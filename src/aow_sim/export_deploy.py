@@ -45,8 +45,9 @@ from .control.linearize import design_all
 from .params import params_digest, plant_digest, design_digest  # noqa: F401
 
 # Actuators and joints the controllers look up by name.
-ACTUATORS = ("drive_a", "drive_b", "steer")
+ACTUATORS = ("drive_a", "drive_b", "steer", "swing")
 STEER_JOINT = "steer_joint"
+CRANK_JOINT = "swing_crank_joint"     # the righting crank, for a policy that drives it
 
 
 DEFAULT_AHRS_MOUNT = "config/ahrs_mount.yaml"
@@ -105,6 +106,7 @@ def build_bundle(params: dict, payload: bool = True,
     p_on["control"]["rate_hz"] = float(CONTROL_HZ_DEFAULT)
     onboard = design_all(p_on, model)
     sj = model.joint(STEER_JOINT)
+    cj = model.joint(CRANK_JOINT)
     q_mount, mount_source = ahrs_mount or (np.array([1.0, 0.0, 0.0, 0.0]), "absent")
     return {
         # -- LQR design (the expensive part) --
@@ -133,6 +135,8 @@ def build_bundle(params: dict, payload: bool = True,
         "actuator_ids": np.array([model.actuator(n).id for n in ACTUATORS]),
         "steer_qposadr": np.array(sj.qposadr[0]),
         "steer_dofadr": np.array(sj.dofadr[0]),
+        "crank_qposadr": np.array(cj.qposadr[0]),
+        "crank_dofadr": np.array(cj.dofadr[0]),
         # -- AHRS mounting calibration (see load_ahrs_mount) --
         "ahrs_q_mount": q_mount,
         "ahrs_mount_source": np.array(mount_source),
