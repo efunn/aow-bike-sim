@@ -1,0 +1,194 @@
+# Wings in the policy loop
+
+> **Status: opened 2026-12-07. The CPU env is built and smoke-trained
+> ("Built", below); the 5M run and everything GPU are not.** The Pi's
+> undervoltage is its own study: `fall-and-undervolt-study.md`.
+
+## What we want (user, 12-07)
+
+- One policy drives, balances and gets up, the crank as its fourth action.
+- The same eval grid and reward as the current general policy (v6).
+- It may scrape the blades on the floor all the time. Fine at first.
+
+## Every run so far with a wing or the crank in it
+
+All SB3 on the CPU, one seed each. No GPU run has had them: v3 to v6 carry the
+righting module as dead weight (`righting_rigid`).
+
+**In the drive policy**, every episode ending at 60 deg of roll:
+
+| run | steps | setup | what happened |
+|---|---|---|---|
+| `general_wings` 08-14 | 6M | both wings open together (the old mirrored pair), from step 0, cheap | Held them at 89 deg as bump stops that catch at ~5 deg of roll; 8-9 % of the weight on them. The best driving of the four (track 0.88) and crab at 0.65-0.70. Fell 20/20 with them forced shut |
+| `general_wings2` 08-14 | 6M | the same, price ramped 0.05 -> 1.0 | Held them lower (67 deg), rolled to 38-43 deg and was caught harder, 24 % of the weight. Crab back to 0.27. Fell 20/20 forced shut |
+| `general_wings3` 08-14 | 6M | shut until difficulty 0.5, price ramping too | Never used them (0.1 deg): they opened just as they got expensive. Drove fine, and flicked its 180s |
+| `general_wings4` 08-14 | 6M | open from 0.4-0.6, cheap until 0.85 | Never used them (1.4 deg), with ~0.6M steps where they were open and nearly free |
+| `general_swing_rl` 08-24 | 6M | the co-rotating pair (one down, one up), geared, opened late | Barely drove (track 0.40, speed 0.01 of the command). **The wing action was wired to nothing in training** (found 10-09), so it says nothing about wings |
+| `general_swing_open_rl` 08-24 | 6M | the same, open from step 0 | Same: track 0.54, speed 0, **action not connected** |
+| `general_rl_nodiff_2` 10-09 | 20M | the four-bar crank, 100 g tips, rear differential faded out, a wing touching = a fall | The only drive run with a connected crank. Survived 20/20 with no touch, crank ~60 deg on average; balanced without the differential. Heading poor (37 deg), drove reverse commands forwards. A one-off probe, not to be repeated (user) |
+
+The swing runs' "wing duty 0" against "70 %" is settled: the eval's metric was
+broken for a signed wing. The 70 % was what the policy ASKED for, on a channel
+that moved nothing.
+
+**The get-up alone** (11-03, XC330 crank model, drives held, 3M steps):
+
+| run | setup | what happened |
+|---|---|---|
+| `righting_rl` | action = the crank goal's rate | Learned to lie still: going over cost 50, a lift paid ~12. Not exported |
+| `righting_rl_v2` | action = a goal around 110 deg plus the current; starts lying | Props in 1.0-1.3 s at servo strength 0.7-1.0, never over the top; nothing lifts at 0.6. Catches falls it never trained on |
+| `righting_rl_v3` | the same, 60 % of starts mid-fall from 60 deg | Same scores as v2, trained on what it would be handed. Never flown on the bike |
+
+One policy for all of it was sized up on 11-03 and not trained: of 40 random
+episodes from lying, none got up.
+
+## What they say
+
+- **An upright bike that cannot fall has no use for a wing.** Open early it
+  leans on them; open late it ignores them. Ending the episode at 60 deg is
+  why: the case where a wing pays never happens.
+- **Getting up is learnable**, if the action is centred on a get-up, so random
+  exploration finds one, and lying still does not pay.
+- **Leaning on the wings is not all bad**: it drove best and crabbed best. The
+  old pair could hold both down at once. Today's crank puts one down at a time.
+- **Not tried: driving and getting up in one run.**
+
+## Built: the CPU env (12-07)
+
+`config/rl/rl_general_getup.yaml`, `rl_general_v6.yaml` with these changes.
+All are off by default in `GeneralEnv`, so no other config or policy changes.
+
+| | v6 | here |
+|---|---|---|
+| the righting module | welded, dead weight | live, its crank on the XC330 model |
+| 4th action | -- | the crank's GOAL, as an offset from a centre (below) |
+| observations | 20 | 22: crank angle and rate |
+| past 60 deg of roll | the episode ends, -50 | it goes on, -10 once per fall |
+| what it earns | v6's terms | the same x an upright factor: 1 to 10 deg, 0 by 60 |
+| starts | upright | half upright, 20 % lying, 30 % mid-fall (from 25 deg), both sides |
+| a tripped crank | -- | the bench's overload law; -10 and the episode ends |
+| servo strength | -- | 0.8-1.05 |
+| commands | the full mix | hold and turns on the spot, for this small run |
+| action noise at the start | std 1 | std 0.37 |
+
+**The centre is what makes it learnable.** With a zero action the crank goal is
+stow while riding and, once the bike is over (25 deg), 110 deg toward that side
+until it is upright again (`general_spec.crank_side`, `crank_goal`), eased on
+the way out as the bike's own lift is. The policy's offset spans the whole
+stroke, stow included. So **a zero action already gets up**: 96 of 96 starts
+at servo strength 0.8 to 1.05, going over the top first in 12. Centred on stow,
+0 of 120. A get-up rate is therefore no sign of learning on its own; a policy has
+to keep it while it stands and turns.
+
+**The reward.** Upright it is v6's to the bit (tested). Lying still earns about
+0: without the factor a hold command would pay it in full. The upright cost
+fades too, or lying would cost 0.8 a step and tripping the crank to end the
+episode would pay. `penalty_fall` is 10, not 50: at 50 a first wobbly get-up
+costs more than lying still, which is what `righting_rl`'s first run learned.
+
+**What two smoke runs taught (0.5-0.6M steps, ~10 min each).**
+
+| | first | second |
+|---|---|---|
+| the centre | faded with roll, 25 to 15 deg | latched to upright, the lift eased |
+| the upright factor | 1 to 15 deg, 0 by 75 | 1 to 10, 0 by 60 |
+| got up and stayed, of 12 | 6 | **12**, 1.2 s |
+| what it did | hung at an 18-20 deg lean on a half-raised blade, paid 94 % | props at 5-7 deg |
+| turns on the spot right, of 5 | 4 slowly (2-4 s) | 4, in 1-1.8 s; -90 fails |
+
+The second's eval at the end of training had one fall, on the -90 turn; flown
+again it did not fall and did not turn either. It is asked for nothing that
+moves, and falls on most driving commands.
+
+**It lives on a blade.** Started upright it lets itself down onto one, props
+and turns from there; a blade is on the floor 77 % of the time
+(`traces/getup_smoke.mp4`). That is the old wing runs' crutch, and a prop at
+6 deg earns everything balancing does. The user is fine with scraping, so the
+5M run goes as it is. If balance does not come by itself, the knobs are, in
+order: start the factor nearer 0 than 10 deg, then a price on
+`blade_frac`.
+
+**Eval.** The 20-command grid is unchanged and starts upright; a fall still
+counts at 60 deg, though the episode goes on. Beside it, `getup_*`: 12 starts,
+lying and mid-fall, both sides: got up, still up at the end, how fast,
+overloads.
+
+**Replay.** The crank block is in the move file and `DriveController` computes
+the same goal (tested); teleop itself has not been flown with one. `run_bike`
+refuses such a policy: it gives the policy three servos, and its fall guard
+would cut it at 60 deg.
+
+## The sim first?
+
+`analysis/policy/fall_replay.py` (12-07) flies the bike's own commands through
+the sim. Falls per minute of riding (bike: falls / minutes):
+
+| sim | v4, axle 0.03 | v4, axle 0.015 | v5 s1, axle 0.03 | v6 s1, axle 0.015 |
+|---|---|---|---|---|
+| **the bike** | **1.8** (9 / 4.9) | **0.7** (2 / 2.8) | **1.3** (6 / 4.8) | **0** (0 / 2.1) |
+| today's: mu 0.52, the wheels' bounce | 3.0 | 1.9 | 2.8 | 0 |
+| mu 0.52, the old dead contact | 1.5 | 0.9 | 2.0 | 0 |
+| mu 0.7, bounce | 0.6 | 0.1 | 0.5 | 0 |
+| mu 0.9, the old contact (v4, v5 trained near this) | 0 | 0 | 0 | 0.2 |
+
+- Today's sim falls 1.6 to 2.7 times as often as the bike. The old one never
+  did. The truth is between them.
+- The grip matters most. Of those tried, mu 0.52 with the old contact is the
+  nearest; mu ~0.6 with the bounce might do as well, not run.
+- A too-slippery, too-bouncy sim would teach caution, and v6, the one run on
+  it, is too cautious. That is a suspicion: no retrain has tested it.
+- Few falls on the bike side, and the commands are open loop (nobody reacts to
+  the sim's bike).
+
+## Getting it onto a pod
+
+The GPU env (`src/aow_sim/gpu/`) refuses this build today. Tried 12-07 on
+CPU Warp: MJWarp itself steps the bike with the live four-bar and blades. From
+15 deg of roll, crank limp, it lies at 73.74 deg in both it and C MuJoCo, the
+crank at -52.9 against -49.7. So the physics is there and the rest is ours:
+
+| | what | refused in |
+|---|---|---|
+| 1 | the XC330 crank servo as a kernel: current law, friction, pin load | `reset.py`, `gearbox.py` |
+| 2 | the fourth action | `action.py`, and the trainer's 3-action network |
+| 3 | crank angle and rate in the observation; the upright factor | `obs_reward.py` |
+| 4 | no reset on a fall; starts lying and mid-fall | `reset.py` |
+| 5 | per-world servo strength and supply | `reset.py` |
+
+Each checked against the Python env on CPU Warp, as the others were
+(`analysis/gpu/phase2/check_*.py`). On the CPU the live module costs 1.45x a
+step (2.27 ms against 1.57, random actions, one run); not measured on a GPU.
+
+## The smallest local run worth doing
+
+SB3 PPO, 32 envs x 512, on the M4 Mac, measured 12-07 over 49k steps: 2395
+steps/s on v6's plant, **1470 with the crank live** and as a fourth action.
+
+| run | asks | steps | here |
+|---|---|---|---|
+| stand and get up: zero speed command, small turns, half the starts lying or mid-fall | does one policy learn both, and does it use the crank to save a fall? | 5M | ~1 h |
+| the full commands | does it still drive? | 20M | ~3.8 h |
+
+The steps are estimates. For scale: `righting_rl_v2` got up 80 % of the time
+by 0.26M, the old wing runs survived the grid by ~2M, and the CPU drive
+policies used 20M. The first run is the one to do before any GPU port: if it
+fails, the reward or the starts are wrong and a pod would not fix that.
+
+## Order
+
+1. ~~The CPU env, tests, a smoke run.~~ Done 12-07.
+2. **The 5M local run**, and a look at it in teleop:
+
+       ./scripts/rl.sh up general --config config/rl/rl_general_getup.yaml \
+           --run-dir runs/general_rl_getup --export-name general_rl_getup
+
+   Read the grid's hold and spin rows, `falls/blade_frac` (does it ever leave
+   the blade?) and that `eval/getup_stay` stays at 1.
+3. The kernels (the table above), each with its check.
+4. Pick the sim's grip and contact ("The sim first?").
+5. The full command mix as `rl_general_v7.yaml`, then a pod through
+   `scripts/gpu.sh`, four seeds. v6 was 80M steps x 4 on a 5090: 90 min, ~$1.90.
+6. Judge with `per_command.py` against v4 and v6, and the get-ups on their own.
+7. The bike: `run_bike` gives the crank to the policy, Goal Current in the
+   SyncWrite, and a key that kills everything
+   (`righting-policy-integration.md`, step 6).
