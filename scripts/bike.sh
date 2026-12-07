@@ -9,6 +9,7 @@
 #   ./scripts/bike.sh mirror [args]        # the MuJoCo station, here (run in your own Terminal)
 #   ./scripts/bike.sh status               # is run_bike up, which ports, is the bundle in step
 #   ./scripts/bike.sh pull [subdir]        # the Pi's traces/ (or traces/<subdir>) back here
+#   ./scripts/bike.sh power [--soak MIN]   # wiggle the 5 V wiring, see when the Pi undervolts
 #
 # `pull` copies what is new or newer on the Pi into traces/, deleting and
 # overwriting nothing newer here (--update, no --delete), then lists the
@@ -75,7 +76,7 @@ SSH_OPTS=()
 PI_REPO="aow-bike-sim"          # relative to the Pi's home
 PI_PY="~/venv/bin/python"       # NOT the system python
 
-usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 has_port_arg() {
   for a in "$@"; do [[ "$a" == --port || "$a" == --port=* ]] && return 0; done
@@ -222,6 +223,9 @@ case "$cmd" in
   # goes limp. For a traction pull or a drop with the drives stiff.
   hold)  run_bike --bench --torque --hold "$@" ;;
   run)   run_bike "$@" ;;
+  power)
+    args="$(printf ' %q' "$@")"; [[ $# -gt 0 ]] || args=""
+    exec ssh -t "$PI" "cd ~/$PI_REPO && $PI_PY -m aow_sim.hw.power_watch$args" ;;
   mirror) exec mjpython -m aow_sim.run_drive --mirror "$PI_NAME" "$@" ;;
   status)
     local_md5="$(md5 -q deploy/bundle.npz 2>/dev/null || echo none)"
