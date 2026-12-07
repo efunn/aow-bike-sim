@@ -2618,6 +2618,13 @@ def _apply_options(spec: mujoco.MjSpec, p: dict) -> None:
     spec.option.integrator = INTEGRATORS[sim["integrator"]]
     spec.option.cone = CONES[sim["cone"]]
     spec.option.impratio = sim["impratio"]
+    # SPARSE, where MuJoCo's auto picks dense below 60 dofs. The same constraint
+    # problem stored without its zeros: one step agrees with dense to ~1e-13,
+    # and mj_step takes 28 us against 48 with the crank live and a blade down
+    # (M4, 2026-12-07; docs/plans/wings-in-the-policy.md, "Training speed").
+    # A solver setting, not the plant, so it is here and not in bike_params.
+    # gpu/env.py puts it back to auto: MJWarp's sparse path is different code.
+    spec.option.jacobian = mujoco.mjtJacobian.mjJAC_SPARSE
     # Contact stiffness, on the main default so every geom inherits it. This
     # ran on MuJoCo's stock [0.02, 1] until it was measured: at a 20 ms
     # contact time constant the rollers sank 2.1-2.8 mm into the floor under a

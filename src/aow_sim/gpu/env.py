@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 
+import mujoco
 import numpy as np
 import warp as wp
 import mujoco_warp as mjw
@@ -53,6 +54,9 @@ class GpuGeneralEnv:
             raise NotImplementedError("disturbance pushes are not ported")
         self.nworld = n = int(nworld)
         self.device = device
+        # build_model sets sparse for the CPU solver; the kernels and every run
+        # so far used MJWarp's own choice.
+        env.model.opt.jacobian = mujoco.mjtJacobian.mjJAC_AUTO
         self.m = mjw.put_model(env.model, batch_sizes={k: n for k in BATCHED})
         self.d = mjw.make_data(env.model, nworld=n, nconmax=nconmax, njmax=njmax)
         self.substeps = env.substeps

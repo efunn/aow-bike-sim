@@ -86,12 +86,23 @@ the goal angle and every caller is unchanged, but its gains are zeroed on this
 model; the torque goes in through `qfrc_applied` on the crank. `pre_step(data)`
 must run immediately before every `mj_step`, as DrivetrainSim's does -- a loop
 that forgets it gets a crank that never moves, which is loud rather than subtle.
+
+COMPILED (2026-12-07). `pre_step` runs 50 times a policy step and was the
+largest piece of Python in the training env, so the crank as it ships runs it
+from righting_servo.c (native.py builds it on first use). The Python below is
+the reference and still runs where there is no compiler, under AOW_NATIVE=0,
+and for what the C leaves out: `set_give`'s horn and the line law. The loop's
+constants (gains, friction, law) are copied at `reset` -- change one mid-run
+and it waits for the next reset. Goal Current, the supply and `strength` are
+passed every step.
 """
 
 from __future__ import annotations
 
+import ctypes
 import math
 
+from . import native
 from .gearbox_friction import GearboxFriction
 from .params import XC330_K5, XC330_KD_PER_UNIT
 
@@ -385,6 +396,39 @@ class LinkageLoad:
         return self.value
 
 
+_NC_MAX = 128
+
+
+class _Side(ctypes.Structure):
+    _fields_ = ([(n, ctypes.c_int) for n in ("coupler", "site", "wing", "adr_c", "adr_w")]
+                + [(n, ctypes.c_double) for n in ("k", "kw", "pre_c", "pre_r", "pre_w")])
+
+
+class _Native(ctypes.Structure):
+    """righting_servo.c's Crank, field for field."""
+    _fields_ = (
+        [(n, ctypes.c_int) for n in ("aid", "qadr", "dadr", "nc", "k", "below", "has_link",
+                                     "crank", "adr_crank", "pad")]
+        + [(n, ctypes.c_double) for n in ("kp", "kd", "rpm", "i0", "i_max", "t_max", "t_guess")]
+        + [("cl", ctypes.c_double * 4), ("ct", ctypes.c_double * 4)]
+        + [(n, ctypes.c_double) for n in (
+            "r0", "rc", "n_top", "slope_stall", "slope_top", "t_stall", "t_top",
+            "f_base", "f_base_q2", "s0", "sc", "fr0", "frc", "w_stick",
+            "mu", "rj", "rp", "t_last")]
+        + [("out", ctypes.c_double * 5), ("side", _Side * 2),
+           ("cmd", ctypes.c_double * _NC_MAX)])
+
+
+def _library():
+    lib = native.load("righting_servo") if native.enabled() else None
+    if lib is not None and lib.crank_step.argtypes is None:
+        if lib.crank_size() != ctypes.sizeof(_Native):
+            raise RuntimeError("righting_servo.c's Crank and _Native differ in layout")
+        lib.crank_step.argtypes = [ctypes.c_void_p] * 3 + [ctypes.c_double] * 4
+        lib.crank_step.restype = ctypes.c_int
+    return lib
+
+
 class CurrentBasedPositionServo:
     """Per-step state for the swing crank's servo. Build with `attach`."""
 
@@ -489,6 +533,8 @@ class CurrentBasedPositionServo:
         self.supply = 1.0
         self.nc = max(0, round(COMMAND_DELAY_S / float(model.opt.timestep))) + 1
         self.torque = self.current = self.duty = 0.0
+        self._model, self._data = model, None
+        self._c = self._step = None     # righting_servo.c's state and function
         #: the crank's give (set_give): None is a rigid horn, as fitted
         self.give = None
         #: the horn's angle less the crank's [rad]: what Present Position
@@ -536,6 +582,7 @@ class CurrentBasedPositionServo:
         k = float(spring_nm_per_rad) if spring_nm_per_rad > 0 else self.HARD_STOP
         self.give = (0.5 * play, k, max(0.0, float(band_nm)), min(0.9, max(0.0, float(band_frac))))
         self.slack = 0.0
+        self._ready = False             # the C does not do this: rebind
 
     #: the end of the play when no spring is given [N m/rad]
     HARD_STOP = 500.0
@@ -593,9 +640,53 @@ class CurrentBasedPositionServo:
         self.friction.reset(data)
         self._t_last = float(data.time)
         self._ready = True
+        self._data = data
+        self._bind(data)
+
+    def _bind(self, data) -> None:
+        """Copy the state and constants to righting_servo.c, or leave `_step`
+        None and run the Python (no compiler, or a servo the C does not do)."""
+        self._step = None
+        f, law = self.friction, self.law
+        if (self.give is not None or not isinstance(law, GraphLaw)
+                or f._touch is not None or self.nc > _NC_MAX):
+            return
+        lib = _library()
+        if lib is None:
+            return
+        c = self._c = _Native(
+            aid=-1 if self.aid is None else self.aid, qadr=self.qadr, dadr=self.dadr,
+            nc=self.nc, k=self._k, below=f._below, kp=self.kp_a, kd=self.kd_a, rpm=RPM,
+            i0=law.i0, i_max=law.i_max, t_max=law.t_max, t_guess=law._t_guess,
+            cl=tuple(law.cl), ct=tuple(law.ct), r0=law.r0, rc=law.rc, n_top=law.n_top,
+            slope_stall=law.slope_stall, slope_top=law.slope_top, t_stall=law.t_stall,
+            t_top=law.t_top, f_base=f.base, f_base_q2=f.base_q2, s0=f.s0, sc=f.sc,
+            fr0=f.r0, frc=f.rc, w_stick=f.w_stick, t_last=self._t_last)
+        c.cmd[:self.nc] = self._cmd
+        ll = self.linkage_load
+        if ll is not None:
+            c.has_link, c.crank, c.adr_crank = 1, ll.crank, ll.adr["swing_crank"]
+            c.mu, c.rj, c.rp = ll.mu, ll.rj, ll.rp
+            for i, (cb, site, wb, ac, aw) in enumerate(ll.sides):
+                c.side[i] = _Side(cb, site, wb, ac, aw, ll.k_side[i], ll.kw_side[i],
+                                  *ll.pre_side[i], ll.prew_side[i])
+        self._step = lib.crank_step
+        self._args = (ctypes.addressof(c), self._model._address, data._address)
 
     def pre_step(self, data) -> None:
-        if not self._ready or data.time < self._t_last:
+        if data is not self._data or not self._ready:
+            self.reset(data)                # the first step, or another MjData
+        if self._step is None:
+            self._pre_step(data)
+            return
+        if self._step(*self._args, self.goal, self.goal_current, self.supply, self.strength):
+            self.reset(data)                # the clock went back
+            self._step(*self._args, self.goal, self.goal_current, self.supply, self.strength)
+        f = self.friction
+        self.torque, self.current, self.duty, f.load, f.extra = self._c.out[:]
+
+    def _pre_step(self, data) -> None:
+        if data.time < self._t_last:
             self.reset(data)
         self._t_last = float(data.time)
         k, k1 = self._k, (self._k + 1) % self.nc
