@@ -226,8 +226,10 @@ def test_the_split_did_not_move_the_plant_digest():
                           -> 0.0326 + 0.0053 theta^2 (air sweep),
                           linkage_load_mu 0.22 -> 0.05 (the bike's lifts),
                           linkage_journal_radius 7 -> 8 mm (18 and 14 dia)
+        7312d4e7d3f77f94  2026-12-07  wheel_play.rear_axle_lateral out: the
+                          omni wheel's slide along its axle, +-0.5 mm
     """
-    assert plant_digest(load_params()) == "7e666196125a2680"
+    assert plant_digest(load_params()) == "7312d4e7d3f77f94"
 
 
 def test_every_part_gets_priority_so_it_dictates_its_contact():

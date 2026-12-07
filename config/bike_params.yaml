@@ -715,7 +715,8 @@ control:
 wheel_play:
   front_axle:      # the front wheel on its axle: yaw + camber
     # 1.0 fitted 10-26; the axle nut 10-28 left "no obvious play, at most a
-    # third" (user). Loosened again 10-31 for the axle drag, not re-measured.
+    # third" (user). Loosened again 10-31 for the axle drag: still
+    # "pretty stiff" (user, 12-07), not re-measured.
     travel_mm: {value: 0.33, source: estimate}
     centring_stiffness: {value: 4.0, source: GUESS}     # N m/rad
     wall_timeconst_s: {value: 0.002, source: model}     # the ends' solref
@@ -727,11 +728,9 @@ wheel_play:
     travel_mm: {value: 2.5, source: measured}           # 10-26
     centring_stiffness: {value: 4.0, source: GUESS}
     wall_timeconst_s: {value: 0.002, source: model}
-  rear_axle_lateral:   # the omni wheel sliding along its axle: a slide, N/m and N s/m
-    travel_mm: {value: 1.0, source: measured}           # +-0.5 mm by hand, 10-29
-    centring_stiffness: {value: 2000.0, source: GUESS}  # the hinges' 4 N m/rad at the ground
-    damping: {value: 1.0, source: GUESS}
-    wall_timeconst_s: {value: 0.002, source: model}
+  # The omni wheel also slides +-0.5 mm along its axle (by hand, 10-29):
+  # rear_axle_lateral, here 10-31 to 12-07. Out (user): its spring and damping
+  # were guesses. build_model still takes it; v5 and v6 trained with it.
 
 righting:
   # The bike's righting: `module`, the V2 four-bar with its blades, and

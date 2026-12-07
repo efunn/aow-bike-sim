@@ -44,15 +44,15 @@ def _step_for(model, data, seconds):
 def test_variants_compile_with_expected_dofs(full_model, testbed_model, params):
     # full: free(6) + steer + front + hub + ring + 8 rollers + 2 inputs = 20,
     # + the righting module (2026-10-09): crank, 2 couplers, 2 wings = 25,
-    # + the wheel play (2026-10-31): headset tilt, each axle's yaw and camber,
-    # the rear axle's slide = 31
-    assert full_model.nv == 31
+    # + the wheel play (2026-10-31): headset tilt, each axle's yaw and camber
+    # = 30 (the rear axle's slide, the 31st, out 2026-12-07)
+    assert full_model.nv == 30
     assert full_model.nu == 4  # drive_a, drive_b, steer, swing
     plain = build_model(params, variant="full", swing_linkage=False)
-    assert (plain.nv, plain.nu) == (26, 3)
+    assert (plain.nv, plain.nu) == (25, 3)
     # testbed: hub + ring + 8 rollers + 2 inputs = 12, + the rear axle's play
-    # (yaw, camber, slide; 2026-10-31) = 15
-    assert testbed_model.nv == 15
+    # (yaw, camber) = 14
+    assert testbed_model.nv == 14
     assert testbed_model.nu == 2
     # 8 roller couplings + 2 gearbox tendon constraints (+ the module's two
     # four-bar loop closures on the default bike)
@@ -181,7 +181,8 @@ def test_rest_stability(params):
     micrometres at that frequency, the chassis under 0.001. It shrinks with
     the timestep (0.36 at 0.2 ms, 0.27 at 0.1 ms) and barely with hinge
     damping, so it is the solver, not a mode of the bike. The bound is ~2x
-    what it is now: a growing chatter still fails here.
+    what it is now: a growing chatter still fails here. The slide came out on
+    2026-12-07: 0.51 -> 0.47, so the hinges alone do it (0.011 without them).
     """
     m = build_model(params, variant="full", training_wheels=True)
     d = mujoco.MjData(m)
