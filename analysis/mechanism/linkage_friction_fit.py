@@ -1,7 +1,18 @@
 """The righting linkage's friction: the unloaded preload from the bench
 sweeps, and the pin-load coefficient from the bike's own lifts and lowers.
 
-  unloaded   the 10-17 sweeps (stubs only, 15-120 deg/s, traces/righting_sweep):
+SINCE 2026-12-06 all three read the NEW horn drive, servo case and crank:
+SWEEPS_NEW, the lifts from NEW_FROM on, and the sim flying run_bike's present
+get-up (sit_settings) at 11.8 V. `OLD_DRIVE` is the module before it, whose
+numbers are the MEASURED 2026-11-05 paragraph below.
+
+MEASURED 2026-12-06: unloaded 0.0326 + 0.0053 theta^2 (rms 2.1 mN m); bike R
+1.11 s 471 mA s, L 1.15 s 523 (24 / 15 lifts); sim mu 0.05 R 1.10 s 489, L
+1.11 s 504 (0: 464 / 480; 0.1: 514 / 530). Not fitted, and it agrees: flown
+with that night's first script (flat 120 deg/s) the sim goes over the top on
+both sides at 89 / 100 deg/s, where the bike did at 92 / 106.
+
+  unloaded   the air sweep (10-17's: stubs only, 15-120 deg/s, traces/righting_sweep):
              Present Current -> motor torque by servos.xc330_t181.current_law,
              less running gearbox friction, half the difference of the two
              directions per 10 deg bin over the 117 deg stroke, fitted
@@ -18,7 +29,7 @@ sweeps, and the pin-load coefficient from the bike's own lifts and lowers.
              lift costs, at full duty, where the current reading is surest).
              The split is the check.
 
-MEASURED 2026-11-05 (current_law, unloaded 0.0554 + 0.0137 theta^2):
+MEASURED 2026-11-05, the old drive (current_law, unloaded 0.0554 + 0.0137 theta^2):
   bike R 0.97 s 550 mA s, L 1.00 s 595 (131 lifts); sim mu 0.22 R 0.95 s
   558, L 0.95 s 570 (0.15: 539 / 548; 0.25: 590 / 606; 0.40: 1.4-1.6 s,
   930-1050, slower than any bike lift; 0.45 does not lift). The split at
@@ -60,6 +71,13 @@ SWEEPS = ["261017-140824_righting_sweep", "261017-141122_righting_sweep",
           "261017-141812_righting_sweep_free", "261017-141951_righting_sweep_free_full",
           "261017-145903_righting_sweep_speed30", "261017-145951_righting_sweep_speed30",
           "261017-150021_righting_sweep_speed60", "261017-150302_righting_sweep_speed120"]
+#: the horn drive, servo case and crank since 2026-12-06 (blades on, in the air)
+SWEEPS_NEW = ["261206-223231_righting_sweep_air_newhorn"]
+#: the module before that, for anything compared with the Oct-Nov runs
+OLD_DRIVE = {"linkage_friction_nm": 0.0554, "linkage_friction_q2": 0.0137,
+             "linkage_load_mu": 0.22, "linkage_journal_radius": 0.007}
+#: the first run that flew today's get-up on the new drive
+NEW_FROM = "261206-214434"
 STROKE_DEG = 117.0
 PRE_SWAP = {"261024-163351", "261024-163836"}
 CRANK_ID = 104
@@ -67,7 +85,7 @@ CRANK_ID = 104
 WINDOW = (-20.0, 90.0)
 
 
-def unloaded(params=None):
+def unloaded(params=None, sweeps=None):
     from aow_sim.hw.bench_log import Capture
     from aow_sim.righting_servo import GraphLaw
     p = params or load_params()
@@ -78,7 +96,7 @@ def unloaded(params=None):
     def crank_tau(i):
         return math.copysign(max(law.torque(abs(i)) - r0, 0.0) / (1 + rc), i)
     rows = []
-    for run in SWEEPS:
+    for run in sweeps or SWEEPS_NEW:
         cap = Capture.load(ROOT / "traces" / "righting_sweep" / run)
         stow = math.radians(cap.meta["stow_deg"])
         i = int(cap.meta["ids"][0])
@@ -89,7 +107,9 @@ def unloaded(params=None):
             sl = slice(s["start"], s["stop"])
             ok = cap.ok[sl]
             rows.append((s["info"]["dir"], pos[sl][ok] - stow, cur[sl][ok]))
-    edges = np.radians(np.arange(-STROKE_DEG, STROKE_DEG + 1e-9, 10.0))
+    # the new sweep turns round at +-99: its last bins are the turn, not a ramp
+    stroke = STROKE_DEG if sweeps else 95.0
+    edges = np.radians(np.arange(-stroke, stroke + 1e-9, 10.0))
     th, f = [], []
     for a0, a1 in zip(edges[:-1], edges[1:]):
         med = {}
@@ -107,7 +127,7 @@ def unloaded(params=None):
     (b, q2), *_ = np.linalg.lstsq(X, f, rcond=None)
     rms = float(np.sqrt(np.mean((X @ [b, q2] - f) ** 2)))
     print(f"unloaded linkage friction: {b:.4f} + {q2:.4f} theta^2 N m, rms {1000 * rms:.1f} mN m "
-          f"({len(th)} bins over +-{STROKE_DEG:.0f} deg)")
+          f"({len(th)} bins over +-{stroke:.0f} deg)")
     print("  by crank, mN m: " + " ".join(f"{math.degrees(t):+.0f}:{1000 * v:.0f}" for t, v in zip(th, f)))
     return b, q2
 
@@ -161,10 +181,10 @@ def _binned(segs, kind, side, col=3):
     return np.array(row)
 
 
-def bike(pattern="261[01]"):
+def bike(pattern="2612", since=NEW_FROM):
     segs = []
     for d in sorted(glob.glob(str(ROOT / "traces" / "bike" / f"{pattern}*"))):
-        if os.path.basename(d)[:13] in PRE_SWAP or not os.path.exists(d + "/capture.npz"):
+        if os.path.basename(d)[:13] in PRE_SWAP or os.path.basename(d)[:13] < since or not os.path.exists(d + "/capture.npz"):
             continue
         try:
             segs += _bike_segments(d)
@@ -192,14 +212,9 @@ def _sim_split(params, policy="general_puffer_seed1_72M"):
             sim = H.Sim(params, policy)
         sim.srv.set_goal_current(785)
         sim.gc = 785
-        sim.srv.set_supply(11.6 / 12)
+        sim.srv.set_supply(11.8 / 12)
         travel = np.degrees(float(sim.m.actuator_ctrlrange[sim.aid, 1]))
-        seq = SwingSit(np.radians(travel), hand_off=False, rest_deg=RB.LIE_REST_DEG,
-                       lift_dps=RB.SIT_DPS, lower_dps=RB.SIT_DPS, lower_map=RB.LIE_MAP,
-                       lower_roll_dps=RB.LIE_ROLL_DPS, lower_roll_acc=RB.LIE_ROLL_ACC,
-                       retry_s=None, prop_current=RB.PROP_CURRENT,
-                       lift_to_deg=tuple(travel if v == "stroke" else v for v in
-                                         (RB.LIFT_TO_DEG["left"], RB.LIFT_TO_DEG["right"])))
+        seq = SwingSit(np.radians(travel), **RB.sit_settings(travel))
         H.hold(sim, 0.5)
         d, cd = sim.d, sim.m.joint("swing_crank_joint").dofadr[0]
         rec, up = [], []

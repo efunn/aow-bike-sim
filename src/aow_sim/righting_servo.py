@@ -283,7 +283,7 @@ class LinkageLoad:
     their shares sum to it), the crank on each coupler (a two-force member:
     the same force at both its pins), the chassis on each wing (two
     sections of rod that straddle its coupler). One step old, as the
-    headset's. Radii are the CAD's (righting_cad: journal 14 mm, every rod 6
+    headset's. Radii are the CAD's (the journals' mean, 18 and 14 mm; every rod 6
     mm); mu is ONE lumped coefficient, fitted to what the bike's whole lift
     costs in time and charge (analysis/mechanism/linkage_friction_fit.py). The ratios come from
     the four-bar's geometry (kept per 0.03 deg of crank), so they hold at

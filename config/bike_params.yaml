@@ -873,8 +873,13 @@ righting:
     # sweeps, 10 deg bins over the 117 deg stroke, rms 8.5 mN m
     # (analysis/mechanism/linkage_friction_fit.py unloaded; the old law on the
     # same data gives 0.048 + 0.0136, the 10-17 fit's own runs not recorded).
-    linkage_friction_nm: {value: 0.0554, source: measured}
-    linkage_friction_q2: {value: 0.0137, source: measured}   # N m / rad^2
+    # RE-MEASURED 2026-12-06 with the new horn drive, servo case and crank
+    # (blades on, the bike held in the air, +-50 and +-100 deg at 15 deg/s;
+    # 261206-223231, one run): 0.0326 + 0.0053 theta^2, and the same both
+    # ways to ~5 mA. Was 0.0554 + 0.0137 (10-17, stubs). The old drive's last air
+    # ramps (11-07) read 0.085 and ~60 mA more on the left out at 65-75 deg.
+    linkage_friction_nm: {value: 0.0326, source: measured}
+    linkage_friction_q2: {value: 0.0053, source: measured}   # N m / rad^2
     # And the pins' friction that grows with what they carry (2026-11-05):
     #   mu x (r_journal |F_journal| + r_pin sum |F_pin| |pin rotation / crank rotation|)
     # (righting_servo.LinkageLoad). The bearings: two 14 mm x 10 mm ASA-on-ASA
@@ -891,8 +896,14 @@ righting:
     # lifts in 1.4-1.6 s on ~1000 mA s, and 0.45 does not lift
     # (analysis/mechanism/linkage_friction_fit.py loaded). The journals carry
     # ~2/3 of the term, so it is mostly ASA on ASA.
-    linkage_load_mu: {value: 0.22, source: estimate}
-    linkage_journal_radius: {value: 0.007, source: design}
+    # REFITTED 2026-12-06 to the new drive, the same way: 24 right and 15 left
+    # lifts (run 261206-214434 on) 1.11 / 1.15 s and 471 / 523 mA s; the sim
+    # 464 / 480 at 0, 514 / 530 at 0.1. 0.05 is their middle (it still has no
+    # left-right difference). The split agrees at ~0.03. Was 0.22.
+    linkage_load_mu: {value: 0.05, source: estimate}
+    # The mean of the two ends, which are taken to share the load equally: the
+    # servo end is 18 mm since 2026-12-06 (user), the far end still 14.
+    linkage_journal_radius: {value: 0.008, source: design}
     linkage_pin_radius: {value: 0.003, source: design}
     # NOT MODELLED: the linkage's compliance. Letting a prop go (Goal Current
     # ramped to 0), the crank's encoder backs off 0.3-3.2 deg while the roll

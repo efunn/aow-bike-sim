@@ -130,12 +130,14 @@ def sim_lifts(params, policy="general_puffer_seed1_72M"):
         sim.gc = 785
         sim.srv.set_supply(11.6 / 12)
         travel = np.degrees(float(sim.m.actuator_ctrlrange[sim.aid, 1]))
-        seq = SwingSit(np.radians(travel), hand_off=False, rest_deg=RB.LIE_REST_DEG,
+        seq = SwingSit(np.radians(travel), hand_off=False, rest_deg=25.0,
                        lift_dps=RB.SIT_DPS, lower_dps=RB.SIT_DPS, lower_map=RB.LIE_MAP,
                        lower_roll_dps=RB.LIE_ROLL_DPS, lower_roll_acc=RB.LIE_ROLL_ACC,
                        retry_s=None, prop_current=RB.PROP_CURRENT,
-                       lift_to_deg=tuple(travel if v == "stroke" else v for v in
-                                         (RB.LIFT_TO_DEG["left"], RB.LIFT_TO_DEG["right"])))
+                       # as the Oct-Nov runs this is compared with flew it: left to
+                       # the stroke, right to the 110 lean, no eased end, rest 25
+                       # (run_bike changed all three on 2026-12-06)
+                       lift_to_deg=(travel, None))
         H.hold(sim, 0.5)
         d, cd = sim.d, sim.m.joint("swing_crank_joint").dofadr[0]
         on = [True]
@@ -309,6 +311,7 @@ def main():
     PLOTS.mkdir(exist_ok=True)
     bike = bike_lifts()
     p = load_params()
+    p["righting"]["module"].update(F.OLD_DRIVE)     # the drive these runs had
     sims = {"before": sim_lifts(unballasted(p)), "ballast": sim_lifts(p)}
     plot_traces(bike, sims, PLOTS / "lift_traces.png", ok=True)
     plot_traces(bike, sims, PLOTS / "lift_failures.png", ok=False)

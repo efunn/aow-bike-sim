@@ -221,8 +221,13 @@ def test_the_split_did_not_move_the_plant_digest():
                           2 mm (condim 6 on the righting parts): the bike
                           lying on a blade rocked for ever without it;
                           fitted to the right-side lifts, `model`
+        7e666196125a2680  2026-12-06  righting.module: the new horn drive, servo
+                          case and crank. Unloaded friction 0.0554 + 0.0137
+                          -> 0.0326 + 0.0053 theta^2 (air sweep),
+                          linkage_load_mu 0.22 -> 0.05 (the bike's lifts),
+                          linkage_journal_radius 7 -> 8 mm (18 and 14 dia)
     """
-    assert plant_digest(load_params()) == "845030e3236384f8"
+    assert plant_digest(load_params()) == "7e666196125a2680"
 
 
 def test_every_part_gets_priority_so_it_dictates_its_contact():
