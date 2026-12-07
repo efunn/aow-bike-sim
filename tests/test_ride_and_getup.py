@@ -114,6 +114,36 @@ def test_upright_the_reward_is_the_unfaded_one():
     assert out[0] == out[1]
 
 
+def test_a_propped_start_stands_on_its_blade_and_stays():
+    from aow_sim.control.general_env import GeneralEnv
+    c = _cfg()
+    c["env"]["start_down"] = {**c["env"]["start_down"], "p": 1.0, "p_rest": 0.0,
+                              "p_propped": 1.0}
+    e = GeneralEnv(rl_cfg=c, seed=0)
+    for side in (1, -1):
+        _down(e, "propped", side)
+        assert not e._down and e._side == side
+        assert side * np.degrees(e.data.qpos[e._wj]) > 90
+        for _ in range(100):
+            *_, term, _, info = e.step(np.zeros(4))
+        assert info["falls"] == 0 and info["success"] and info["blade_frac"] > 0.3
+    e.reset(seed=1)
+    assert e._start == "propped"
+
+
+def test_motor_power_is_priced_and_falls_when_nothing_is_asked():
+    """w_power sees the drive motors (w_copper does not, under the detailed
+    drivetrain), and only the price differs between the two envs."""
+    from aow_sim.control.general_env import GeneralEnv
+    a, b = (GeneralEnv(rl_cfg=_cfg(reward=r), seed=0) for r in ({}, {"w_power": 2.0}))
+    for e in (a, b):
+        e.reset(seed=3, options={"start": "upright", "v_cmd": (0.0, 0.0), "psi_cmd_rel": 0.0})
+    for act, lo, hi in ((np.zeros(4), 0.0, 0.1), (np.array([0.0, 1.0, 0.0, 0.0]), 0.02, 3.0)):
+        ra, rb = a.step(act)[1], b.step(act)[1]
+        assert ra - rb == pytest.approx(2.0 * b._pw_sum / b.substeps)
+        assert lo <= b._pw_sum / b.substeps <= hi
+
+
 @pytest.mark.parametrize("kind", ["rest", "falling"])
 @pytest.mark.parametrize("side", [1, -1])
 def test_down_starts_are_down_on_the_side_asked_for(env, kind, side):

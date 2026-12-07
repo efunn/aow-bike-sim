@@ -1,7 +1,8 @@
 # Wings in the policy loop
 
-> **Status: opened 2026-12-07. The CPU env is built and smoke-trained
-> ("Built", below); the 5M run and everything GPU are not.** The Pi's
+> **Status: opened 2026-12-07. The CPU env is built and the 5M pilot trained:
+> it gets up and turns on the spot, and leans on a blade to do it. Next, the
+> driving run on general rules ("The pilot", below). Everything GPU is not built.** The Pi's
 > undervoltage is its own study: `fall-and-undervolt-study.md`.
 
 ## What we want (user, 12-07)
@@ -120,6 +121,50 @@ and turns from there; a blade is on the floor 66-82 % of the time
 order: start the factor nearer 0 than 10 deg, then a price on
 `blade_frac`.
 
+### The pilot (5M steps, 12-07): it never balances
+
+`general_rl_getup`, ~75 min on the remote. Got up and stayed 12 of 12, turned on the spot 5
+of 5 within 3-10 deg. Started upright, it tips ITSELF to just past 25 deg, where
+the crank's centre comes to the prop, and is caught in 0.24-0.66 s; it stands
+and turns there, about a tenth of its weight on the blade, the front wheel
+often across and the rollers swinging the back round. With the crank held at
+stow it falls 12 of 12. `falls/blade_frac` was flat at ~0.5 from 1M on.
+
+Two attempts to make it balance, 2M steps each, both dropped (the code too):
+
+| | standing upright | crank at stow |
+|---|---|---|
+| a bike on a blade (or within 0.3 s of it) earns 60 % | on a blade within 0.65 s, 12 of 12 | fell 12 of 12 |
+| that, and an episode started upright ends on tipping past 25 deg | tips over in 0.4-1.8 s | -- |
+
+The second's upright episodes were so short that nearly all its steps went to
+the lying ones.
+
+### Next: general rules (user, 12-07)
+
+`config/rl/rl_general_rules.yaml`. Say WHAT, not how: do what the command says,
+use little motor power, do not fall or trip the crank. Balancing, leaning and
+resting should each show up where they are the best answer, and if leaning wins
+everywhere, that is the answer. Against the pilot:
+
+- **v6's driving commands**, on its curriculum. The pilot had none.
+- **Starts**: 40 % upright, 30 % propped on a blade, 30 % lying. Fixed, not on
+  a curriculum.
+- **`w_power` 3**: the sum over all four motors of (torque / stall)^2, at any
+  speed. The pilot's propped hold would pay 15 % of its reward for it, a bike
+  doing nothing on its blade under 1 %. (`w_copper` does not see the drive
+  motors under the detailed drivetrain, only the steer.)
+
+The 0.5M smoke run gets up 12 of 12 and starts to drive, at ~0.26 of the
+command forwards; on the blade 64 % of the time standing, 23 % at 0.6 m/s.
+
+**The blade's drag will not push it off**: a tenth of the weight at mu 0.1 is
+~0.1 N. If driving favours balancing it is in the turns.
+
+**Later: rest.** No command for a while and it leans on its blade with every
+motor quiet (the linkage holds a prop unpowered). An input set by the Pi after
+x s, not learned: the CPU policy has no memory and the wait stays a setting.
+
 **Eval.** The 20-command grid is unchanged and starts upright; a fall still
 counts at 60 deg, though the episode goes on. Beside it, `getup_*`: 12 starts,
 lying and mid-fall, both sides: got up, still up at the end, how fast,
@@ -164,8 +209,8 @@ crank at -52.9 against -49.7. So the physics is there and the rest is ours:
 |---|---|---|
 | 1 | the XC330 crank servo as a kernel: current law, friction, pin load (`gearbox.py` already takes the last), and the overload trip, which ends the episode | `reset.py`, `gearbox.py` |
 | 2 | the fourth action: `crank_side`'s latch (one state per world) and `crank_goal`'s eased lift (`general_spec.py`); the trainer's network 3 -> 4 outputs | `action.py` |
-| 3 | crank angle and rate in the observation (20 -> 22); the upright factor on the reward and on the upright cost | `obs_reward.py` |
-| 4 | no reset on a fall (-10 once, the `down` / up-again state per world); a quarter of the starts lying, from a pool dropped once on the CPU (`down_starts.drop_pool`) and copied in | `reset.py` |
+| 3 | crank angle and rate in the observation (20 -> 22); the upright factor on the reward and on the upright cost; `w_power` | `obs_reward.py` |
+| 4 | no reset on a fall (-10 once, the `down` / up-again state per world); starts lying or propped, from a pool dropped once on the CPU (`down_starts.drop_pool`) and copied in | `reset.py` |
 | 5 | per-world servo strength | `reset.py` |
 
 Each checked against the Python env on CPU Warp, as the others were
@@ -201,13 +246,13 @@ fails, the reward or the starts are wrong and a pod would not fix that.
 ## Order
 
 1. ~~The CPU env, tests, a smoke run.~~ Done 12-07.
-2. **The 5M local run**, and a look at it in teleop:
+2. ~~The 5M pilot.~~ Done 12-07. **The driving run, 20M, ~5 h:**
 
-       ./scripts/rl.sh up general --config config/rl/rl_general_getup.yaml \
-           --run-dir runs/general_rl_getup --export-name general_rl_getup
+       ./scripts/rl.sh up general --config config/rl/rl_general_rules.yaml \
+           --run-dir runs/general_rl_rules --export-name general_rl_rules
 
-   Read the grid's hold and spin rows, `falls/blade_frac` (does it ever leave
-   the blade?) and that `eval/getup_stay` stays at 1.
+   Read the driving rows, the blade while driving, and `eval/getup_stay`.
+   Teleop it with `--no-auto-up`, or the scripted get-up takes over.
 3. The kernels (the table above), each with its check.
 4. Pick the sim's grip and contact ("The sim first?").
 5. The full command mix as `rl_general_v7.yaml`, then a pod through

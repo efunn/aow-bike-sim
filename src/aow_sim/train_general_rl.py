@@ -183,7 +183,7 @@ class DifficultyLog(BaseCallback):
         ends = [i for i in self.locals.get("infos", ())
                 if "start" in i and "episode" in i]
         for i in ends:
-            kind = "upright" if i["start"] == "upright" else "down"
+            kind = i["start"] if i["start"] in ("upright", "propped") else "down"
             self.logger.record_mean(f"falls/up_at_end_{kind}", float(i["success"]))
             self.logger.record_mean("falls/per_episode", float(i["falls"]))
             self.logger.record_mean("falls/overload", float(i["overload"]))

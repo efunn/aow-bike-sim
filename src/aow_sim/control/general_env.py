@@ -187,7 +187,7 @@ class GeneralEnv(gym.Env):
         #                   penalty_fall once, until it is up again (`up_deg`
         #                   and `up_rate` for `up_hold_s`). What it earns is scaled by how upright
         #                   it is (reward.upright_fade_deg).
-        #   start_down      a share `p` of episodes start mid-fall or lying
+        #   start_down      a share `p` of episodes start mid-fall, lying or propped
         #                   (down_starts.drop_pool).
         self.crank_cfg = env.get("crank")
         if self.crank_cfg and not (self.swing_linkage and self.act_swing):
@@ -313,6 +313,7 @@ class GeneralEnv(gym.Env):
         self.fall = np.deg2rad(self.rw["fall_roll_deg"])
         if self.fall_continues:
             self.fade = tuple(np.deg2rad(x) for x in self.rw["upright_fade_deg"])
+            self.clear = np.deg2rad(self.crank_cfg["clear_deg"]) if self.crank_cfg else 0.0
             self.up_roll = np.deg2rad(float(env.get("up_deg", 15.0)))
             self.up_rate = float(env.get("up_rate", 0.5))
             self.up_hold = max(1, round(float(env.get("up_hold_s", 0.3)) / self.ctrl_dt))
@@ -475,6 +476,15 @@ class GeneralEnv(gym.Env):
                                  for a in ("steer", "drive_a", "drive_b")])
         self._cu_inv_stall = 1.0 / self._rand._forcerange0[self._cu_ids, 1]
         self._cu_sum = 0.0
+        # MOTOR POWER, every motor at any speed: the same I^2 R share of stall,
+        # with the drives' own motors and the crank. w_copper reads the drives'
+        # VELOCITY actuators, which carry no force under the detailed
+        # drivetrain (default since 2026-10-02): there it only prices the steer.
+        self.w_power = float(self.rw.get("w_power", 0.0))
+        if self.w_power and (self._drive is None or not self._drive.servo
+                             or self._crank is None):
+            raise ValueError("w_power needs the detailed drivetrain's servo "
+                             "and the crank's")
         self.obs_pitch = bool(env.get("obs_pitch", False))
         # THE STYLE BIT (general_spec.wheel_err): one command entry, drawn
         # with every command, on with probability style_p x difficulty so it
@@ -942,11 +952,18 @@ class GeneralEnv(gym.Env):
         st = self.start_down
         if not st or rng.random() >= float(st["p"]):
             return "upright"
-        return "rest" if rng.random() < float(st["p_rest"]) else "falling"
+        u = rng.random()
+        if u < float(st["p_rest"]):
+            return "rest"
+        return ("propped" if u < float(st["p_rest"]) + float(st.get("p_propped", 0.0))
+                else "falling")
 
     def _down_pool(self) -> dict:
-        """The states a down episode starts from, dropped once per env on the
-        first one that needs them (~0.2 s a drop), at nominal masses."""
+        """The states an episode that does not start upright starts from,
+        dropped once per env on the first one that needs them (~0.2 s a drop),
+        at nominal masses. "propped" are the lying ones lifted by the crank's
+        centre alone, standing on the wheels and a blade; a lift that goes over
+        or does not settle gives none. `side` is the blade it stands on."""
         if self._pool is not None:
             return self._pool
         rng = np.random.default_rng(int(self._np_random.integers(2**31)))
@@ -974,6 +991,25 @@ class GeneralEnv(gym.Env):
         self._pool = drop_pool(self.model, self.data, self._eq, pre_step, hold,
                                lambda d: extract_state(d, d.qpos[:2]).roll,
                                self.start_down, rng)
+        self._pool["propped"] = []
+        roll_of = lambda: extract_state(self.data, self.data.qpos[:2])
+        for side, q, v in self._pool["rest"] if self.start_down.get("p_propped") else ():
+            self.data.qpos[:], self.data.qvel[:] = q, v
+            hold(self.data, float(q[self._wj]), self.crank_cfg["current"])
+            still = 0
+            for _ in range(int(4.0 / self.ctrl_dt)):
+                self.data.ctrl[self._aid["wings"]] = crank_goal(
+                    0.0, side, float(self.data.qpos[self._wj]), self.wing_max, self.crank_cfg)
+                for _ in range(self.substeps):
+                    pre_step(self.data)
+                    mujoco.mj_step(self.model, self.data)
+                s = roll_of()
+                still = still + 1 if (self.clear < side * s.roll < self.up_roll
+                                      and abs(s.roll_rate) < 0.1) else 0
+                if still >= self.up_hold:
+                    self._pool["propped"].append(
+                        (side, self.data.qpos.copy(), self.data.qvel.copy()))
+                    break
         self.data.qpos[:], self.data.qvel[:], self.data.ctrl[:] = keep
         reset_actuator_state(self.model, self.data)
         return self._pool
@@ -1008,6 +1044,15 @@ class GeneralEnv(gym.Env):
 
     def _is_up(self, s) -> bool:
         return not self._down and abs(s.roll) < self.up_roll
+
+    def _power_share(self) -> float:
+        """Sum over the four motors of (torque / stall torque)^2 right now."""
+        d, dr = self.data, self._drive
+        k = dr.belt / dr.stall
+        st = d.actuator_force[self._cu_ids[0]] * self._cu_inv_stall[0]
+        a, b = (d.ctrl[i] * k for i in dr.motor_id)
+        c = self._crank.torque * self._cu_inv_stall[0]      # the steer's XC330
+        return float(st * st + a * a + b * b + c * c)
 
     def _blade_on_floor(self) -> bool:
         return bool(self.data.sensordata[self._blade_adr].any())
@@ -1219,7 +1264,9 @@ class GeneralEnv(gym.Env):
         if self._start != "upright":
             cands = [c for c in self._down_pool()[self._start]
                      if "side" not in opts or c[0] == opts["side"]]
-            _, q, v = cands[int(rng.integers(len(cands)))]
+            if not cands:
+                raise ValueError(f"no {self._start!r} starts: the pool is empty")
+            side, q, v = cands[int(rng.integers(len(cands)))]
             self.data.qpos[:], self.data.qvel[:] = q, v
         mujoco.mj_forward(self.model, self.data)
         self._p0 = self.data.qpos[:2].copy()
@@ -1249,9 +1296,11 @@ class GeneralEnv(gym.Env):
                       if (self.wings or self.swing) else 0.0)
         if self.crank_cfg:
             self.data.ctrl[self._aid["wings"]] = self._wing
-        self._down = self._start != "upright"
+        self._down = self._start in ("rest", "falling")
         self._falls = self._ups = self._blade_steps = self._still = 0
-        self._side = 0                     # crank_side, latched from the roll
+        # crank_side, latched from the roll. A propped start is on its blade
+        # already, so the centre keeps it there, as after a lift.
+        self._side = side if self._start == "propped" else 0
         self._t_up = None                  # first time up, from a start down [s]
         self._heat, self._tripped = 0.0, False
         self._style = 0.0                  # an episode starts with the bit off
@@ -1361,7 +1410,7 @@ class GeneralEnv(gym.Env):
             self.data.xfrc_applied[self._chassis, 1] = (
                 self._np_random.uniform(-1, 1) * self.rand["disturb_force_N"])
 
-        self._cu_sum = 0.0
+        self._cu_sum = self._pw_sum = 0.0
         for _k in range(self.substeps):
             if self._drive is not None:
                 self._drive.pre_step(self.data)
@@ -1372,6 +1421,8 @@ class GeneralEnv(gym.Env):
             mujoco.mj_step(self.model, self.data)
             if self.crank_cfg:
                 self._heat_step(self.model.opt.timestep)
+            if self.w_power:
+                self._pw_sum += self._power_share()
             if self.wing_touch_fails and self._wing_touches_floor():
                 self._wing_touched = True
                 break
@@ -1517,6 +1568,7 @@ class GeneralEnv(gym.Env):
                   - (self._w_wing_now()
                      * (self._wing / max(self.wing_max, 1e-9)) ** 2  # static cap: normalising by the scheduled one would divide by ~0
                      if (self.wings or self.swing) else 0.0)
+                  - self.w_power * self._pw_sum / self.substeps
                   - rw["w_effort"] * float(action @ action)
                   # Per-channel: w_smooth may be one number (broadcast, the
                   # historical behaviour) or one per action channel.
