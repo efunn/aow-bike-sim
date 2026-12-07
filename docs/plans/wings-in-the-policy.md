@@ -65,7 +65,7 @@ All are off by default in `GeneralEnv`, so no other config or policy changes.
 | observations | 20 | 22: crank angle and rate |
 | past 60 deg of roll | the episode ends, -50 | it goes on, -10 once per fall |
 | what it earns | v6's terms | the same x an upright factor: 1 to 10 deg, 0 by 60 |
-| starts | upright | half upright, 20 % lying, 30 % mid-fall (from 25 deg), both sides |
+| starts | upright | 75 % upright as v6's, 25 % lying, half on each side |
 | a tripped crank | -- | the bench's overload law; -10 and the episode ends |
 | servo strength | -- | 0.8-1.05 |
 | commands | the full mix | hold and turns on the spot, for this small run |
@@ -86,7 +86,8 @@ fades too, or lying would cost 0.8 a step and tripping the crank to end the
 episode would pay. `penalty_fall` is 10, not 50: at 50 a first wobbly get-up
 costs more than lying still, which is what `righting_rl`'s first run learned.
 
-**What two smoke runs taught (0.5-0.6M steps, ~10 min each).**
+**What four smoke runs taught (0.5-0.6M steps, ~10 min each, one seed).**
+The first two started half the episodes down, lying or mid-fall:
 
 | | first | second |
 |---|---|---|
@@ -96,13 +97,24 @@ costs more than lying still, which is what `righting_rl`'s first run learned.
 | what it did | hung at an 18-20 deg lean on a half-raised blade, paid 94 % | props at 5-7 deg |
 | turns on the spot right, of 5 | 4 slowly (2-4 s) | 4, in 1-1.8 s; -90 fails |
 
-The second's eval at the end of training had one fall, on the -90 turn; flown
-again it did not fall and did not turn either. It is asked for nothing that
-moves, and falls on most driving commands.
+The other two changed only the starts:
+
+| | second: half down | third: all upright | fourth: 25 % lying (**used**) |
+|---|---|---|---|
+| got up and stayed, of 12 | 12 | 12 | 12, 1.1 s |
+| turns on the spot right, of 5 | 4 | 2, falls on the three big ones | **5**, within 4-6 deg |
+| falls a training episode, at the end | -- | 0.10 | 0.41 |
+| on a blade, held upright 5 s | 77 % | 82 % | 66 % |
+
+Starting upright only, it learns to get up and then stops falling, so over a
+long run it would stop practising. One seed each: the starts may not be why the
+turns differ. The fourth was trained with the rear wheel's slide in the plant
+and flown again without it (12-07): the same, 12 and 5. None is asked for
+anything that moves, and they fall on most driving commands.
 
 **It lives on a blade.** Started upright it lets itself down onto one, props
-and turns from there; a blade is on the floor 77 % of the time
-(`traces/getup_smoke.mp4`). That is the old wing runs' crutch, and a prop at
+and turns from there; a blade is on the floor 66-82 % of the time
+(`traces/getup_smoke.mp4`, the second run). That is the old wing runs' crutch, and a prop at
 6 deg earns everything balancing does. The user is fine with scraping, so the
 5M run goes as it is. If balance does not come by itself, the knobs are, in
 order: start the factor nearer 0 than 10 deg, then a price on
@@ -121,17 +133,18 @@ would cut it at 60 deg.
 ## The sim first?
 
 `analysis/policy/fall_replay.py` (12-07) flies the bike's own commands through
-the sim. Falls per minute of riding (bike: falls / minutes):
+the sim. Falls per minute of riding (bike: falls / minutes), without the rear
+wheel's slide, 4 seeds of every run:
 
 | sim | v4, axle 0.03 | v4, axle 0.015 | v5 s1, axle 0.03 | v6 s1, axle 0.015 |
 |---|---|---|---|---|
 | **the bike** | **1.8** (9 / 4.9) | **0.7** (2 / 2.8) | **1.3** (6 / 4.8) | **0** (0 / 2.1) |
-| today's: mu 0.52, the wheels' bounce | 3.0 | 1.9 | 2.8 | 0 |
-| mu 0.52, the old dead contact | 1.5 | 0.9 | 2.0 | 0 |
-| mu 0.7, bounce | 0.6 | 0.1 | 0.5 | 0 |
-| mu 0.9, the old contact (v4, v5 trained near this) | 0 | 0 | 0 | 0.2 |
+| today's: mu 0.52, the wheels' bounce | 3.6 | 1.8 | 3.5 | 0 |
+| mu 0.52, the old dead contact | 1.0 | 0.8 | 1.6 | 0 |
+| mu 0.7, bounce | 1.0 | 0.4 | 0.8 | 0 |
+| mu 0.9, the old contact (v4, v5 trained near this) | 0 | 0 | 0 | 0 |
 
-- Today's sim falls 1.6 to 2.7 times as often as the bike. The old one never
+- Today's sim falls 2.0 to 2.8 times as often as the bike. The old one never
   did. The truth is between them.
 - The grip matters most. Of those tried, mu 0.52 with the old contact is the
   nearest; mu ~0.6 with the bounce might do as well, not run.
@@ -149,15 +162,26 @@ crank at -52.9 against -49.7. So the physics is there and the rest is ours:
 
 | | what | refused in |
 |---|---|---|
-| 1 | the XC330 crank servo as a kernel: current law, friction, pin load | `reset.py`, `gearbox.py` |
-| 2 | the fourth action | `action.py`, and the trainer's 3-action network |
-| 3 | crank angle and rate in the observation; the upright factor | `obs_reward.py` |
-| 4 | no reset on a fall; starts lying and mid-fall | `reset.py` |
-| 5 | per-world servo strength and supply | `reset.py` |
+| 1 | the XC330 crank servo as a kernel: current law, friction, pin load (`gearbox.py` already takes the last), and the overload trip, which ends the episode | `reset.py`, `gearbox.py` |
+| 2 | the fourth action: `crank_side`'s latch (one state per world) and `crank_goal`'s eased lift (`general_spec.py`); the trainer's network 3 -> 4 outputs | `action.py` |
+| 3 | crank angle and rate in the observation (20 -> 22); the upright factor on the reward and on the upright cost | `obs_reward.py` |
+| 4 | no reset on a fall (-10 once, the `down` / up-again state per world); a quarter of the starts lying, from a pool dropped once on the CPU (`down_starts.drop_pool`) and copied in | `reset.py` |
+| 5 | per-world servo strength | `reset.py` |
 
 Each checked against the Python env on CPU Warp, as the others were
 (`analysis/gpu/phase2/check_*.py`). On the CPU the live module costs 1.45x a
 step (2.27 ms against 1.57, random actions, one run); not measured on a GPU.
+
+**The wheel play in that run.** Keep it on most seeds and zero it on one
+(`CONFIGS=` gives each seed its own config). v4, the first trained with play
+(front axle 1.0 mm, headset 1.5, rear axle 2.5), shook 4x less on the bike, but
+it got the sawtooth detent in the same run, so which did it is not known. Flying
+v4, the sim WITHOUT play is the nearer to the bike (7-12 Hz roll rate 3.2-3.3
+deg/s against the bike's 4.0; 7.6-8.1 with it), before the front was tightened.
+The play is not v6's caution: v5 had the same. The rear wheel's sideways slide
+(v5, v6) is already out of `bike_params.yaml` (12-07). The axle's drag is separate,
+0-0.035 N m at random in v6; with the nut left loose (0.015 measured) ~0.02
+would do as the top.
 
 ## The smallest local run worth doing
 
@@ -166,7 +190,7 @@ steps/s on v6's plant, **1470 with the crank live** and as a fourth action.
 
 | run | asks | steps | here |
 |---|---|---|---|
-| stand and get up: zero speed command, small turns, half the starts lying or mid-fall | does one policy learn both, and does it use the crank to save a fall? | 5M | ~1 h |
+| stand and get up: zero speed command, small turns, a quarter of the starts lying | does one policy learn both, and does it use the crank to save a fall? | 5M | ~1 h |
 | the full commands | does it still drive? | 20M | ~3.8 h |
 
 The steps are estimates. For scale: `righting_rl_v2` got up 80 % of the time

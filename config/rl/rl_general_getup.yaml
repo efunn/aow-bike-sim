@@ -2,7 +2,8 @@
 # docs/plans/wings-in-the-policy.md). Smoke-trained only.
 #
 # rl_general_v6.yaml with the righting crank live and driven, episodes that go
-# on through a fall. They START as v6's do, upright. It asks whether one policy
+# on through a fall. A quarter START lying, on either side; the rest upright, as
+# v6's all do. It asks whether one policy
 # learns to stand, turn on the spot and get up; it is NOT asked to drive, so
 # read the hold and spin rows of the grid and the get-ups (getup_*), not the
 # rest. Diff the two files: every change is marked.
@@ -16,7 +17,7 @@
 #
 # A zero action already gets up (the crank's centre), so eval/getup_stay should
 # reach 1 early and stay there. READ falls/blade_frac and the hold and spin
-# rows: the 0.5M smoke run stood and turned propped on a blade, 77 % of the
+# rows: the 0.5M smoke run stood and turned propped on a blade, 66 % of the
 # time, and whether 5M steps take it off the blade is the question.
 
 algo:
@@ -86,11 +87,11 @@ env:
   up_deg: 15.0           # up again: run_bike PROP_ENGAGE_DEG ...
   up_rate: 0.5           #   ... and slow [rad/s] ...
   up_hold_s: 0.3         #   ... for this long
-  start_down:            # lying and mid-fall starts, FOR THE GET-UP EVAL ONLY
-    p: 0.0               # of TRAINING episodes: none. They all start as v6's do,
-                         #   upright within init_roll_deg and still (user, 12-07),
-                         #   and the bike gets down by falling
-    p_rest: 0.4          # with p > 0: of those lying; the others mid-fall
+  start_down:
+    p: 0.25              # of training episodes start down; the rest as v6's do,
+                         #   upright within init_roll_deg and still (user, 12-07)
+    p_rest: 1.0          # of those LYING, half on each side; none mid-fall, which
+                         #   falling over makes by itself. The get-up eval has both
     n_per_side: 3
     kick_range: [2.0, 4.0]
     v_max: 0.4
