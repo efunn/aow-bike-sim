@@ -1,0 +1,193 @@
+name: general_rl_rules
+type: rl
+kind: general
+policy_file: general_rl_rules.npz
+params_digest: 846ed18429e42fa5
+plant_digest: 5c84fd2fd73a37e8
+control_rate_hz: 50
+v_max: 1.2
+v_lat_frac: 0.0
+vel_window_s: 0.0
+obs_zero_lat: false
+obs_odometry: true
+odometry_encoder: counts
+steer_rate_encoder: counts
+ahrs_level: tm151_filter
+ahrs_tau_s: 2.0
+ahrs_channels: both
+drivetrain_model:
+  update_every: 1
+  servo:
+    enabled: true
+    velocity_p_gain: 100
+    velocity_i_gain: 1920
+    kp_per_unit: 0.0004
+    ki_per_unit: 0.00145
+    command_delay_s: 0.004
+    measurement_delay_s: 0.004
+    velocity_filter_s: 0.012
+    velocity_limit_rad_s: 11.03
+    rotor_inertia: 0.0022
+    coulomb_friction: 0.15
+    friction_stick_stiffness: 250.0
+    friction_stick_damping: 0.2
+  detent:
+    enabled: true
+    period_deg: 7.5
+    width_deg: 1000.0
+    friction: 0.12
+    phase_deg: 0.0
+    stick_stiffness: 1000.0
+    stick_damping: 1.0
+    hill_nm: 0.12
+    hill_shape: sawtooth
+    kinetic_fraction: 0.15
+  roller_slop:
+    enabled: true
+    half_play_deg: 7.8
+    centring_stiffness: 0.01
+    damping: 5.0e-05
+    wall_timeconst_s: 0.001
+wheel_play:
+  front_axle:
+    travel_mm: 0.33
+    centring_stiffness: 4.0
+    wall_timeconst_s: 0.002
+  headset:
+    travel_mm: 0.5
+    centring_stiffness: 4.0
+    wall_timeconst_s: 0.002
+  rear_axle:
+    travel_mm: 2.5
+    centring_stiffness: 4.0
+    wall_timeconst_s: 0.002
+floor: null
+obs_pitch: true
+obs_wings: false
+act_wings: false
+obs_swing: true
+act_swing: true
+wing_max_deg: 116.9
+obs_style: false
+obs_detent: true
+swing_linkage: true
+righting_module: v2
+righting_rigid: false
+ball_prob: 0.0
+swing_tip_mass_kg: 0.0
+wing_touch_fails: false
+crank:
+  center_deg: 110.0
+  over_deg: 25.0
+  clear_deg: 1.0
+  lead_deg: 40.0
+  ease_from_deg: 10.0
+  lead_end_deg: 8.0
+  current: 785
+  overload:
+    floor_a: 0.413
+    charge_as: 0.645
+    cool_s: 0.5
+fall_continues: true
+obs_layout:
+- roll
+- roll_rate
+- yaw_rate
+- sin2steer
+- cos2steer
+- steer_rate
+- v_lon
+- v_lat
+- v_cmd_lon
+- v_cmd_lat
+- sin_psi_err
+- cos_psi_err
+- prev_steer_rate
+- prev_hub
+- prev_diff
+- pitch
+- pitch_rate
+- swing_angle
+- swing_rate
+- sin_detent
+- cos_detent
+- diff_rate
+action_space: full
+trained:
+  algo: PPO
+  timesteps: 8000000
+  net_arch:
+  - 128
+  - 128
+  export_max_diff: 2.370961120767845e-07
+  metrics:
+    survive_rate: 1.0
+    wing_touch_rate: 0.0
+    track: 0.748
+    track_geo: 0.734
+    vel_err: 0.093
+    head_err_deg: 3.2
+    n_eval: 20
+    drift_m: 0.047
+    drift_lon: 0.046
+    drift_lat: -0.009
+    drift_bearing_deg: -10.8
+    drift_max: 0.062
+    drift_sd: 0.016
+    steer_rest_deg: 18.5
+    speed_ratio_fwd: 1.037
+    speed_ratio_rev: 0.929
+    crab_ratio_left: 0.426
+    crab_ratio_right: 0.131
+    crab_head_err: 6.5
+    crab_osc: 0.0
+    wing_deg: 108.5
+    wing_duty: 0.987
+    turn_asym: 0.264
+    by_family:
+      hold:
+        n: 1
+        survive_rate: 1.0
+        head_err_tail: 2.8
+        vel_err_med: 0.023
+        drift_m: 0.047
+        drift_overshoot: 0.015
+      spin:
+        n: 2
+        survive_rate: 1.0
+        t_head_s: 1.05
+        t_head_n: 2
+        head_err_tail: 3.7
+        vel_err_med: 0.028
+      cruise:
+        n: 9
+        survive_rate: 1.0
+        t_head_s: 0.82
+        t_head_n: 6
+        head_err_tail: 4.9
+        vel_err_med: 0.074
+      crab:
+        n: 2
+        survive_rate: 1.0
+        head_err_tail: 7.3
+        vel_err_med: 0.383
+      turn_big:
+        n: 6
+        survive_rate: 1.0
+        t_head_s: 2.07
+        t_head_n: 6
+        head_err_tail: 4.3
+        vel_err_med: 0.069
+    getup_rate: 1.0
+    getup_stay: 1.0
+    getup_falls_again: 0.0
+    getup_overload: 0.0
+    getup_s: 1.12
+    getup_n: 12
+    getup_rate_right: 1.0
+    getup_rate_left: 1.0
+  smooth:
+    bound: 0.1
+    temporal: 0.04
+    second: 0.0
+  exported_from: best_model.zip

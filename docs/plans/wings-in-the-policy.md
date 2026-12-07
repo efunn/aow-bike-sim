@@ -1,8 +1,9 @@
 # Wings in the policy loop
 
-> **Status: opened 2026-12-07. The CPU env is built and the 5M pilot trained:
-> it gets up and turns on the spot, and leans on a blade to do it. Next, the
-> driving run on general rules ("The pilot", below). Everything GPU is not built.** The Pi's
+> **Status: opened 2026-12-07. The CPU env is built and two 20M driving runs on
+> general rules trained: they drive, turn and get up, always leaning on a blade.
+> Next: teach balance before giving it the crank ("The two driving runs",
+> below; not built). Everything GPU is not built.** The Pi's
 > undervoltage is its own study: `fall-and-undervolt-study.md`.
 
 ## What we want (user, 12-07)
@@ -140,7 +141,7 @@ Two attempts to make it balance, 2M steps each, both dropped (the code too):
 The second's upright episodes were so short that nearly all its steps went to
 the lying ones.
 
-### Next: general rules (user, 12-07)
+### General rules (user, 12-07)
 
 `config/rl/rl_general_rules.yaml`. Say WHAT, not how: do what the command says,
 use little motor power, do not fall or trip the crank. Balancing, leaning and
@@ -174,6 +175,72 @@ overloads.
 the same goal (tested); teleop itself has not been flown with one. `run_bike`
 refuses such a policy: it gives the policy three servos, and its fall guard
 would cut it at 60 deg.
+
+### The two driving runs (20M each, 12-07): they do everything, on a blade
+
+`general_rl_rules` on the measured wheel contact (it bounces) and
+`general_rl_rules_dead`, the same config on the old contact without the bounce
+("The sim first?", below). One seed each. Both exports are the best-scoring
+snapshot: 8M and 20M. Each flown on both floors:
+
+| | rules, bouncy | rules, no bounce | dead, bouncy | dead, no bounce |
+|---|---|---|---|---|
+| 20-command grid, no fall | 20 | 20 | 18 | 20 |
+| track | 0.748 | 0.759 | 0.755 | 0.771 |
+| speed / command, forward | 1.05 | 1.03 | 0.95 | 1.06 |
+| speed / command, reverse | 0.94 | 0.97 | 1.02 | 1.13 |
+| got up and stayed, of 12 | 12, 1.1 s | 12, 1.2 s | 12, 1.1 s | 12, 1.1 s |
+| crank held at stow, 60 drives | fell 60 | fell 60 | fell 60 | fell 60 |
+
+- **The contact did not change the answer.** Both put a blade out in the first
+  2 s and ride at a 4-10 deg lean with the crank at 101-111 deg, at every
+  speed. The no-bounce one mostly swings it out without tipping itself past
+  25 deg first (at most 9-14 deg in 7 of 8 commands; `general_rl_rules` 26-31 in all).
+- **The blade holds it up while driving.** It touches only 10-35 % of the time,
+  but it is skipping: the contact force averages 11 % of the weight at 0.6 m/s
+  and 12 % standing (`general_rl_rules`, one run each). Stop the blades touching the floor at 4 s,
+  nothing else changed, and it passes 25 deg of roll 0.2-0.3 s later, 48 of 48
+  for both.
+- Neither the score nor `falls/blade_frac` (~0.32) moved much after ~4M steps.
+- **Balancing would pay a little more when driving.** Reward per step after the
+  first 2 s, v6 s1 (which balances, the module welded) scored by the same
+  rules, 4 seeds:
+
+  | command | leaning (`general_rl_rules`) | balancing (v6 s1) |
+  |---|---|---|
+  | stand | 2.77 | 2.67 |
+  | 0.6 m/s | 2.57 | 2.75 |
+  | 1.0 m/s | 2.51 | 2.66 |
+  | 0.6 m/s, turn 90 | 2.61 | 2.72 |
+
+  Over half the leaning one's motor-power cost is the crank pushing (0.06 of
+  0.11), though a still prop needs none. So the rules do not favour leaning on
+  the move; it finds the blade first and never learns the other way. v6 is the
+  worse of the two at reverse 0.8 m/s and at turning round at 0.6 m/s.
+
+- **At speed it lifts the blade for up to a second** (seen in teleop by the user,
+  then measured: 6 x 15 s a speed, from standing). Share of the time inside a
+  gap of 0.2 s or more without a touch, and the longest gap:
+
+  | | stand | 0.6 m/s | 0.9 | 1.2 | -1.2 |
+  |---|---|---|---|---|---|
+  | `general_rl_rules` | 0, 0.2 s | 9 %, 0.8 s | 18 %, 0.7 s | 28 %, 1.0 s | 27 %, 1.0 s |
+  | `general_rl_rules_dead` | 1 %, 0.3 s | 5 %, 0.4 s | 17 %, 0.8 s | 15 %, 0.7 s | 18 %, 0.8 s |
+
+  Much the same on the other's floor, so it is the policy, not the floor it
+  flies on. One seed each. The crank stays out (median 103-107 deg).
+
+**Next, proposed: balance first, then the crank.** The same rules, but for the
+first few million steps the crank stays at stow and the starts are upright; then
+the crank and the lying and propped starts come in. `general_wings3` and `4`
+did the first half in August (wings shut until difficulty 0.4-0.5): they
+balanced, and then never used the wings, because episodes ended at 60 deg and
+there was nothing to use them for. Lying starts are the new part: there the crank
+is the only way up. Not known: whether balance lasts over a long run with the
+crank free (`wings4` had ~0.6M such steps). Dropped: more price on power or the blade
+(the 60 % attempt above did not produce it either).
+
+`swing_wing_*_floor` counts contacts, it is not a force: use `mj_contactForce`.
 
 ## The sim first?
 
@@ -246,13 +313,9 @@ fails, the reward or the starts are wrong and a pod would not fix that.
 ## Order
 
 1. ~~The CPU env, tests, a smoke run.~~ Done 12-07.
-2. ~~The 5M pilot.~~ Done 12-07. **The driving run, 20M, ~5 h:**
-
-       ./scripts/rl.sh up general --config config/rl/rl_general_rules.yaml \
-           --run-dir runs/general_rl_rules --export-name general_rl_rules
-
-   Read the driving rows, the blade while driving, and `eval/getup_stay`.
-   Teleop it with `--no-auto-up`, or the scripted get-up takes over.
+2. ~~The 5M pilot. The driving run, 20M, on both contacts.~~ Done 12-07. **Next:
+   balance first, then the crank**, on the CPU. Teleop these with `--no-auto-up`,
+   or the scripted get-up takes over.
 3. The kernels (the table above), each with its check.
 4. Pick the sim's grip and contact ("The sim first?").
 5. The full command mix as `rl_general_v7.yaml`, then a pod through
