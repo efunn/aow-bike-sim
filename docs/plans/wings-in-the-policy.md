@@ -297,7 +297,7 @@ wheel's slide, 4 seeds of every run:
 - Few falls on the bike side, and the commands are open loop (nobody reacts to
   the sim's bike).
 
-## On the bike (12-07, not flown yet)
+## On the bike (12-07)
 
 `run_bike --move general_rl_rules`: a move with a `crank:` block gets the
 righting servo as its fourth. The plan (user): drive one of these as they are,
@@ -331,9 +331,44 @@ overload estimate peaks at 0.08 of the trip.
    counts. The rides above fly the bike's.
 
 **First time**: torque off (`bike.sh bench --move general_rl_rules`), Enter, tip
-it by hand: past 25 deg to its right the mirror's crank goal must go positive,
-to its left negative. Then `bike.sh on --move ...` standing on a blade, not
+it by hand. The goal stays within 40 deg of the crank, so with the crank out at
++104 tipping it left reads +64, not negative: it must move TOWARD the side it is
+tipped to. Then `bike.sh on --move ...` standing on a blade, not
 lying, with a hand near it and Backspace ready.
+
+### First ride (261207-151118, `general_rl_rules`): it stands, and slaps the floor
+
+56 s engaged, almost all of it standing still: no servo fault, back up by itself
+from 34 deg, and the blade slapping the floor all the time. About every 0.15-0.3 s
+it pulls the blade in a few degrees, drops onto it, and answers the jolt.
+
+`analysis/policy/blade_slap.py general_rl_rules --run traces/bike/261207-151118_run
+--window 26 50` (standing, no command; 8 stands of 20 s a row; crank speed rms):
+
+| | crank [deg/s] | reversals /s | lean [deg] | stands past 25 deg |
+|---|---|---|---|---|
+| **the bike, left blade, 24 s** | **110** | **6.0** | **4.2** | |
+| blade 4 deg further out than its servo reads | 117 | 4.0 | 4.1 | 3 of 8 |
+| 2 further out | 100 | 2.9 | 4.2 | 3 of 8 |
+| where it reads | 55 | 1.9 | 4.1 | 0 |
+| 2 further in | 20 | 0.3 | 4.3 | 0 |
+| 4 further in | 6 | 0.1 | 5.1 | 0 |
+
+- **It slaps in the sim too**, and how much hangs on where the blade touches
+  (the user's suspicion: the linkage is not perfect). It stands close to the top.
+- The bike standing limp on its right blade leans ~1 deg less than the sim at
+  the same crank (7.3 at 104.1, 4.5 at 108.9), as if the blade were ~1.5 deg
+  further out than it reads.
+- NOT the blade's bounce (dampratio 0.1-1.0 on the blades: no more crank), and
+  linkage flex or play calms it. More delay makes it worse, but the AHRS's is
+  measured, 1-3 ms. A first comparison without the AHRS model blamed delay: wrong.
+- Open: the bike's quick reversals, 6 a second, are more than any offset gives.
+
+**Next run**, `config/rl/rl_general_offset.yaml`: `general_rl_rules` from scratch,
+5M, with `randomization.crank_offset_deg: 4`, a different error for each blade
+each episode, in the reading and the goal alike. Not a higher price on moving the
+crank, which must sometimes swing from side to side quickly (user), and not a
+sloped floor (earlier policies did not mind one, user).
 
 ## Getting it onto a pod
 
@@ -383,13 +418,13 @@ fails, the reward or the starts are wrong and a pod would not fix that.
 ## Order
 
 1. ~~The CPU env, tests, a smoke run.~~ Done 12-07.
-2. ~~The 5M pilot. The driving run, 20M, on both contacts.~~ Done 12-07. **Next:
-   drive `general_rl_rules` on the bike**, then the blade's contact, then a long
-   run of either way of riding. In teleop: `--no-auto-up`, or the scripted
+2. ~~The 5M pilot. The driving run, 20M, on both contacts.~~ Done 12-07. Ridden
+   12-07: it slaps. **Next: `rl_general_offset.yaml`, 5M**, judged with
+   `blade_slap.py`, then the bike again, then a long run. In teleop: `--no-auto-up`, or the scripted
    get-up takes over.
 3. The kernels (the table above), each with its check.
 4. Pick the sim's grip and contact ("The sim first?").
 5. The full command mix as `rl_general_v7.yaml`, then a pod through
    `scripts/gpu.sh`, four seeds. v6 was 80M steps x 4 on a 5090: 90 min, ~$1.90.
 6. Judge with `per_command.py` against v4 and v6, and the get-ups on their own.
-7. ~~The bike: `run_bike` gives the crank to the policy.~~ Done 12-07, not flown.
+7. ~~The bike: `run_bike` gives the crank to the policy.~~ Done and flown 12-07.

@@ -189,6 +189,15 @@ class GeneralEnv(gym.Env):
         #                   it is (reward.upright_fade_deg).
         #   start_down      a share `p` of episodes start mid-fall, lying or propped
         #                   (down_starts.drop_pool).
+        #
+        # `randomization.crank_offset_deg` (2026-12-07): WHERE A BLADE TOUCHES
+        # IS NOT WHERE THE SERVO SAYS. Per episode and per blade, the servo
+        # reads the crank that many degrees off, and its goals are in the same
+        # shifted frame (`_crank_off_at`). general_rl_rules stands close to the
+        # top: in the sim its slapping goes from 6 deg/s of crank with the
+        # blades 4 deg further in than they read to 117 with them 4 further out
+        # (the bike: 110; analysis/policy/blade_slap.py).
+        self._crank_off = np.zeros(2)      # (left, right) [rad], servo - crank
         self.crank_cfg = env.get("crank")
         if self.crank_cfg and not (self.swing_linkage and self.act_swing):
             raise ValueError("crank: needs swing_linkage and act_swing")
@@ -309,6 +318,8 @@ class GeneralEnv(gym.Env):
             self.model.geom_sameframe[self._floor_g] = 0
         self.rw = self.cfg["reward"]
         self.rand = self.cfg["randomization"]
+        if self.rand.get("crank_offset_deg") and not self.crank_cfg:
+            raise ValueError("crank_offset_deg needs the crank: block")
         self._rand = DomainRandomizer(self.model, self.rand)
         self.fall = np.deg2rad(self.rw["fall_roll_deg"])
         if self.fall_continues:
@@ -613,6 +624,21 @@ class GeneralEnv(gym.Env):
         self._np_random, _ = gym.utils.seeding.np_random(seed)
 
     # -- helpers -----------------------------------------------------------
+
+    #: Between the blades' own offsets the reading goes over linearly, this far
+    #: either side of stow [rad], so it stays one-to-one with the crank.
+    CRANK_OFF_BLEND = np.deg2rad(30.0)
+
+    def _crank_off_at(self, crank: float) -> float:
+        """What the servo reads minus where the crank is, there [rad]."""
+        lo, hi = self._crank_off
+        f = 0.5 * (1.0 + min(1.0, max(-1.0, crank / self.CRANK_OFF_BLEND)))
+        return float(lo + f * (hi - lo))
+
+    def _crank_read(self) -> float:
+        """The crank as its servo reads it: the policy's, and crank_goal's."""
+        q = float(self.data.qpos[self._wj])
+        return q + self._crank_off_at(q)
 
     def _apply_randomization(self):
         self._rand.apply(self._np_random)
@@ -1208,7 +1234,7 @@ class GeneralEnv(gym.Env):
                         o_lon, o_lat, v_cl, v_ct, psi_err, self._prev_a,
                         zero_lat=self.zero_lat, v_bar=vb,
                         pitch=(o_pitch, o_pitch_rate) if self.obs_pitch else None,
-                        wings=((float(self.data.qpos[self._wj]),
+                        wings=((self._crank_read(),
                                 float(self.data.qvel[self._wd]))
                                if (self.obs_wings or self.obs_swing) else None),
                         style=((self._style, wheel_err(
@@ -1325,10 +1351,16 @@ class GeneralEnv(gym.Env):
         self._v_bar_w = self.data.qvel[:2].copy()
         # Wings start STOWED, and the integrator is seeded from the model so
         # replay (engage_general) can seed itself the same way.
-        self._wing = (float(self.data.qpos[self._wj])
-                      if (self.wings or self.swing) else 0.0)
+        self._crank_off[:] = 0.0
         if self.crank_cfg:
-            self.data.ctrl[self._aid["wings"]] = self._wing
+            off = float(self.rand.get("crank_offset_deg", 0.0))
+            if "crank_offset_deg" in opts:              # (left, right), an eval's
+                self._crank_off[:] = np.deg2rad(opts["crank_offset_deg"])
+            elif off > 0 and self.rand["enabled"]:
+                self._crank_off[:] = np.deg2rad(rng.uniform(-off, off, 2))
+        self._wing = self._crank_read() if (self.wings or self.swing) else 0.0
+        if self.crank_cfg:
+            self.data.ctrl[self._aid["wings"]] = float(self.data.qpos[self._wj])
         self._down = self._start in ("rest", "falling")
         self._falls = self._ups = self._blade_steps = self._still = 0
         self._scrape_ep = 0.0
@@ -1405,8 +1437,7 @@ class GeneralEnv(gym.Env):
         if self.crank_cfg:
             # An ANGLE, not a rate: bounds.wing_rate_max is its span [rad].
             self._side = crank_side(self._side, self._o_roll, self.crank_cfg)
-            self._wing = crank_goal(scaled[3], self._side,
-                                    float(self.data.qpos[self._wj]),
+            self._wing = crank_goal(scaled[3], self._side, self._crank_read(),
                                     self.wing_max, self.crank_cfg)
         elif self.act_wings or self.act_swing:
             # A RATE integrated into a position target, exactly like steer,
@@ -1437,7 +1468,8 @@ class GeneralEnv(gym.Env):
             # alone, the swing actuator was never commanded in training, so
             # general_swing_rl and general_swing_open_rl trained with a 4th
             # action wired to nothing (replay, drive.py, did drive it).
-            self.data.ctrl[self._aid["wings"]] = self._wing
+            self.data.ctrl[self._aid["wings"]] = self._wing - self._crank_off_at(
+                float(self.data.qpos[self._wj]))
 
         self.data.xfrc_applied[self._chassis, :] = 0.0
         if self.rand["enabled"] and self._np_random.random() < self.rand["disturb_prob"]:

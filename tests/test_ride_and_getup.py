@@ -199,6 +199,55 @@ def test_an_overloaded_crank_ends_the_episode(env):
     assert term and info["overload"] and r < -5
 
 
+def test_a_crank_offset_moves_the_reading_and_the_goal_alike():
+    """The servo reads each blade off by its own amount and its goals land off
+    by the same, so the policy cannot see it; 0 is the env without it."""
+    from aow_sim.control.general_env import GeneralEnv, _load_rl_config
+    c = _load_rl_config("config/rl/rl_general_offset.yaml")
+    assert c["randomization"]["crank_offset_deg"] == 4.0
+    c["randomization"]["enabled"] = False
+    c["env"]["ahrs_level"] = "none"
+    env = GeneralEnv(rl_cfg=c, seed=0)
+    opt = {"start": "propped", "v_cmd": (0.0, 0.0), "psi_cmd_rel": 0.0}
+    i = env._wj
+    env.reset(seed=3, options=opt)                     # builds the start pool
+    for side, want in ((1, 4.0), (-1, -3.0)):
+        o0, _ = env.reset(seed=3, options={**opt, "side": side})
+        q0 = float(env.data.qpos[i])
+        o1, _ = env.reset(seed=3, options={**opt, "side": side,
+                                           "crank_offset_deg": (-3.0, 4.0)})
+        assert float(env.data.qpos[i]) == q0 and side * q0 > D(80)
+        assert np.flatnonzero(np.abs(o1 - o0) > 1e-9).size == 1   # the crank only
+        assert env._crank_read() - q0 == pytest.approx(D(want))
+        env.step(np.zeros(4))
+        assert (env._wing - env.data.ctrl[env._aid["wings"]]) == pytest.approx(D(want))
+    env.reset(seed=3, options=opt)
+    assert not env._crank_off.any()                    # gone at the next reset
+    q = np.radians(np.linspace(-117, 117, 400))        # one reading per crank
+    env._crank_off[:] = D(4), D(-4)
+    assert (np.diff([x + env._crank_off_at(x) for x in q]) > 0).all()
+    env._crank_off[:] = 0.0
+
+
+def test_the_crank_offset_is_drawn_per_blade_and_only_when_asked():
+    from aow_sim.control.general_env import GeneralEnv
+    c = _cfg(rand=True)
+    c["randomization"]["crank_offset_deg"] = 4.0
+    e = GeneralEnv(rl_cfg=c, seed=0)
+    off = []
+    for k in range(40):
+        e.reset(seed=k)
+        off.append(np.degrees(e._crank_off))
+    off = np.array(off)
+    assert np.abs(off).max() <= 4 and (off.std(0) > 1.5).all()
+    assert abs(np.corrcoef(off.T)[0, 1]) < 0.5          # each blade its own
+    c = _cfg(rand=True, env={"crank": None, "act_swing": False, "start_down": None,
+                             "fall_continues": False}, reward={"w_power": 0.0})
+    c["randomization"]["crank_offset_deg"] = 4.0
+    with pytest.raises(ValueError):
+        GeneralEnv(rl_cfg=c, seed=0)
+
+
 def test_older_configs_draw_and_build_as_before():
     """Absent keys: no state, no draw, no extra info, and episodes end."""
     from aow_sim.control.general_env import GeneralEnv, _load_rl_config
