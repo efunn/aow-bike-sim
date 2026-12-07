@@ -853,3 +853,34 @@ def test_a_let_go_goal_brought_onto_the_crank_is_not_input():
     goal = crank + math.radians(5.0)                   # the operator pulls
     assert h.step(t, goal, crank) == "goal moved"
     assert lead > 0
+
+
+# --- the control loop's clock (run_bike.pace) ----------------------------------
+
+def _loop(work, dt=0.01):
+    """Start times of ticks taking `work(k)` s each, as the loop paces them."""
+    now = due = 0.0
+    starts, skipped = [], 0
+    for k in range(400):
+        due += dt
+        now = max(now, due)
+        due, _, n = RB.pace(due, now, dt)
+        skipped += n
+        starts.append(now)
+        now += work(k)
+    return np.array(starts), skipped
+
+
+def test_a_loop_that_fell_behind_does_not_race_to_catch_up():
+    """Run 261206-214434: ~15 ms ticks for 6 s, then 7 ms ones for 6 s."""
+    starts, skipped = _loop(lambda k: 0.015 if 100 <= k < 200 else 0.004)
+    gaps = np.diff(starts)
+    assert np.allclose(gaps[:99], 0.01) and skipped > 0
+    assert np.allclose(gaps[110:199], 0.015), "as fast as it can, not slower"
+    assert np.allclose(gaps[203:], 0.01), "back to the rate at once"
+
+
+def test_a_small_hiccup_keeps_the_schedule():
+    starts, skipped = _loop(lambda k: 0.016 if k == 50 else 0.004)
+    assert skipped == 0
+    assert starts[-1] == pytest.approx(0.01 * len(starts))

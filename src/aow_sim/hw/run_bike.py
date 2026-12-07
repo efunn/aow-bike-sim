@@ -239,6 +239,9 @@ REARM_RATE_DPS = np.degrees(HANDOFF_RATE)
 # a single noisy sample should not re-arm a bike.
 REARM_DWELL_S = 0.2
 
+# A loop that keeps running late says so at most this often.
+SKIP_SAY_S = 5.0
+
 GRAVITY = 9.80665
 PREFLIGHT_ACCEL_TOL = 0.15               # fraction of g
 PREFLIGHT_GYRO_MAX = np.deg2rad(2.0)     # at rest
@@ -265,6 +268,24 @@ PREFLIGHT_GYRO_MAX = np.deg2rad(2.0)     # at rest
 # notice. That is an accepted limitation — the free voltage read is still the
 # right call — but it assumes regular balance charging keeps the cells matched
 # enough for the average to mean something.
+
+
+def pace(next_tick: float, now: float, dt: float) -> tuple[float, float, int]:
+    """(this tick's time, how late it is [s], ticks skipped), for a tick due
+    at `next_tick` that starts at `now`.
+
+    LESS THAN A TICK LATE keeps the schedule, so an ordinary hiccup costs no
+    average rate. A WHOLE TICK OR MORE late skips what was missed and starts
+    the schedule again from `now`. It used to run every missed tick back to
+    back: an undervolted Pi ran the policy at 60-70 Hz for 6 s, then at 140 Hz
+    for another 6 s to catch up, reading up to 2.4 s late (run
+    261206-214434). An old tick is worth nothing; the sensors are read now.
+    Elapsed time is measured from the servos' clock (`_sense`), not counted
+    in ticks, so nothing needs the missed ones."""
+    late = now - next_tick
+    if late < dt:
+        return next_tick, late, 0
+    return now, late, int(late / dt)
 
 
 class FallGuard:
@@ -715,6 +736,8 @@ class BikeRunner:
         # problem; this tells you WHERE, which is what separates "the bus
         # stalled" from "something on the control thread blocked".
         self._late: list = []
+        self._skipped = 0                 # ticks `pace` dropped
+        self._skip_said = -np.inf
         self._roll = self._roll_rate = self._yaw = 0.0
         self._dt_meas = self.dt
         self._last_servos = None          # the last good read, for _read_servos
@@ -1911,8 +1934,16 @@ class BikeRunner:
             now = time.monotonic()
             if now < next_tick:
                 time.sleep(next_tick - now)
-            slip = time.monotonic() - next_tick
+            now = time.monotonic()
+            next_tick, slip, skipped = pace(next_tick, now, self.dt)
             self.jitter.append(slip)
+            if skipped:
+                self._skipped += skipped
+                if now - self._skip_said > SKIP_SAY_S:
+                    self._skip_said = now
+                    self._event("late", f"loop running late ({slip * 1e3:.0f} "
+                                f"ms; {self._skipped} ticks skipped so far) "
+                                "-- undervoltage? vcgencmd get_throttled")
             if slip > 0.01 and len(self._late) < 40:
                 self._late.append((k, round(slip * 1e3, 1)))
 
@@ -2049,7 +2080,7 @@ class BikeRunner:
                 warn=self._warning(),
             )
             if self.rec is not None:
-                self._record_tick(next_tick + slip - t0, slip, write_s,
+                self._record_tick(now - t0, slip, write_s,
                                   voltage)
 
     # -- the onboard record ------------------------------------------------
@@ -2145,6 +2176,8 @@ class BikeRunner:
                      f"p99 {np.percentile(j, 99):.2f} ms  max {j.max():.2f} ms")
                 if self._late:
                     _say(f"  ticks over 10 ms late: {self._late}")
+                if self._skipped:
+                    _say(f"  ticks skipped: {self._skipped}")
 
 
 def lqr_unavailable(design, loop_hz: float) -> str | None:
