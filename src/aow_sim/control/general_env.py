@@ -1510,7 +1510,7 @@ class GeneralEnv(gym.Env):
                 self._odo.update(self.data, self.model.opt.timestep)
             elif self._ahrs is not None:
                 # No estimator to carry it, so the AHRS keeps its own clock --
-                # the Pi's sense rate, not the 2500 Hz physics step.
+                # the Pi's sense rate, not the 2000 Hz physics step.
                 self._ahrs.tick(self.data, self.model.opt.timestep)
         # HEADING COMES FROM THE AHRS TOO. `self._psi` is the bike's own notion
         # of where it is pointing: it sets psi_err (obs 10-11) and rotates the

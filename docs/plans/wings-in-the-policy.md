@@ -354,15 +354,22 @@ it pulls the blade in a few degrees, drops onto it, and answers the jolt.
 | 2 further in | 20 | 0.3 | 4.3 | 0 |
 | 4 further in | 6 | 0.1 | 5.1 | 0 |
 
+**These rows had sensors 9.6 ms old** (the clock bug, "Training speed" below). With
+it fixed, at the 0.5 ms step, the same command gives 89 / 56 / 38 / 18 / 5 deg/s
+and 2.4 / 1.6 / 0.9 / 0.3 / 0.0 reversals a second, top to bottom: the offset still
+decides how much it slaps, but 4 deg no longer reaches the bike's 110.
+
 - **It slaps in the sim too**, and how much hangs on where the blade touches
   (the user's suspicion: the linkage is not perfect). It stands close to the top.
 - The bike standing limp on its right blade leans ~1 deg less than the sim at
   the same crank (7.3 at 104.1, 4.5 at 108.9), as if the blade were ~1.5 deg
   further out than it reads.
 - NOT the blade's bounce (dampratio 0.1-1.0 on the blades: no more crank), and
-  linkage flex or play calms it. More delay makes it worse, but the AHRS's is
-  measured, 1-3 ms. A first comparison without the AHRS model blamed delay: wrong.
-- Open: the bike's quick reversals, 6 a second, are more than any offset gives.
+  linkage flex or play calms it. More delay makes it worse, and the sim had 9.6 ms
+  too much until 12-07; the bike's is ~2.3 ms of sample age (`hw/ahrs.py`) plus
+  the gyro's own 1-3 ms. A first comparison without the AHRS model blamed delay: wrong.
+- Open: the bike's quick reversals, 6 a second, are more than any offset gives,
+  more so with the clock fixed.
 
 **Next run**, `config/rl/rl_general_offset.yaml`: `general_rl_rules` from scratch,
 5M, with `randomization.crank_offset_deg: 4`, a different error for each blade
@@ -415,6 +422,41 @@ by 0.26M, the old wing runs survived the grid by ~2M, and the CPU drive
 policies used 20M. The first run is the one to do before any GPU port: if it
 fails, the reward or the starts are wrong and a pod would not fix that.
 
+## Training speed
+
+Measured 12-07 on the M4, `rl_general_offset.yaml`, random actions. Collecting is
+32 workers without the learner; one env is alone on a core.
+
+| | one env step | collecting |
+|---|---|---|
+| v6, crank welded (before) | 1.73 ms | |
+| crank live (before) | 3.1 | 1204 steps/s |
+| + sparse Jacobian (`build_model._apply_options`) | 2.24 | 1644 |
+| + the crank servo in C (`righting_servo.c`) | 1.96 | |
+| + 0.5 ms physics step, was 0.4 | **1.61** | **2580** |
+
+- **Sparse.** A constraint row (a contact direction, a linkage pin, a friction)
+  touches only the joints between it and the chassis: 23 % of the 25 x 30 Jacobian
+  is non-zero with a blade down. MuJoCo's auto setting stores it dense below 60
+  dofs. The solver took 35 of the 48 us of a step, and an elliptic contact that
+  slides re-updates the Hessian's factor every Newton iteration, dense or on its
+  non-zeros alone. Same problem, same answer: one step agrees to ~1e-13.
+- **C.** Compiled on first use by `native.py`, Python where there is no compiler
+  (`AOW_NATIVE=0` forces it), equal bit for bit (`test_righting_native.py`):
+  311 -> 41 us a policy step. The other hooks are still Python, ~0.35 ms a step.
+- **0.5 ms.** `analysis/contact/timestep_policies.py`: `general_rl_rules` and a v6
+  seed drive, stand on a blade and get up alike at 0.2, 0.4 and 0.5 ms.
+- **The clock bug it turned up.** 25 steps of 0.4 ms sum to just under 10 ms, so
+  each 100 Hz sensor tick fired one step late and the policy read sensors 9.6 ms
+  old: every CPU-trained policy and CPU eval since 2026-08-26, not the GPU runs,
+  which count steps. At 0.2 and 0.5 ms it was 0. Fixed (`sim_odometry.ticks_due`).
+  Standing on a blade with the bug, at 0.4 ms only, the crank worked at 119 deg/s
+  against 84 without (4 deg out). The sim's age is now 0 where the bike's is
+  ~2.3 ms: modelling that is open.
+
+**The GPU is the next big one, and it will be ported** (the table above), once a
+policy stops slapping.
+
 ## Order
 
 1. ~~The CPU env, tests, a smoke run.~~ Done 12-07.
@@ -422,7 +464,8 @@ fails, the reward or the starts are wrong and a pod would not fix that.
    12-07: it slaps. **Next: `rl_general_offset.yaml`, 5M**, judged with
    `blade_slap.py`, then the bike again, then a long run. In teleop: `--no-auto-up`, or the scripted
    get-up takes over.
-3. The kernels (the table above), each with its check.
+3. The GPU port: the kernels (the table above), each with its check. Waits for a
+   policy that does not slap.
 4. Pick the sim's grip and contact ("The sim first?").
 5. The full command mix as `rl_general_v7.yaml`, then a pod through
    `scripts/gpu.sh`, four seeds. v6 was 80M steps x 4 on a 5090: 90 min, ~$1.90.

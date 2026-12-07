@@ -940,7 +940,7 @@ class SimAhrs:
 
         `sample()` takes a tick period; this takes however much time the caller
         has burned, and holds the last reading in between -- so teleop looping
-        at the 2500 Hz physics step and an env looping at 50 Hz both get a
+        at the 2000 Hz physics step and an env looping at 50 Hz both get a
         sensor sampled at `hz`, which is what the Pi reads. Without this the
         error process runs at the CALLER's rate, and its correlation time
         (measured in seconds) would mean something different in each one.
@@ -949,7 +949,7 @@ class SimAhrs:
         directly because it already ticks at the sense rate.
         """
         self._acc += float(dt)
-        n = int(self._acc / self._dt)
+        n = int(self._acc / self._dt + 1e-6)      # sim_odometry.ticks_due
         if n:
             self._acc -= n * self._dt
             for _ in range(min(n, 4)):

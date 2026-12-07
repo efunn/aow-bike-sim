@@ -19,12 +19,13 @@
 # Plain scalars are simulation or tuning knobs, not physical quantities.
 
 sim:
-  # 4e-4 s since 2026-08-15 (was 2e-4). The contact is insensitive to it: ride
-  # ripple, airborne fraction, peak normal force and rest penetration are flat
-  # from 5e-5 to 6e-4 s (analysis/contact/contact_surrogates.py --study
-  # timestep). 6e-4 dropped the LQR's system-ID fit below its test floor, which
-  # is why it stopped at 4e-4; 2e-3 falls over.
-  timestep: 4.0e-4
+  # 5e-4 s since 2026-12-07 (4e-4 from 2026-08-15, 2e-4 before). The contact is
+  # flat from 5e-5 to 6e-4 s (analysis/contact/contact_surrogates.py --study
+  # timestep), and two policies drive, stand on a blade and get up alike at 2e-4,
+  # 4e-4 and 5e-4 (analysis/contact/timestep_policies.py). 5e-4 is also the
+  # longest step the wheel play's stops allow: their 1 ms time constant is two
+  # steps, MuJoCo's floor. It must divide 10 ms, the sense loop's tick.
+  timestep: 5.0e-4
   integrator: implicitfast
   cone: elliptic          # elliptic friction cones + Newton solver (MuJoCo default solver)
   impratio: 10.0
@@ -179,7 +180,7 @@ drivetrain:
 # (drivetrain_model.attach_hooks sets that up with the XC330 frictions).
 # drivetrain_model.base_params strips this block to give the ideal plant.
 drivetrain_model:
-  # Physics steps per firmware update (sim knob). 1 = every 0.4 ms step; the
+  # Physics steps per firmware update (sim knob). 1 = every 0.5 ms step; the
   # frictions run every step regardless.
   update_every: 1
 

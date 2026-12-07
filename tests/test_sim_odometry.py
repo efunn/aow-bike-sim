@@ -240,3 +240,17 @@ def test_first_read_does_not_outrun_the_ahrs_sample(model, params):
     with odo.estimated(data, model.opt.timestep):    # must not raise
         pass
     assert ahrs._cache is not None
+
+
+@pytest.mark.parametrize("step", [2e-4, 2.5e-4, 4e-4, 5e-4, 1e-3])
+def test_every_100hz_tick_lands_on_its_step(step):
+    """The policy reads the sensors after a whole number of ticks: a tick one
+    physics step late is 10 ms of extra lag (sim_odometry.ticks_due)."""
+    from aow_sim.sim_odometry import ticks_due
+    acc, fired, per_policy = 0.0, [], round(0.02 / step)
+    for k in range(1, 50 * per_policy + 1):
+        acc += step
+        n = ticks_due(acc, 0.01)
+        acc -= n * 0.01
+        fired += [k] * n
+    assert fired == [round(0.01 / step) * i for i in range(1, 101)]

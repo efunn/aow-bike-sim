@@ -228,8 +228,9 @@ def test_the_split_did_not_move_the_plant_digest():
                           linkage_journal_radius 7 -> 8 mm (18 and 14 dia)
         7312d4e7d3f77f94  2026-12-07  wheel_play.rear_axle_lateral out: the
                           omni wheel's slide along its axle, +-0.5 mm
+        917438ae2452322a  2026-12-07  sim.timestep 4e-4 -> 5e-4
     """
-    assert plant_digest(load_params()) == "7312d4e7d3f77f94"
+    assert plant_digest(load_params()) == "917438ae2452322a"
 
 
 def test_every_part_gets_priority_so_it_dictates_its_contact():

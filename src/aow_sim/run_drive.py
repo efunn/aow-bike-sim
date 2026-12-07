@@ -4515,7 +4515,7 @@ def _teleop(model, params, eq_qpos, hockey=False, general=None,
             elif k in _KEYS_SLOWER + _KEYS_FASTER:
                 # - halves speed, = doubles it. Clamped to 1x..64x. Below 1x
                 # the pacing loop cannot keep up anyway (it only ever sleeps,
-                # never skips). The top is soft: past ~42x -- 1/60/timestep --
+                # never skips). The top is soft: past ~33x -- 1/60/timestep --
                 # a frame is already one physics step, so further slowdown
                 # comes out of the FRAME RATE rather than the step count. 64x
                 # is one doubling past that and visibly choppier; it is left

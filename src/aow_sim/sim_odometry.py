@@ -40,6 +40,18 @@ from .hw.rate_filter import RateFilter
 from .hw.bike_bus import CONTROL_HZ_DEFAULT
 from .hw.odometry import VelocityEstimator, body_to_world
 
+def ticks_due(acc: float, period: float) -> int:
+    """Whole `period`s in the accumulated time, rounding aside.
+
+    25 steps of 0.4 ms sum to a hair UNDER 10 ms in floating point, so a bare
+    int(acc / period) fired each 100 Hz tick one physics step late: the second
+    one landed just after the 50 Hz policy had read it, and the policy flew on
+    sensors 9.6 ms old. From 2026-08-26 (544e462, this clock) to 2026-12-07, in
+    every CPU-trained policy and eval; at 0.2, 0.25 and 0.5 ms the sums come
+    out the other way and the age is 0. The GPU env counts steps and never had it."""
+    return int(acc / period + 1e-6)
+
+
 SENSORS = ("ahrs_gyro", "ahrs_accel", "ahrs_quat",
            "input_a_vel", "input_b_vel", "input_a_pos", "input_b_pos",
            "steer_pos")
@@ -155,7 +167,7 @@ class SimOdometry:
         # acceleration and applies a confidence-weighted correction once per
         # tick -- so the rate it is ticked at changes what it does. Before
         # this it inherited whatever its caller looped at: 50 Hz from
-        # GeneralEnv (`ctrl_dt`), and 2500 Hz from teleop, which passed
+        # GeneralEnv (`ctrl_dt`), and 2000 Hz from teleop, which passed
         # `model.opt.timestep`. Three callers, three different estimators, none
         # of them the Pi's 100 Hz.
         # Optional TM151 error model. None means the AHRS channels are read
@@ -276,7 +288,7 @@ class SimOdometry:
         estimator ticks at its own `odo_hz` and HOLDS its last value in
         between, which is exactly what the controller sees on the bike: the
         sense loop runs at 100 Hz and every reader between ticks gets the same
-        numbers. Callers may therefore loop at any rate -- teleop at the 2500 Hz
+        numbers. Callers may therefore loop at any rate -- teleop at the 2000 Hz
         physics step, GeneralEnv at its 50 Hz control step -- and get the same
         estimator either way.
 
@@ -291,7 +303,7 @@ class SimOdometry:
         if self.ahrs is not None and self.ahrs._cache is None:
             self.ahrs.sample(data, self.odo_dt)
         self._acc += float(dt)
-        n = int(self._acc / self.odo_dt)
+        n = ticks_due(self._acc, self.odo_dt)
         if n:
             self._acc -= n * self.odo_dt
             # Cap the catch-up: a caller that hands over a huge dt (a reset, a
@@ -417,7 +429,7 @@ class SimSteerRate:
         if self.encoder == "joint":
             return float(data.qvel[self.dof])
         self._acc += float(dt)
-        n = int(self._acc / self.odo_dt)
+        n = ticks_due(self._acc, self.odo_dt)
         if n:
             self._acc -= n * self.odo_dt
             for _ in range(min(n, 4)):

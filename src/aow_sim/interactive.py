@@ -28,8 +28,8 @@ def steps_per_frame(timestep: float, slowmo: float = 1.0, fps: float = 60.0) -> 
     wall time inside a frame instead would render at fps/slowmo -- 6 fps at
     10x, a stutter rather than slow motion.
 
-    It bottoms out at 1: past `1/fps/timestep` (about 42x at the shipped 60 fps
-    and 4e-4 timestep) every frame is already a single physics step, and
+    It bottoms out at 1: past `1/fps/timestep` (about 33x at the shipped 60 fps
+    and 5e-4 timestep) every frame is already a single physics step, and
     further slowdown can only come from longer frames, so the frame rate starts
     falling instead. That is the ceiling worth asking for, the same one
     analysis/contact/wheel_slowmo.py documents for its offline renders.
