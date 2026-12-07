@@ -485,3 +485,106 @@ def test_a_pump_that_gets_the_crank_up_hands_to_the_lift_and_props():
     out = _pump(seq, crank_of, roll_of, lambda t: 0.0)
     phases = [ph for _, ph, _ in out]
     assert "pump" in phases and seq.phase == "propped"
+
+
+def test_the_lift_eases_into_its_target():
+    """`lift_ease_deg`: full rate to that crank angle, then slowing evenly to
+    `lift_end_dps`, landing on the target. Both sides; off by default."""
+    for side in (1.0, -1.0):
+        seq = SwingSit(DEPLOY, hand_off=False, lift_dps=120.0, retry_s=None,
+                       lift_ease_deg=50.0, lift_end_dps=15.0)
+        seq.side = side
+        seq._lift_from = -side * np.deg2rad(25.0)
+        target = side * np.deg2rad(110.0)
+        _, T = seq._lift_ramp(target, 0.0)
+        assert np.isclose(T, 75.0 / 120.0 + 2 * 60.0 / 135.0)
+        t = np.arange(0.0, T, 0.001)
+        g = side * np.degrees([seq._lift_ramp(target, x)[0] for x in t])
+        v = np.diff(g) / 0.001
+        assert np.allclose(v[g[1:] < 49.9], 120.0)
+        assert np.all(np.diff(v) < 1e-6) and abs(v[-1] - 15.0) < 1.0
+        assert abs(g[-1] - 110.0) < 0.1
+        assert seq._lift_ramp(target, T + 0.1)[0] == target
+        seq.lift_ease = None
+        assert np.isclose(seq._lift_ramp(target, 0.0)[1], 135.0 / 120.0)
+
+
+def test_the_stop_eases_the_goal_back_to_the_crank():
+    """At `prop_at_deg` the goal is up to 10 deg ahead of the crank; it comes
+    back over `prop_ease_s`, never in one step, and ends on the crank."""
+    for side in (1.0, -1.0):
+        seq = SwingSit(DEPLOY, hand_off=False, lift_dps=120.0, retry_s=None,
+                       lift_to_deg=np.degrees(DEPLOY), lift_ease_deg=50.0,
+                       lift_end_dps=15.0, prop_at_deg=107.0, prop_current=0.0)
+        seq.get_up(0.0, side * np.deg2rad(73.0))
+        t, crank, goals = 0.0, 0.0, []
+        while seq.phase == "lift" or t - seq._t0 < 0.5:
+            roll = np.deg2rad(73.0 if crank < np.deg2rad(60.0) else 7.0)
+            cmd = seq.step(t, side * roll, 0.0, side * crank)
+            goals.append(np.degrees(side * cmd.crank))
+            if seq.phase == "lift":         # a crank 8 deg behind its goal
+                crank = max(crank, side * cmd.crank - np.deg2rad(8.0))
+            t += 0.01
+            assert t < 5.0
+        assert seq.phase == "propped" and not seq.short
+        assert np.max(np.abs(np.diff(goals[-60:]))) < 1.0
+        assert goals[-1] == pytest.approx(np.degrees(crank), abs=0.01)
+
+
+def test_a_bike_that_bounces_off_the_blade_is_kicked_again_not_lowered():
+    """Run 261206-220203: touched the blade at 5 deg, came back upright, and
+    `settle` ran out on the clock and pulled the blade from under it."""
+    for side in (1.0, -1.0):
+        def fly(bounces):
+            seq = SwingSit(DEPLOY, hand_off=False, retry_s=None)
+            seq.lie_down(0.0, side=side)
+            t, roll, phases, n = 0.0, 0.0, [], 0
+            while seq.phase not in ("lower", "retract") and t < 10.0:
+                was = seq.phase
+                seq.step(t, side * np.deg2rad(roll), 0.0, side * np.deg2rad(110.0))
+                if seq.phase != was:
+                    phases.append(seq.phase)
+                if seq.phase == "kick":
+                    roll += 0.5
+                elif seq.phase == "settle":
+                    if was == "kick":
+                        n += 1
+                    roll = max(-0.7, roll - 0.2) if n <= bounces else 5.5
+                t += 0.01
+            return seq, phases
+        seq, phases = fly(1)
+        assert phases == ["deploy", "kick", "settle", "kick", "settle", "lower"]
+        seq, phases = fly(99)           # never stays on it: the policy has it back
+        assert phases[-1] == "retract" and seq.aborted and "lower" not in phases
+        assert phases.count("kick") == 1 + seq.rekicks
+
+
+def test_the_blade_swings_out_eased_not_stepped():
+    for side in (1.0, -1.0):
+        seq = SwingSit(DEPLOY, hand_off=False, swing_s=0.5, deploy_s=0.4)
+        start = side * np.deg2rad(-4.0)         # where a ride left the crank
+        seq.lie_down(0.0, side=side)
+        goals, t = [], 0.0
+        while seq.phase in ("stop", "deploy"):
+            cmd = seq.step(t, 0.0, 0.0, start)
+            assert cmd.policy or seq.phase == "kick"
+            goals.append(side * np.degrees(cmd.crank))
+            t += 0.01
+        rate = np.diff(goals) / 0.01
+        assert goals[0] == pytest.approx(-4.0)
+        assert goals[-1] == pytest.approx(110.0)
+        assert rate.min() >= -1e-6 and rate.max() < 370.0
+        assert t == pytest.approx(0.9, abs=0.04)
+
+
+def test_the_lie_down_blade_angle_is_per_side():
+    for side, to in ((-1.0, 110.0), (1.0, 107.0)):
+        seq = SwingSit(DEPLOY, hand_off=False, lie_deg=(110.0, 107.0))
+        seq.lie_down(0.0, side=side)
+        t, seen = 0.0, {}
+        while seq.phase != "lower" and t < 5.0:
+            cmd = seq.step(t, side * np.deg2rad(5.0), 0.0, side * np.deg2rad(to))
+            seen[seq.phase] = side * np.degrees(cmd.crank)
+            t += 0.01
+        assert set(seen) >= {"kick", "settle", "lower"}
+        assert all(v == pytest.approx(to) for v in seen.values())

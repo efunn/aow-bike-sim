@@ -94,17 +94,7 @@ class _Bus:
 
 def _runner(roll=0.0, state="engaged"):
     r = SimpleNamespace(
-        sit=SwingSit(np.radians(116.9), hand_off=False,
-                     rest_deg=RB.LIE_REST_DEG, lift_dps=RB.SIT_DPS,
-                     lower_dps=RB.SIT_DPS, lower_map=RB.LIE_MAP,
-                     lower_roll_dps=RB.LIE_ROLL_DPS,
-                     lower_roll_acc=RB.LIE_ROLL_ACC, retry_s=None,
-                     pump_s=RB.PUMP_S, prop_current=RB.PROP_CURRENT,
-                     nudge_dps=RB.NUDGE_DPS,
-                     lift_to_deg=tuple(116.9 if v == "stroke" else v for v in
-                                       (RB.LIFT_TO_DEG["left"],
-                                        RB.LIFT_TO_DEG["right"])),
-                     nudge_to_deg=RB.PROP_ENGAGE_DEG - 0.5), bus=_Bus(),
+        sit=SwingSit(np.radians(116.9), **RB.sit_settings(116.9)), bus=_Bus(),
         guard=RB.FallGuard(),
         torque=True, hold=False, controller="policy",
         link=SimpleNamespace(peer=("192.168.0.114", 5000)), _link_lost=False,
@@ -226,7 +216,8 @@ def test_get_up_stops_propped_with_the_drives_limp_and_waits():
     assert cmd.limp and not cmd.policy
     assert r._state() == "propped" and r.guard.state == "standby"
     assert r.bus.calls[-1] == ("torque", False, (1, 2)), "the steer stays on"
-    assert r.bus.goal == pytest.approx(STOW + np.radians(110.0))
+    assert r.bus.goal == pytest.approx(STOW + np.radians(RB.PROP_AT_DEG),
+                                       abs=0.02), "held where it stopped"
     for _ in range(500):                 # 5 s: nothing hands it over
         assert r._sit_step().limp
         r.data.time += 0.01
@@ -293,7 +284,7 @@ def test_get_up_from_resting_props_on_the_blade_it_is_on():
     r._sit_from(0, 1)
     assert r.sit.phase == "lift" and r.sit.side == -1.0
     _run(r, lambda r: r.sit.phase == "propped", lambda p: -6.0)
-    assert r.bus.goal == pytest.approx(STOW - math.radians(110.0))
+    assert r.bus.goal == pytest.approx(STOW - math.radians(RB.PROP_AT_DEG), abs=0.02)
     assert r.engaged == []
 
 
@@ -624,13 +615,13 @@ def test_a_let_go_prop_sagged_past_the_window_is_nudged_back_in_and_handed_off(
     assert r.sit.phase == "balance" and r.guard.state == "engaged"
 
 
-@pytest.mark.parametrize("side,to", [(-1.0, 116.9), (1.0, 110.0)])
+@pytest.mark.parametrize("side,to", [(-1.0, 116.9), (1.0, 116.9)])
 def test_the_lift_pushes_to_its_sides_target_and_a_left_style_stall_still_props(
         side, to):
     """The left lifts stalled at crank 96-99, roll 14-16, with the push
-    easing off against a 110 goal (runs 261027-143131, -144242). The goal
-    now ramps to the stroke; the stall is still a prop, not BLOCKED, since
-    both checks are against the 110 lean."""
+    easing off against a 110 goal (runs 261027-143131, -144242); a stall
+    there is still a prop, not BLOCKED. Short of PROP_AT_DEG the linkage
+    does not hold it unpowered (run 261206-213402), so it stays held."""
     r = _runner(roll=side * 80.0, state="cut")
     r._sit_from(0, 1)
     goals = []
@@ -646,8 +637,45 @@ def test_the_lift_pushes_to_its_sides_target_and_a_left_style_stall_still_props(
         if r.sit.phase != "lift":
             break
     assert max(goals) == pytest.approx(math.radians(to), abs=1e-6), \
-        "left to the stroke, right to the lean (run 261027-145541)"
+        "it creeps on to the stroke, looking for PROP_AT_DEG"
     assert r.sit.phase == "propped" and r.sit.failed is None
+    assert r.sit.short
+    for _ in range(300):
+        r._sit_step()
+        r.data.time += 0.01
+    assert r._righting_current == round(600 * RB.PROP_SHORT_CURRENT)
+
+
+def test_a_bike_that_drops_off_its_prop_is_down_not_propped():
+    """Run 261206-213402 (mirrored): let go, the bike dropped onto its side
+    with the crank swung through to 47 the other way. Still `propped`, a
+    get-up was refused and "down" drove the wrong blade under it."""
+    r = _runner(roll=80.0, state="cut")
+    _propped(r)
+    r._sit_step()
+    r._roll, r._righting_pos = math.radians(72.0), STOW - math.radians(47.0)
+    r._sit_step()
+    r.data.time += 0.1
+    r._sit_from(1, 1)                    # down, before it has settled
+    assert r.sit.phase == "propped" and "ignored" in r.said[-1][1]
+    for _ in range(60):
+        r._sit_step()
+        r.data.time += 0.01
+    assert r.sit.phase == "riding" and r.guard.state != "engaged"
+    assert "is down" in r.said[-1][1]
+    r._sit_from(1, 2)                    # get up works, on the side it lies on
+    assert r.sit.phase == "lift" and r.sit.side == 1.0
+
+
+def test_a_lift_that_goes_over_the_top_ends_there():
+    r = _runner(roll=80.0, state="cut")
+    r._sit_from(0, 1)
+    r._sit_step()
+    r._roll = math.radians(-74.0)
+    for _ in range(60):
+        r._sit_step()
+        r.data.time += 0.01
+    assert r.sit.phase == "riding" and "is down" in r.said[-1][1]
 
 
 # --- the manual crank's stall rule (run_bike MANUAL_STALL_S) -------------------

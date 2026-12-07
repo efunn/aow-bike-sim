@@ -111,10 +111,30 @@ REST_CRANK_DEG = 45.0
 # 261026-034200, -034517, -040340) and the bike dropped -68.7 -> -74.5 ->
 # -73.7 deg at 32 deg/s -- the CLUNK. Lowered to 75 (run -040425), roll was
 # already flat at -73.6 by ~23 deg and the blade only pressed past it.
-# 25 stops just short of the rest, so the blade never props the bike up.
-# The SIM puts this rest at ~77 deg (and the lie-down's sweep agreed with
-# itself there); the bike is the authority.
-LIE_REST_DEG = 25.0
+# 25 stopped just short of the rest, so the blade never propped the bike up.
+# 45 since 2026-12-06, the new horn drive: it back-drives easily, and let go
+# at 27 the crank swung on to 43-45 within 0.2 s, the bike slumping onto it
+# (run 261206-213402, right x2; -212559).
+# The sim, with the new drive's friction, let go at 45 stays at 43 too.
+LIE_REST_DEG = 45.0
+# THE LIE-DOWN'S START, softened 2026-12-06. The blade's goal was a step: out
+# at ~650 deg/s in 0.2 s, stopped dead, the bike rocking up to 3.5 deg under
+# the policy. Then the tip, 20 rad/s of differential, put it on the blade at
+# ~80 deg/s and it bounced, one of ten enough to need a second tip (run
+# 261206-221054). Now the blade swings out over SWING_S, the policy gets
+# SWING_SETTLE_S, and the tip is 15. Sim, 12 lie-downs each: onto the blade at
+# 71 deg/s mean, not 87, and 12 of 12 down on the first tip either way. The
+# sim bounces less than the bike (0.2-0.7 deg), so it cannot show that part.
+# Flown (run -221827): 12 of 12 on the first tip, at 47-73 deg/s.
+SWING_S = 0.5
+SWING_SETTLE_S = 0.4
+TIP_DIFF = 15.0
+# How far out the blade goes to lie down or park, crank deg per side. LESS
+# leans the bike further onto it. If the right side skips off its blade, try
+# right 107: at 110 the bike rests there at ~3-5 deg roll (left 5-6.5), and 2
+# of 8 right lie-downs bounced back to under 2 (run 261206-221827). The
+# get-up is not affected (PROP_AT_DEG).
+LIE_BLADE_DEG = {"left": 110.0, "right": 110.0}
 # The crank's speed both ways, lift and lower. The lower was the sim's 30
 # deg/s (tuned against a 211 deg/s drop at 120 there): on the bike, run
 # 261026-041350, down took 5.3 s against 1.25 s up, roll following the
@@ -188,7 +208,28 @@ MANUAL_IDLE_S = _crank_lead.IDLE_S
 # RIGHT at 110: at the stroke it reached its prop at -67 to -97 deg/s of
 # roll and went over the top twice in four; at 110, -21 / -35 deg/s and it
 # stayed (run -143131).
-LIFT_TO_DEG = {"left": "stroke", "right": None}
+# BOTH THE SAME since 2026-12-06, ending on PROP_AT_DEG: the new horn drive
+# loses less (412-464 mA s a lift, crank -20 to 90, against ~480-800 in
+# November), and both sides went over the top, reaching the prop at 92-106
+# deg/s (run 261206-212559).
+LIFT_TO_DEG = {"left": "stroke", "right": "stroke"}
+# THE LIFT'S END, eased (SwingSit `lift_ease_deg`): the goal runs at SIT_DPS
+# to this crank angle, then slows evenly to LIFT_END_DPS at the 110 lean and
+# creeps on at that until the crank is at PROP_AT_DEG. At a flat 120 deg/s
+# the crank is ~18 deg behind its goal and still pushing hard when the bike
+# reaches the prop. Goal Current is not the knob (sim, the old friction): 650
+# arrives as fast as 785, and 550 does not lift. Flown to a 110
+# goal (run 261206-213402): 4 of 4 up, none over the top.
+LIFT_EASE_DEG = 50.0
+LIFT_END_DPS = 15.0
+# HOW FAR OUT THE CRANK MUST BE to be let go (SwingSit `prop_at_deg`). Same
+# run, unpowered: 102.7 (right) stood, 104.0 (right) and -100.6 (left, x2)
+# crept, then dropped the bike at 120-415 deg/s. By hand or after a get-up,
+# 107.4 and -108.0 stood (roll 5.9, -5.8). Short of it, the crank is held at
+# PROP_SHORT_CURRENT of the operator's Goal Current: ~310 mA of 785, over the
+# 190-296 a held prop drew and under the overload's 413.
+PROP_AT_DEG = 107.0
+PROP_SHORT_CURRENT = 0.4
 # ENTER FROM A PROP: its own window, wider than the re-arm after a fall
 # (REARM_ROLL_DEG, 12). The blade stays planted through `balance` -- a
 # kickstand until the bike is upright -- and the props the bike rests on
@@ -212,6 +253,28 @@ PROP_ENGAGE_DEG = 15.0
 NUDGE = False
 NUDGE_DPS = 10.0
 NUDGE_STILL_DPS = 10.0
+
+
+def sit_settings(travel_deg: float, rearm_deg: float = RECOVER_DEG) -> dict:
+    """The SwingSit the bike flies, as keyword arguments. In one place so the
+    tests and the sim's fits (analysis/mechanism/linkage_friction_fit.py) fly
+    the same one."""
+    return dict(
+        hand_off=False, retry_s=None, pump_s=PUMP_S,
+        # down
+        rest_deg=LIE_REST_DEG, swing_s=SWING_S, deploy_s=SWING_SETTLE_S,
+        kick=TIP_DIFF, lie_deg=(LIE_BLADE_DEG["left"], LIE_BLADE_DEG["right"]),
+        lower_dps=SIT_DPS, lower_map=LIE_MAP, lower_roll_dps=LIE_ROLL_DPS,
+        lower_roll_acc=LIE_ROLL_ACC,
+        # up
+        lift_dps=SIT_DPS, lift_ease_deg=LIFT_EASE_DEG, lift_end_dps=LIFT_END_DPS,
+        lift_to_deg=tuple(travel_deg if v == "stroke" else v for v in
+                          (LIFT_TO_DEG["left"], LIFT_TO_DEG["right"])),
+        prop_at_deg=PROP_AT_DEG, short_current=PROP_SHORT_CURRENT,
+        prop_current=PROP_CURRENT, nudge_dps=NUDGE_DPS,
+        nudge_to_deg=max(PROP_ENGAGE_DEG, rearm_deg) - 0.5)
+
+
 # "sit": the swing-sit sequence is running (BikeRunner._sit_step); "lying":
 # it has finished lying down and holds the bike there until a get-up;
 # "propped": a get-up has stood the bike on a blade, drives limp (steer held
@@ -701,20 +764,8 @@ class BikeRunner:
         mod = (self.params.get("righting") or {}).get("module") or {}
         travel = ((mod.get("linkage") or {}).get("stroke") or {}).get(
             "crank_travel_deg")
-        self.sit = (SwingSit(np.radians(float(travel)), hand_off=False,
-                             rest_deg=LIE_REST_DEG, lift_dps=SIT_DPS,
-                             lower_dps=SIT_DPS, lower_map=LIE_MAP,
-                             lower_roll_dps=LIE_ROLL_DPS,
-                             lower_roll_acc=LIE_ROLL_ACC, retry_s=None,
-                             pump_s=PUMP_S, prop_current=PROP_CURRENT,
-                             nudge_dps=NUDGE_DPS,
-                             lift_to_deg=tuple(
-                                 float(travel) if v == "stroke" else v
-                                 for v in (LIFT_TO_DEG["left"],
-                                           LIFT_TO_DEG["right"]))
-                             if travel else None,
-                             nudge_to_deg=max(PROP_ENGAGE_DEG,
-                                              self.guard.rearm_deg) - 0.5)
+        self.sit = (SwingSit(np.radians(float(travel)), **sit_settings(
+                        float(travel), self.guard.rearm_deg))
                     if self.bus.id_right and travel and not self.hold else None)
         self._r_stow = np.radians(float(cfg.get("righting_stow_deg", 180.0)))
         self._r_sign = float(cfg.get("righting_sign", 1))
@@ -1196,9 +1247,16 @@ class BikeRunner:
         crank = (None if self._righting_pos is None
                  else (self._righting_pos - self._r_stow) * self._r_sign)
         out = crank is not None and abs(crank) >= np.radians(REST_CRANK_DEG)
-        resting = out and (self.sit is not None and self.sit.phase == "propped"
-                           or (self.guard.state != "engaged"
-                               and self._resting_crank() is not None))
+        # ON the blade, not fallen off it: a bike that had dropped from its
+        # prop lay on its left with the crank at +47, and "down" took that as
+        # the RIGHT blade and lifted it (run 261206-213402, twice). Near
+        # upright a prop may lean a little either way.
+        resting = out and (
+            self.sit is not None and self.sit.phase == "propped"
+            and (np.sign(crank) == np.sign(self._roll)
+                 or abs(self._roll) < np.radians(PROP_ENGAGE_DEG))
+            or (self.guard.state != "engaged"
+                and self._resting_crank() is not None))
         riding = self.guard.state == "engaged" and self.controller == "policy"
         why = None
         if self.sit is None:
@@ -1299,6 +1357,16 @@ class BikeRunner:
         Runs where the fall guard would; the caller writes the drives."""
         if not self._sit_owns():
             return None
+        if (self.sit.phase == "propped" or (
+                self.sit.phase == "lift" and self.sit.side * self._roll < 0.0)) \
+                and self.sit.fallen(self.data.time, self._roll, self._roll_rate):
+            # Off its prop, or over the top, and lying still: not `propped`
+            # any more, which would refuse a get-up and lower a blade the
+            # bike is not on. Everything limp; a get-up starts from here.
+            self._sit_release("the bike is down (roll "
+                              f"{np.degrees(self._roll):+.0f} deg) -- get up "
+                              "to try again", cut=True)
+            return None
         if self.sit.phase in ("propped", "nudge"):
             # Limp already, so a disengage changes nothing here; a lost link,
             # a pack cut or a fault still ends it. Enter (the guard's consent)
@@ -1354,7 +1422,7 @@ class BikeRunner:
         if self.sit.phase != self._sit_said:
             self._sit_said = self.sit.phase
             self._event("sit", self.sit.phase + (
-                " -- lie-down ABORTED: it went over the other way"
+                " -- lie-down ABORTED: it would not lean onto the blade"
                 if self.sit.phase == "retract" and self.sit.aborted else
                 f" -- get-up {self.sit.failed.upper()} at crank "
                 f"{np.degrees(crank):+.0f} deg: lowering back, press again"
@@ -1382,7 +1450,7 @@ class BikeRunner:
             self.guard.consent = False      # an Enter from before is not one for now
             self._event("sit", "PROPPED: drives limp, steer holding, wings "
                         + ("let go" if self.sit.prop_current == 0.0
-                           else "holding")
+                           and not self.sit.short else "holding")
                         + " -- Enter hands it to the policy")
         if cmd.policy:
             self._sit_steer = self._sit_steer_t = None

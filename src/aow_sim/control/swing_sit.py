@@ -15,12 +15,19 @@ DOWN, as gently as the module allows:
              balancing. NOT the full stroke: at 116.9 deg the blade already
              touches the floor upright, and when the policy is cut it props
              the bike over the OTHER way -- every trial fell away from it.
+             The goal swings out over `swing_s` (0: a step, ~650 deg/s on
+             the bike), then `deploy_s` for the policy to settle.
     kick     policy off, drives held, steer held; the rear differential moves
              the rear contact away from the blade, so the bike leans onto
              it -- held until it leans `lean_on_deg` that way (closed loop).
              If it goes `abort_deg` the OTHER way instead, the policy gets
              the bike back and the blade folds away (`aborted`).
     settle   drives held; the bike comes to rest on wheels + blade (~6 deg).
+             One that bounces back off the blade, under half `lean_on_deg`,
+             is kicked again, up to `rekicks` times, then `aborted`: the
+             blade is never pulled from a bike not leaning on it. Run
+             261206-220203's touched at 5 deg, came back to stand at -0.7,
+             and fell at 521 deg/s once the blade had gone.
     lower    crank ramped back to centre at `lower_dps`; the bike rolls down
              onto its side. With `rest_deg` > 0 the ramp carries on THROUGH
              centre to `rest_deg` the other way: where the bike, lying on
@@ -106,6 +113,20 @@ stops there:
              per side: at the stroke the right side reached its prop at
              -67 to -97 deg/s of roll and went over twice in four (run
              261027-145541), at 110 at -21 / -35 and stayed.
+    EASE     (`lift_ease_deg`, None: off): the lift's goal slows evenly
+             from `lift_dps` at that crank angle to `lift_end_dps` at its
+             target, so the bike reaches the prop slowly enough to stay on
+             it. At a flat 120 deg/s it went over the top on both sides once
+             the horn drive stopped losing torque (run 261206-212559).
+    PROP_AT  (`prop_at_deg`, None: off): the lift ends when the CRANK reaches
+             this angle, not when its goal is at the target, and the prop's
+             goal is the crank where it stopped, eased back to over
+             `prop_ease_s`: snapped back 5-10 deg at once, the crank sprang
+             ~1 deg with a click (run 261206-214434). The goal creeps on past the
+             lean at `lift_end_dps` until then. A crank sits 6-9 deg short of
+             its goal (position droop), and by 100-104 the linkage no longer
+             holds the bike unpowered (run 261206-213402). One that settles
+             short is `short`: held at `short_current`, not let go.
     propped  holding. The drives LIMP (`Command.limp`), the blade at
              `lean_deg`, its Goal Current ramped over `limp_s` to
              `prop_current` (1: held; the bike uses 0 -- the linkage holds
@@ -211,7 +232,11 @@ class SwingSit:
                  prop_tol_deg: float = 20.0, pump_s: float = 0.0,
                  pump_ease: float = 0.0, prop_current: float = 1.0,
                  nudge_dps: float = 5.0, lift_to_deg: float | None = None,
-                 nudge_to_deg: float | None = None, nudge_s: float = 4.0):
+                 nudge_to_deg: float | None = None, nudge_s: float = 4.0,
+                 lift_ease_deg: float | None = None, lift_end_dps: float = 30.0,
+                 prop_at_deg: float | None = None, short_current: float = 0.4,
+                 prop_ease_s: float = 0.2, rekicks: int = 2,
+                 swing_s: float = 0.0, lie_deg=None):
         self.deploy = float(deploy_rad)
         self.lean = np.deg2rad(lean_deg)
         self.deploy_s, self.kick = deploy_s, kick
@@ -249,6 +274,10 @@ class SwingSit:
                 else (lift_to_deg, lift_to_deg))
         self.lift_to = {k: self.lean if v is None else float(np.deg2rad(v))
                         for k, v in zip((-1.0, 1.0), pair)}
+        # The lie-down's blade angle, per side like `lift_to`; None: the lean.
+        pair = lie_deg if isinstance(lie_deg, (tuple, list)) else (lie_deg, lie_deg)
+        self.lie = {k: self.lean if v is None else float(np.deg2rad(v))
+                    for k, v in zip((-1.0, 1.0), pair)}
         self._prop = self.lean      # the crank's prop [side frame]
         self._nudge_from = self.lean
         self.nudged = False
@@ -265,6 +294,15 @@ class SwingSit:
         self._retract_from = 0.0
         self.lift_policy = lift_policy
         self.lift_rate = None if lift_dps is None else np.deg2rad(lift_dps)
+        self.lift_ease = None if lift_ease_deg is None else np.deg2rad(lift_ease_deg)
+        self.lift_end = np.deg2rad(lift_end_dps)
+        self.prop_at = None if prop_at_deg is None else np.deg2rad(prop_at_deg)
+        self.short_current = float(short_current)
+        self.short = False          # propped short of `prop_at`: held, not let go
+        self.prop_ease_s = prop_ease_s
+        self.rekicks, self._kicks = int(rekicks), 0
+        self.swing_s, self._swing_from = swing_s, 0.0
+        self._prop_lead = 0.0       # the goal ahead of the crank at the stop
         self._lift_from = None
         self._hold = 0.0
         self.aborted = False
@@ -282,6 +320,8 @@ class SwingSit:
     def _go(self, phase, t):
         if phase in ("lift", "stop"):
             self._fell = False          # a fresh attempt
+            self.short = False
+        self._prop_lead = 0.0
         self.phase, self._t0 = phase, t
 
     def lie_down(self, t: float, roll: float = 0.0, side: float | None = None) -> None:
@@ -289,6 +329,7 @@ class SwingSit:
         the bike already leans, right if level)."""
         self.side = float(side if side is not None else (np.sign(roll) or 1.0))
         self.aborted = False
+        self._kicks = 0
         self._retry = False
         self._park = False
         self._prop = self.lean
@@ -322,6 +363,7 @@ class SwingSit:
         self.side = float(np.sign(crank) or 1.0)
         self._prop = self.side * float(crank)
         self.nudged, self.failed = False, None
+        self.short = False
         self._retry = False
         self._go("propped", t)
 
@@ -387,6 +429,32 @@ class SwingSit:
             w = w1 - 0.5 * a * (T - dt) ** 2
         return min(self.side * self._crank, float(np.interp(w, wc, uc)))
 
+    def _lift_ramp(self, target: float, dt: float) -> tuple[float, float]:
+        """(goal [rad], ramp duration [s]) of the lift, `dt` into it: at
+        `lift_dps`, then from crank `lift_ease_deg` on slowing evenly to
+        `lift_end_dps` at the lean, and on at that to a target past it
+        (None: no slowing; no `lift_dps`: a step)."""
+        v = self.lift_rate
+        if v is None:
+            return target, 0.0
+        way = np.sign(target - self._lift_from) or 1.0
+        dist = abs(target - self._lift_from)
+        fast, creep = dist, 0.0         # how far at full rate, at the end's
+        if self.lift_ease is not None and self.lift_end < v:
+            creep = min(dist, max(0.0, abs(target) - self.lean))
+            fast = max(0.0, dist - max(0.0, abs(target) - self.lift_ease))
+        t1, d2 = fast / v, dist - fast - creep
+        T2 = 2.0 * d2 / (v + self.lift_end) if d2 > 0.0 else 0.0
+        if dt < t1:
+            x = v * dt
+        elif dt < t1 + T2:
+            q = dt - t1
+            x = fast + v * q - 0.5 * (v - self.lift_end) / T2 * q * q
+        else:
+            x = fast + d2 + self.lift_end * (dt - t1 - T2)
+        T = t1 + T2 + (creep / self.lift_end if creep > 0.0 else 0.0)
+        return (target if dt >= T else self._lift_from + way * x), T
+
     def engage(self, t: float, crank: float | None = None) -> None:
         """`propped` -> `balance`: the policy takes the bike and the blade
         eases off and folds, as after an automatic hand-off. With `crank`
@@ -436,12 +504,17 @@ class SwingSit:
             # to rest before any blade moves. A lie-down started at speed
             # deploys into a bike that is still braking and leaning.
             if speed < self.still_speed or dt >= self.stop_max_s:
+                self._swing_from = crank
                 self._go("deploy", t)
             return Command(crank)
         if self.phase == "deploy":
-            if dt >= self.deploy_s:
+            if dt >= self.swing_s + self.deploy_s:
                 self._go("kick", t)
-            return Command(s * self.lean)
+            if dt < self.swing_s:       # eased out, at rest at both ends
+                f = 0.5 - 0.5 * np.cos(np.pi * dt / self.swing_s)
+                return Command(self._swing_from
+                               + f * (s * self.lie[s] - self._swing_from))
+            return Command(s * self.lie[s])
         if self.phase in ("kick", "settle") and s * roll < -self.abort:
             # Going over the OTHER way, where no blade is down: give the
             # bike back to the policy while it can still catch it (the
@@ -457,14 +530,23 @@ class SwingSit:
                 self._go("settle", t)
             # d > 0 moves the rear contact toward -y (balance.lat_gain); the
             # bike leans the other way, so -s leans it onto blade s.
-            return Command(s * self.lean, policy=False, diff=-s * self.kick)
+            return Command(s * self.lie[s], policy=False, diff=-s * self.kick)
+        if self.phase == "settle" and s * roll < 0.5 * self.lean_on:
+            # Not on the blade: bounced off it, or never got there.
+            if self._kicks >= self.rekicks:
+                self._abort(t, crank)
+                return Command(crank)
+            self._kicks += 1
+            self._go("kick", t)
+            return Command(s * self.lie[s], policy=False, diff=-s * self.kick)
         if self.phase == "settle":
             if dt >= self.settle_s and self._park:
+                self._prop = self.lie[s]
                 self._go("propped", t)
-                return Command(s * self.lean, policy=False, limp=True)
+                return Command(s * self._prop, policy=False, limp=True)
             if dt >= self.settle_s:
-                self._start_lower(t, s * self.lean)
-            return Command(s * self.lean, policy=False)
+                self._start_lower(t, s * self.lie[s])
+            return Command(s * self.lie[s], policy=False)
         if self.phase == "lower":
             # In the side's frame: from the blade's own side, through centre,
             # to `rest` beyond it.
@@ -487,11 +569,7 @@ class SwingSit:
             if self._lift_from is None:
                 self._lift_from = crank
             target = s * (self.deploy if self.hand_off else self.lift_to[s])
-            goal = target
-            rate = self.lift_rate
-            if rate is not None:                    # a ramped goal, not a step
-                goal = self._lift_from + np.clip(goal - self._lift_from,
-                                                 -rate * dt, rate * dt)
+            goal, ramp = self._lift_ramp(target, dt)
             if not self.hand_off:
                 # BLOCKED: behind its ramp AND not moving -- under
                 # `block_move_deg` in `block_s` -- is against something.
@@ -532,14 +610,22 @@ class SwingSit:
                     return Command(crank, policy=False)
                 # A tolerance, not ==: the ramp's sum lands within rounding
                 # of the target, and on one side never exactly on it.
-                ramp = (0.0 if rate is None else
-                        abs(target - self._lift_from) / rate)
+                if self.prop_at is not None and s * crank >= self.prop_at \
+                        and s * roll > 0.0 \
+                        and ready_for_policy(roll, roll_rate, self.recover_deg):
+                    # Far enough out to stand unpowered: stop here, the
+                    # goal easing back to the crank (`propped`).
+                    self._prop = s * crank
+                    self._go("propped", t)
+                    self._prop_lead = max(0.0, s * (goal - crank))
+                    return Command(goal, policy=False, limp=True)
                 if abs(goal - target) < 1e-6 and (
-                        ready_for_policy(roll, roll_rate, self.recover_deg)
+                        self.prop_at is None and ready_for_policy(roll, roll_rate, self.recover_deg)
                         or (dt >= ramp + self.settle_s
                             and abs(crank - s * self.lean) <= self.prop_tol
                             and 0.0 < s * roll < self.fallen_rad    # onto ITS blade
                             and abs(roll_rate) < np.deg2rad(10.0))):
+                    self.short = self.prop_at is not None
                     self._go("propped", t)
                     return Command(s * self._prop, policy=False, limp=True)
                 if dt > self.lift_timeout_s:
@@ -599,7 +685,14 @@ class SwingSit:
             return Command(s * u, policy=False, limp=True)
         if self.phase == "propped":
             frac = 1.0 - min(1.0, dt / self.limp_s) if self.limp_s > 0 else 0.0
-            cur = self.prop_current + (1.0 - self.prop_current) * frac
+            low = (max(self.prop_current, self.short_current) if self.short
+                   else self.prop_current)
+            cur = low + (1.0 - low) * frac
+            if self._prop_lead > 0.0 and dt < self.prop_ease_s:
+                self._prop = max(self._prop, min(s * crank, self.deploy))
+                lead = self._prop_lead * (1.0 - dt / self.prop_ease_s)
+                return Command(s * min(self._prop + lead, self.deploy),
+                               current=cur, policy=False, limp=True)
             return Command(s * self._prop, current=cur, policy=False, limp=True)
         if self.phase in ("balance", "retract") and abs(roll) > self.fallen_rad \
                 and not self._fell:
