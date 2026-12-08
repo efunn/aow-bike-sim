@@ -49,6 +49,8 @@ def const_from(env) -> CmdConst:
     f = env.families
     if f is None:
         raise NotImplementedError("the port covers the family sampler only")
+    if "crab" in f:
+        raise NotImplementedError("the port has no crab family")
     c = CmdConst()
     c.hold_min, c.hold_max, c.hold_decay = f["hold_min"], f["hold_max"], f["hold_decay"]
     c.tip_on, c.tip_full, c.tip_w = f["turn_in_place"]

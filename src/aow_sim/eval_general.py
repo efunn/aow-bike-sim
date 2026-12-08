@@ -281,6 +281,8 @@ def _eval_episodes(env, act_fn, cmds, style=None):
         opts = {"v_cmd": (v_lon, v_lat), "psi_cmd_rel": dpsi, "difficulty": 1.0}
         if style is not None:
             opts["style"] = float(style)
+        if env.eval_on_blade:
+            opts.update(start="propped", side=1 if k % 2 else -1)
         obs, _ = env.reset(seed=10_000 + k, options=opts)
         # A policy with memory starts every episode empty. `act_fn.reset` is
         # set by sb3_actor and by the replay paths below; a plain lambda
@@ -473,7 +475,7 @@ def _eval_getups(env, act_fn, n=3) -> dict:
     held inside Enter's window at any time (the env's `ups`), `stay` is up
     when the episode ends, `over` went down again after getting up."""
     rows = []
-    for kind in ("rest", "falling"):
+    for kind in ("rest", "falling", *(("stuck",) if env.start_down.get("p_stuck") else ())):
         for side in (1, -1):
             for k in range(n):
                 obs, _ = env.reset(seed=20_000 + k, options={
@@ -495,6 +497,8 @@ def _eval_getups(env, act_fn, n=3) -> dict:
            "getup_overload": frac(rows, "overload"),
            "getup_s": _med([r["t_up"] for r in rows if r["up"]], 2),
            "getup_n": len(rows)}
+    if any(r["start"] == "stuck" for r in rows):
+        out["getup_stuck"] = frac([r for r in rows if r["start"] == "stuck"], "up")
     for side, name in ((1, "right"), (-1, "left")):
         out[f"getup_rate_{name}"] = frac([r for r in rows if r["side"] == side], "up")
     return out

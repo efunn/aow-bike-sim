@@ -183,7 +183,8 @@ class DifficultyLog(BaseCallback):
         ends = [i for i in self.locals.get("infos", ())
                 if "start" in i and "episode" in i]
         for i in ends:
-            kind = i["start"] if i["start"] in ("upright", "propped", "partway") else "down"
+            kind = i["start"] if i["start"] in ("upright", "propped", "partway", "stuck",
+                                                  "freeing") else "down"
             self.logger.record_mean(f"falls/up_at_end_{kind}", float(i["success"]))
             self.logger.record_mean("falls/per_episode", float(i["falls"]))
             self.logger.record_mean("falls/overload", float(i["overload"]))
@@ -642,7 +643,16 @@ def main():
                         key=lambda p: int(p.stem.split("_")[1]))
                  if ckpt.exists() else [])
     vn_path = RUN_DIR / "vecnormalize.pkl"       # save target, written at the end
-    venv = _resume_vecnormalize(venv, args.resume, last_ckpt, vn_path)
+    # CONTINUE ANOTHER RUN as a new one (`algo.start_from: {checkpoint: PATH}`, a
+    # ppo_<steps>_steps.zip with its VecNormalize beside it): weights, critic,
+    # optimiser and scaling, its own step count and board. --resume is the same
+    # run going on.
+    other = (a.get("start_from") or {}).get("checkpoint")
+    other = Path(__file__).resolve().parents[2] / other if other and not args.resume else None
+    if other is not None and not other.exists():
+        raise SystemExit(f"algo.start_from: no checkpoint at {other}")
+    venv = _resume_vecnormalize(venv, args.resume or other is not None,
+                                [other] if other is not None else last_ckpt, vn_path)
 
     arch = a["net_arch"]                 # a list for both, or {pi: [], vf: [..]}
     policy_kwargs = dict(net_arch=dict(arch) if isinstance(arch, dict) else list(arch),
@@ -667,7 +677,13 @@ def main():
         policy_kwargs["memory_hidden"] = memory["hidden"]
         print(f"memory: MinGRU {memory['hidden']} in the actor, "
               f"backprop over {memory['bptt']}-step chunks")
-    if args.resume and last_ckpt:
+    if other is not None:
+        model = algo_cls.load(str(other), env=venv, tensorboard_log=str(RUN_DIR),
+                              seed=a["seed"])
+        if extra:
+            model.smooth = smooth
+        print(f"started from {other}")
+    elif args.resume and last_ckpt:
         model = algo_cls.load(str(last_ckpt[-1]), env=venv)
         if extra:
             model.smooth = smooth        # the config wins over the checkpoint
@@ -683,7 +699,7 @@ def main():
                          **extra)
     # START FROM AN EXPORTED MOVE'S WEIGHTS (warm_start.py) instead of from
     # nothing. A --resume has its own weights and needs neither half.
-    warm = a.get("start_from")
+    warm = a.get("start_from") if "move" in (a.get("start_from") or {}) else None
     if warm and not args.resume:
         from .warm_start import load_actor
         load_actor(model, venv, warm["move"])

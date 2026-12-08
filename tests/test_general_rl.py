@@ -594,6 +594,29 @@ def test_hold_max_keeps_a_motion_command_in_the_mix_at_difficulty_zero():
     assert _draw_families(env, 1.0)["hold"] == pytest.approx(0.1, abs=0.02)
 
 
+def test_a_crab_command_is_sideways_of_the_commanded_heading_and_takes_its_share():
+    """Optional family: the heading asked for stays, the speed is across it and
+    inside the family's own v_max, and the other four shrink in proportion."""
+    fam = {**_FAMILIES, "crab": {"onset": 0.0, "full": 0.0, "weight": 1.0, "v_max": 0.3}}
+    env = _env(cmd_families=fam, v_lat_frac=0.0)
+    env.reset(seed=0)
+    env.set_difficulty(1.0)
+    w = env._family_weights()
+    assert len(w) == 5 and sum(w) == pytest.approx(1.0)
+    rng, n, signs = np.random.default_rng(0), 0, set()
+    for _ in range(4000):
+        psi = env._psi_cmd
+        env._sample_family_command(rng)
+        c, s = np.cos(env._psi_cmd), np.sin(env._psi_cmd)
+        lon, lat = np.array([[c, s], [-s, c]]) @ env._v_cmd_w
+        if abs(lat) > 1e-9:
+            n += 1
+            signs.add(np.sign(lat))
+            assert abs(lon) < 1e-9 and env.v_lo <= abs(lat) <= 0.3
+            assert env._psi_cmd == psi
+    assert n / 4000 == pytest.approx(w[4], abs=0.03) and signs == {1.0, -1.0}
+
+
 def test_hold_max_defaults_to_one_so_arm_one_is_unchanged():
     env = _env(cmd_families=_FAMILIES, v_lat_frac=0.0)
     env.reset(seed=0)

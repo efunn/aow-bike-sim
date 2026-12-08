@@ -175,6 +175,40 @@ def test_partway_starts_are_on_the_way_up_and_some_finish_alone():
     assert info["ups"] == 1
 
 
+def test_stuck_starts_hold_until_the_wing_comes_in():
+    """Held down by its own wing, two ways a side (the bike, run 261208-122752):
+    pushing the wing out leaves it there, bringing it in drops it to lying. The
+    starts on the way in have the goal inside the crank."""
+    from aow_sim.control.balance import extract_state
+    from aow_sim.control.general_env import GeneralEnv, _load_rl_config
+    c = _load_rl_config("config/rl/rl_general_rate2.yaml")
+    c["randomization"]["enabled"] = False
+    c["env"]["down_max_s"] = None
+    e = GeneralEnv(rl_cfg=c, seed=0)
+    e.reset(seed=0, options={"start": "upright"})
+    pool = e._down_pool()
+    assert [x[0] for x in pool["stuck"]] == [1, 1, -1, -1]
+    assert len(pool["freeing"]) > 20
+    assert np.mean([x[0] * (x[1][e._wj] - x[3]) > 0 for x in pool["freeing"]]) > 0.9
+    roll = lambda: abs(np.degrees(extract_state(e.data, e._p0).roll))
+    for one in pool["stuck"]:
+        e._pool = {**pool, "stuck": [one]}
+        for way in (1.0, -1.0):
+            e.reset(seed=1, options={"start": "stuck", "v_cmd": (0.0, 0.0),
+                                     "psi_cmd_rel": 0.0})
+            assert e._down
+            at = roll()
+            for _ in range(100):
+                out = one[0] * e.data.qpos[e._wj]
+                e.step(np.array([0, 0, 0, one[0] * way if way > 0 or out > 0.2 else 0.0]))
+            if way > 0:
+                assert abs(roll() - at) < 4
+                assert e._held(extract_state(e.data, e._p0)) > 0.9
+            else:
+                assert 60 < roll() < 80 and abs(roll() - at) > 8
+                assert e._held(extract_state(e.data, e._p0)) == 0.0
+
+
 def test_a_training_episode_that_stays_down_is_cut_short():
     from aow_sim.control.general_env import GeneralEnv, _load_rl_config
     from aow_sim.eval_general import _eval_cfg

@@ -452,6 +452,156 @@ drawn, and a light bike goes over the top on the scripted lift. Made that way ag
 of 32 envs had the left blade only and one had none. `rules` and `offset2` trained so.
 Now on the nominal bike (`DomainRandomizer.nominal`).
 
+**Result: `general_rl_rate`** (12-07, 10M, exported at the last eval, its best).
+One seed, sim only. `blade_slap.py general_rl_rules general_rl_offset2 general_rl_rate`,
+8 stands a row:
+
+| blade, against its reading | crank [deg/s]: rules | offset2 | rate | lean [deg]: rules | offset2 | rate |
+|---|---|---|---|---|---|---|
+| 4 deg further out | 75 | 43 | **3** | 3.4 | 3.5 | 6.0 |
+| where it reads | 35 | 23 | **3** | 3.8 | 3.2 | 6.4 |
+| 4 further in | 3 | 3 | **3** | 5.1 | 4.3 | 6.6 |
+
+The rest with the training randomization on (one-off script):
+
+| | rules | offset2 | rate |
+|---|---|---|---|
+| falls, 6 x 20 commands of 5 s | 3 / 120 | 0 / 120 | 1 / 120 |
+| tracking score / heading error | 0.738 / 3.5 deg | 0.683 / 5.4 | 0.704 / 5.4 |
+| drift on a 5 s hold | 7 cm | 11 | 28 |
+| gets up, lying and mid-fall | 76 / 80 | 76 / 80 | 75 / 80 |
+| crank reversals /s, 24 drives of 60 s | 2.5 | 2.0 | **0.3** |
+| falls past 60 deg in those 24 min | 3 | 11 | 14 |
+
+- The falls on the long drives are mostly from 1.0-1.2 m/s, within a second of it, and
+  it is up again in under a second in nearly all of them.
+- Four of the five failed get-ups are one draw of the randomization, which trips the
+  crank's overload in all three policies.
+- **It can get stuck past 90 deg**: the fifth, and one of the 24 drives. It rolls on to
+  110 deg, puts the blade all the way out there, and the blade holds it. It does not
+  bring it back in. On the bike `getup_max_s` ends that.
+
+**After teleop (user, 12-08)**, checked with `crank_commands.py` (the 20 commands from
+each blade, `analysis/policy/plots/crank_commands.html`) and one-off scripts:
+
+- **Stuck past 90 deg**: all three policies stay there. Bringing the blade in, slow or
+  fast, drops it back to lying at 64-74 deg, and `general_rl_rate` gets up from that. No
+  start in training has the blade out past 94 deg of roll.
+- **It does not turn round standing on a blade**: left 150-170 deg off in all 6 turns of
+  170-180 deg. 90 deg works, so do 180s on the move, and the other two policies do all 6.
+- **Left**: 61 % of a minute's driving on the left blade, 32 starts; `rules` 68 % and
+  `offset2` 74 % on the right. From upright all three take the side they lean to.
+- **Angled**: at 1.2 m/s it points 7 deg (left blade) and 11 deg (right) away from where
+  it goes, opposite ways. `rules` 3-4 deg.
+- **Scrape**: not priced in this run (`w_scrape` absent = 0). 0.13 at 0.8 m/s, 0.18 at
+  1.2, against `rules` 0.10 and 0.14; load 15-18 % of the weight against 9-13.
+- **Crabbing is possible on a blade**: scripted (front wheel across, ring driven, crank
+  still) it goes sideways at 0.22 m/s at half the ring's range and 0.33-0.45 at all of it,
+  both ways on both blades, lean at most 7 deg. Heading was not held. `cmd_families` has
+  no sideways commands, so no policy here has seen one.
+
+**On the bike** (run 261208-120003, 218 s engaged, driven by the user): no fall and no
+slapping. The sim column is the same policy on the recorded commands, 8 runs of 210 s
+(one nominal, 7 randomized; ranges over the first four), none fell:
+
+| | bike | sim |
+|---|---|---|
+| crank, standing without a command [deg/s] | 5 (right wing), 6 (left) | 3 |
+| lean, standing, left / right wing [deg] | 6.0 / 7.6 | 4.9-6.0 / 7.3-8.0 |
+| heading error, standing on the right wing [deg] | +8 | +6 to +8 |
+| drift, standing, left / right wing [m/s] | -0.06 / -0.01 | -0.04 to -0.06 / -0.01 to -0.03 |
+| largest roll [deg] | 21 | 12-28 |
+| swaps of wing | 6 | 1-2 |
+| crank, all of it, swaps too [deg/s] | 51 | 20-31 |
+| share of the time on the right wing | 0.33 | 0.17-0.40 |
+
+`general_rl_rules` on the bike was 110 deg/s standing. The bike's speed is its own
+odometry. It was set down on its wing and never fell, so no get-up was tried.
+
+**Getting up on the bike** (run 261208-121737): 8 / 8 from lying, 4 a side, the wings
+left by hand at 30-42 deg of crank (4 times) and 82-108 (4). Sim: 64 starts, randomized,
+crank at 36 or 98.
+
+| | bike | sim |
+|---|---|---|
+| up and stayed | 8 / 8 | 64 / 64 |
+| time to inside 15 deg, crank near 35 / near 100 [s] | 0.52-0.55 / 0.62-0.66 | 0.69 / 0.81 |
+| fastest roll [deg/s] | 248-312 | 181-187 |
+| peak crank current [A] | 0.55-0.61 (bus) | 0.64 (the model's) |
+
+The bike comes up faster than the sim. **The rear wheel spins while it is down** (user).
+It is not needed: with the drive held at zero until 20 deg of roll the sim gets up 60 /
+64 in the same time. Past 60 deg nothing is earned for speed or heading, and a wheel in
+the air costs almost no power, so little tells it not to.
+
+Corrected: the sim above ran with the crank servo randomized 0.8-1.05 and the rest of the
+randomization on. The nominal sim (strength 1) takes 0.60-0.62 s at 242-248 deg/s from the
+same cranks; strength 1.1 takes 0.54-0.56 s at 271-276, the bike's 0.53-0.55 and 248-283. So the
+bike's lift is about 10 % stronger than the model, above what training covers (1.05).
+
+**Tipped over by hand** (user, run 261208-122752, 118 s engaged, some of it carried): nine
+times past 20 deg. Twice, tipped to the right, it ended on its side 45 deg nose up with the
+right wing all the way out (crank 112, goal 117, 0.15 A), the rear wheel spinning, until it was
+picked up. The sim has the same rest: 85 deg of roll, 48 nose up, on the rear cage, the hub
+frame and the wing, either side; `general_rl_rate` pushes the wing out at full rate and stays.
+Wing in, it drops to 71 deg and the policy gets up in 0.5 s, as from 110 deg ("stuck past 90").
+Pushing further, to 129, does not free either.
+
+**Three smoke runs toward the next one** (one seed each, in the sim):
+
+| | continued from `general_rl_rate` 9.5M, 1M | the same + `w_scrape` 1 | from scratch, 2M: `w_scrape` 1, crab from the start, crank to 129 |
+|---|---|---|---|
+| scrape at 0.8 / 1.2 m/s | 0.139 / 0.208 | **0.111 / 0.132** | (hardly moves) |
+| points off at 1.2 m/s, left / right wing [deg] | +6 / -7 | **+1 / -2** | |
+| forward speed / command at 2M | | | 0.11 (`general_rl_rate` at 2M: 0.23) |
+| crabs at 0.15-0.3 m/s | no | no | no |
+
+The price works on a policy that already drives. From scratch the run stands still and turns,
+and the curriculum still reached 0.93.
+
+**The pose is real** (user held it, run 261208-132554, 53 s still): roll 80.9, nose 46.6 up,
+crank 112, on the hub, the rear ring and the wing's corner. The sim: 85 and 47-48, the same
+three. The roll is about the raised nose; the axle is tilted 43 deg from level (sim 42).
+
+**It stalled near the top, on the left** (same run as the tips): 22 deg of lean, crank 87 for
+3.5 s, then 17 deg at 96 for 1.7; 34 s later 96 again for 2 s. The goal was as far ahead of the crank as
+`lead_end_deg` 8 lets it (15.4 and 12.6 deg; 482 and 394 mA), and that did not move it. The
+easing is in training too, the same `crank_goal`, but there 0.8 of the servo finishes the lift
+from standing still; it takes 0.7 for it to fail. The left costs 5-7 % more current than the right in
+the 8 get-ups (13 % on 12-06; the November sim 2 %). Stops of the left crank under load, all recordings:
+before the horn drive 71 of 178 below crank 30 and 41 past 90, since then 2 and 3 of 6. With the
+servos off the bike gives way at 9-10 deg of lean on the right and 10-11 on the left (user),
+the sim between 6 and 9 and between 7 and 10: the friction near the top is about right, and
+alike. The idle wing's linkage turns round at crank 72 (the model; user: correct).
+
+**Toward `rl_general_rate2.yaml`**: on from `general_rl_rate` at 9.5M, `w_scrape` 1, starts in
+both stuck rests and on the way out of them, the crank to 129. Smoke runs, one seed each:
+
+| | `general_rl_rate` | 1M, `lead_end_deg` 16 | 1.5M, no easing, `w_held` 1 |
+|---|---|---|---|
+| frees itself from the stuck rests | 0 / 24 | 0 / 24 | **0 / 24** |
+| finishes a lift from standing at crank ~82, servo 0.7 | 14 / 24 | 24 / 24 | 24 / 24 |
+| over the top, lying, servo 1.2 | 0 / 24 | 0 / 24 | 1 / 24 |
+| crank standing on a wing [deg/s] | 3 | 1 | 1 |
+| scrape at 0.8 / 1.2 m/s | 0.133 / 0.184 | 0.160 / 0.195 | 0.110 / 0.142 |
+| standing turns of 170-180 | 0 / 6 (9.5M: 5 / 6) | 3 / 6, two of them 26 deg off | 0 / 6 |
+
+- The easing can go: pushing at the full lead it goes over the top about never.
+- **It cannot learn to get free from there.** `w_held` makes it worth it (return +95 for
+  pulling the wing in and going on, -88 for staying), but the crank's output is +1.0 to +1.5 in
+  those states, full out, with an exploration sigma of 0.27: it never tries the other way.
+
+- **From scratch it does**: the same starts, `w_held` 1, no easing and no `w_scrape`, 1.5M steps:
+  free and up 14 / 24, and 0.49 of the commanded speed forwards. Lying it gets up 21 / 24 at
+  servo strength 1 but goes over the top on the way in 10 (19 at 1.2), where
+  `general_rl_rate` does in none. Whether that goes with more steps is for the long run.
+- So `rl_general_rate2.yaml` is now 10M from scratch, without `w_scrape`, and the price on
+  scraping comes after it, on from its checkpoint (`algo.start_from: {checkpoint: ...}`).
+- **Pitch** is an input (`obs_pitch`) and nothing prices it. `general_rl_rate` sees it clipped at
+  +-7 deg, ten sigma of what its training met: 47 deg nose up reads as 7.
+- If the long run does not get free: a rule on the bike, wing in once it has held it down for
+  a second, then the policy. It works from both rests in the sim.
+
 ## Getting it onto a pod
 
 The GPU env (`src/aow_sim/gpu/`) refuses this build today. Tried 12-07 on

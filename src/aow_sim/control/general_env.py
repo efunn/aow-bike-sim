@@ -288,8 +288,17 @@ class GeneralEnv(gym.Env):
             "hold_decay": float(fam["hold_decay"]),
             **{k: (float(fam[k]["onset"]), float(fam[k]["full"]),
                    float(fam[k]["weight"]))
-               for k in ("turn_in_place", "straight", "moving_turn")},
+               for k in ("turn_in_place", "straight", "moving_turn", "crab")
+               if k in fam},
         }
+        # `crab` (2026-12-08), optional: sideways and nothing else, cmd_v_lo to
+        # `v_max` of its own [m/s]. Scripted on a blade the bike does 0.33-0.45.
+        self.crab_v = float((fam or {}).get("crab", {}).get("v_max", 0.0))
+        # The eval grid from standing on a blade, left and right in turn, where
+        # this bike's commands start, and not from upright (eval_general).
+        # general_rl_rate lost the standing 180 between 5M and 10M steps and the
+        # upright grid, which picks the snapshot, did not see it.
+        self.eval_on_blade = bool(env.get("eval_on_blade", False))
         self.v_lo = float(env.get("cmd_v_lo", 0.1))
         self.step_lo = np.deg2rad(float(env.get("cmd_step_lo_deg", 10.0)))
         self.v_exponent = float(env.get("cmd_v_exponent", 1.0))
@@ -510,6 +519,13 @@ class GeneralEnv(gym.Env):
         self.w_scrape = float(self.rw.get("w_scrape", 0.0))
         if self.w_scrape and not self.fall_continues:
             raise ValueError("w_scrape needs fall_continues (its blade sensors)")
+        # HELD DOWN BY ITS OWN WING (`_STUCK`): past 78 deg with the lower wing out,
+        # times how far out it is, 0-1. Lying is 69-74 deg and a lift starts there,
+        # so it prices no get-up. Without it nothing says that bringing the wing in
+        # is better than pushing: 1M steps from stuck starts alone, 0 got free.
+        self.w_held = float(self.rw.get("w_held", 0.0))
+        if self.w_held and not self.fall_continues:
+            raise ValueError("w_held needs fall_continues")
         self._is_blade = np.array([(self.model.geom(g).name or "").startswith(
             "swing_wing_") for g in range(self.model.ngeom)])
         self._inv_weight = 1.0 / float(self.model.body_mass.sum()
@@ -569,9 +585,15 @@ class GeneralEnv(gym.Env):
         # wing_max. Absent => open from the start, which is what the first two
         # wings runs did.
         if self.swing_linkage:
-            # The crank's own travel is the hard stop; the cap cannot pass it.
-            self.wing_max = min(self.wing_max, float(self.model.actuator_ctrlrange[
-                self.model.actuator("swing").id, 1]))
+            # The commanded stroke is the cap, the crank angle where a blade is
+            # level (116.9). A crank whose action is a rate may go on to the
+            # blades' toes meeting (130): a blade 4 deg off its reading
+            # (`crank_offset_deg`) is level at 121.
+            stroke = float(self.model.actuator_ctrlrange[
+                self.model.actuator("swing").id, 1])
+            if (env.get("crank") or {}).get("rate"):
+                stroke = np.deg2rad(130.0)
+            self.wing_max = min(self.wing_max, stroke)
         self.wing_open = tuple(env.get("wing_open", (0.0, 0.0)))
         # Curriculum FADE-OUT of the rear differential, as [fade_lo, fade_hi]
         # in difficulty: full authority below fade_lo, none above fade_hi.
@@ -697,8 +719,9 @@ class GeneralEnv(gym.Env):
         by_meas = 1.0 - abs(float(v_meas)) / max(self.hub_idle_v_scale, 1e-9)
         return float(np.clip(min(by_cmd, by_meas), 0.0, 1.0))
 
-    def _family_weights(self) -> tuple[float, float, float, float]:
-        """(hold, turn_in_place, straight, moving_turn), summing to 1.
+    def _family_weights(self) -> tuple[float, ...]:
+        """(hold, turn_in_place, straight, moving_turn), and crab when the
+        config has it, summing to 1.
 
         THE MIX IS A PARAMETER HERE, NOT A SIDE EFFECT. Under the legacy
         sampler the family a draw lands in falls out of three envelope ramps
@@ -728,7 +751,9 @@ class GeneralEnv(gym.Env):
         p_hold = f["hold_min"] + (f["hold_max"] - f["hold_min"]) * (
             1.0 - self._diff) ** f["hold_decay"]
         raw = []
-        for key in ("turn_in_place", "straight", "moving_turn"):
+        keys = ("turn_in_place", "straight", "moving_turn",
+                *(("crab",) if "crab" in f else ()))
+        for key in keys:
             onset, full, weight = f[key]
             if self._diff >= full:
                 frac = 1.0
@@ -739,7 +764,7 @@ class GeneralEnv(gym.Env):
             raw.append(weight * frac)
         total = sum(raw)
         if total <= 0.0:
-            return 1.0, 0.0, 0.0, 0.0
+            return (1.0,) + (0.0,) * len(keys)
         share = (1.0 - p_hold) / total
         return (p_hold, *(r * share for r in raw))
 
@@ -779,9 +804,16 @@ class GeneralEnv(gym.Env):
         readable against the eval grid -- its sixteen non-crab commands split
         1 / 5 / 3 / 7 across exactly these cells.
         """
-        p_hold, p_tip, p_str, _ = self._family_weights()
+        p_hold, p_tip, p_str, p_mov, *crab = self._family_weights()
         u = rng.random()
         d = self._diff
+        if crab and u >= p_hold + p_tip + p_str + p_mov:
+            # Sideways of the heading it has been asked for, which stays.
+            if first:
+                self._psi_cmd = self._psi
+            v = self._signed_magnitude(rng, self.v_lo, self.crab_v, self.v_exponent)
+            self._v_cmd_w = v * np.array([-np.sin(self._psi_cmd), np.cos(self._psi_cmd)])
+            return
         v_hi = self.v_max * (0.25 + 0.75 * d)
         step_hi = self.step_lo + (np.pi - self.step_lo) * d
 
@@ -993,7 +1025,8 @@ class GeneralEnv(gym.Env):
     # -- down, and up again (fall_continues) --------------------------------
 
     def _start_kind(self, rng, opts) -> str:
-        """"upright", "falling", "rest", "propped" or "partway" (up a lift):
+        """"upright", "falling", "rest", "propped", "partway" (up a lift), "stuck"
+        (held down by its own wing) or "freeing" (the wing on its way back in):
         `options["start"]`, else the
         config's odds. No draw without `start_down`, so every older run's
         random stream is unchanged."""
@@ -1011,7 +1044,13 @@ class GeneralEnv(gym.Env):
         if u < float(st.get("p_propped", 0.0)):
             return "propped"
         u -= float(st.get("p_propped", 0.0))
-        return "partway" if u < float(st.get("p_partway", 0.0)) else "falling"
+        if u < float(st.get("p_partway", 0.0)):
+            return "partway"
+        u -= float(st.get("p_partway", 0.0))
+        if u < float(st.get("p_stuck", 0.0)):
+            return "stuck"
+        u -= float(st.get("p_stuck", 0.0))
+        return "freeing" if u < float(st.get("p_freeing", 0.0)) else "falling"
 
     def _down_pool(self) -> dict:
         """The states an episode that does not start upright starts from,
@@ -1062,7 +1101,9 @@ class GeneralEnv(gym.Env):
                          lambda d: extract_state(d, d.qpos[:2]).roll,
                          self.start_down, rng)
         pool["propped"], pool["partway"] = [], []
-        lift = {**self.crank_cfg, "rate": False}       # the scripted one, to center_deg
+        # the scripted one, to center_deg, and eased as it was whatever the policy may push
+        lift = {**self.crank_cfg, "rate": False, "lead_end_deg": self.crank_cfg.get(
+            "lift_end_deg", self.crank_cfg["lead_end_deg"])}
         every = max(1, round(float(self.start_down["snap_dt_s"]) / self.ctrl_dt))
         lifts = self.start_down.get("p_propped") or self.start_down.get("p_partway")
         roll_of = lambda: extract_state(self.data, self.data.qpos[:2])
@@ -1088,6 +1129,9 @@ class GeneralEnv(gym.Env):
                     pool["propped"].append(snap(side))
                     pool["partway"] += passed
                     break
+        pool["stuck"], pool["freeing"] = [], []
+        if self.start_down.get("p_stuck") or self.start_down.get("p_freeing"):
+            self._stuck_starts(pool, hold, pre_step, snap)
         self.data.qpos[:], self.data.qvel[:], self.data.ctrl[:] = keep
         reset_actuator_state(self.model, self.data)
         if lifts and {x[0] for x in pool["propped"]} != {1, -1}:
@@ -1095,6 +1139,52 @@ class GeneralEnv(gym.Env):
                                f"{sorted({x[0] for x in pool['propped']})} only; "
                                "check the crank block")
         return pool
+
+    #: Where a wing all the way out holds the bike down, (roll, pitch) deg to set
+    #: it down at: on its side 45 deg nose up, on the rear cage, the hub frame and
+    #: the wing (the bike, run 261208-122752), and past 90 on both cages and the wing.
+    _STUCK = ((80.0, -45.0), (80.0, -20.0))
+
+    def _stuck_starts(self, pool, hold, pre_step, snap) -> None:
+        """"stuck": those two rests, each side, the crank's goal at the end of its
+        range as general_rl_rate leaves it. "freeing": the states passed while the
+        wing is brought in again, every `snap_dt_s`. Pushing out is what gets a bike
+        up from everywhere else, so one is not enough to find the way back."""
+        d, aid, dt = self.data, self._aid["wings"], self.ctrl_dt
+        every = max(1, round(float(self.start_down["snap_dt_s"]) / dt))
+
+        def run(step_goal, seconds, each=None):
+            for k in range(1, int(seconds / dt) + 1):
+                step_goal()
+                for _ in range(self.substeps):
+                    pre_step(d)
+                    mujoco.mj_step(self.model, d)
+                if each and k % every == 0:
+                    each()
+
+        for side in (1, -1):
+            up = next(x for x in pool["propped"] if x[0] == side)
+            for roll, pitch in self._STUCK:
+                d.qpos[:], d.qvel[:] = up[1], 0.0
+                qr, qp = np.zeros(4), np.zeros(4)
+                mujoco.mju_axisAngle2Quat(qr, np.array([1.0, 0, 0]), np.deg2rad(side * roll))
+                mujoco.mju_axisAngle2Quat(qp, np.array([0, 1.0, 0]), np.deg2rad(pitch))
+                mujoco.mju_mulQuat(d.qpos[3:7], qp, qr)
+                d.qpos[2] = 0.35
+                mujoco.mj_forward(self.model, d)
+                while d.ncon == 0 or d.contact.dist.min() >= 0:     # down to the floor
+                    d.qpos[2] -= 0.001
+                    mujoco.mj_forward(self.model, d)
+                hold(d, float(d.qpos[self._wj]), self.crank_cfg["current"])
+                goal = lambda to, rate: d.ctrl.__setitem__(aid, d.ctrl[aid] + float(np.clip(
+                    to - d.ctrl[aid], -rate * dt, rate * dt)))
+                run(lambda: goal(side * self.wing_max, 2.0), 1.5)
+                if abs(extract_state(d, d.qpos[:2]).roll) < np.deg2rad(self.start_down[
+                        "min_lying_deg"]):
+                    continue                                # it fell out of it
+                pool["stuck"].append(snap(side))
+                run(lambda: goal(0.0, 5.0), 0.6, lambda: pool["freeing"].append(snap(side))
+                    if side * d.qpos[self._wj] > 0.1 else None)
 
     def _heat_step(self, dt: float) -> None:
         """The XC330's overload trip, measured (righting_env): the charge over
@@ -1136,6 +1226,10 @@ class GeneralEnv(gym.Env):
         a, b = (d.ctrl[i] * k for i in dr.motor_id)
         c = self._crank.torque * self._cu_inv_stall[0]      # the steer's XC330
         return float(st * st + a * a + b * b + c * c)
+
+    def _held(self, s) -> float:
+        out = np.sign(s.roll) * float(self.data.qpos[self._wj]) / self.wing_max
+        return float(np.clip(out, 0.0, 1.0)) if abs(s.roll) > np.deg2rad(78.0) else 0.0
 
     def _scrape(self) -> float:
         """Normal force x sliding speed over the blades' contacts right now,
@@ -1411,7 +1505,7 @@ class GeneralEnv(gym.Env):
             led = goal[0] - at if goal else 0.0      # the lift's own, mid-lift
             self.data.ctrl[self._aid["wings"]] = at + led
             self._wing += led
-        self._down = self._start in ("rest", "falling", "partway")
+        self._down = self._start not in ("upright", "propped")
         self._falls = self._ups = self._blade_steps = self._still = 0
         self._down_steps = 0
         self._scrape_ep = 0.0
@@ -1691,6 +1785,7 @@ class GeneralEnv(gym.Env):
                      if (self.wings or self.swing) else 0.0)
                   - self.w_power * self._pw_sum / self.substeps
                   - self.w_scrape * up * self._scrape_sum / self.substeps
+                  - (self.w_held * self._held(s) if self.w_held else 0.0)
                   - rw["w_effort"] * float(action @ action)
                   # Per-channel: w_smooth may be one number (broadcast, the
                   # historical behaviour) or one per action channel.
