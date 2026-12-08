@@ -30,7 +30,8 @@ onboard = [
 # write a PNG beside the CSV, and silently getting only the CSV is a
 # confusing way to find out it is missing.
 dev = ["pytest>=8.0", "pytest-xdist>=3.5", "matplotlib>=3.7", "imageio>=2.31",
-       "imageio-ffmpeg>=0.4"]
+       "imageio-ffmpeg>=0.4",
+       "shapely>=2.1"]  # the swing-linkage studies, which tests import
 # imageio/-ffmpeg are for `aow_sim.record`, which renders a scripted run
 # offscreen to MP4 + a contact sheet. Same argument as matplotlib being in
 # `dev`: looking at what the bike actually did is part of the normal loop, and
