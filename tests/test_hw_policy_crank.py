@@ -19,7 +19,7 @@ from aow_sim.hw import run_bike as RB
 
 pytestmark = pytest.mark.spec
 
-MOVE = "general_rl_rules"
+MOVE = "general_rl_rate"
 BUNDLE = Path(__file__).resolve().parents[1] / "deploy" / "bundle.npz"
 CRANK = {"current": 785, "center_deg": 110.0,
          "overload": {"floor_a": 0.413, "charge_as": 0.645, "cool_s": 0.5}}
@@ -156,7 +156,7 @@ def env():
     pytest.importorskip("gymnasium")
     from aow_sim.control.general_env import GeneralEnv, _load_rl_config
     from aow_sim.eval_general import _eval_cfg
-    return GeneralEnv(rl_cfg=_eval_cfg(_load_rl_config("config/rl/rl_general_rules.yaml")),
+    return GeneralEnv(rl_cfg=_eval_cfg(_load_rl_config("config/rl/rl_general_rate.yaml")),
                       seed=0)
 
 
