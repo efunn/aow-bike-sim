@@ -59,7 +59,8 @@ def stand(job) -> tuple:
     cfg["env"]["max_episode_s"] = seconds + 1.0
     pol = load_move(move)
     # its own crank: what the action means, its scale, what it is shown of it
-    cfg["env"].update(crank=pol.crank, obs_prev_swing=pol.obs_prev_swing)
+    cfg["env"].update(crank=pol.crank, obs_prev_swing=pol.obs_prev_swing,
+                      wing_max_deg=pol.wing_max_deg)
     cfg["env"]["action_bounds"]["wing_rate_max"] = float(pol.bounds.wing_rate_max)
     env = GeneralEnv(rl_cfg=cfg, seed=0)
     scale = np.array(pol.bounds.to_list())

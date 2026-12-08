@@ -1,0 +1,109 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wings in the policy, command by command</title>
+<!-- Written by analysis/policy/crank_commands.py; edit the template, not the page, then
+     python analysis/policy/crank_commands.py --from-cache -->
+<style>
+:root { --bg:#f5f6f4; --panel:#fff; --ink:#1d2226; --muted:#646d73; --rule:#d6dbd9; --grid:#e7eae8; --L:#2a78d6; --R:#c9551f; }
+@media (prefers-color-scheme: dark) { :root { --bg:#14181b; --panel:#1b2024; --ink:#e3e7e9; --muted:#98a2a8; --rule:#2e353a; --grid:#262c30; --L:#4a90e2; --R:#d9662f; color-scheme:dark; } }
+body { margin:0; padding:20px 16px 40px; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+.wrap { max-width:1560px; margin:0 auto; display:grid; gap:14px; }
+h1 { font-size:22px; margin:0; } h2 { font-size:14px; margin:0; } p { margin:0; color:var(--muted); max-width:110ch; }
+.bar { position:sticky; top:0; z-index:3; background:var(--bg); padding:8px 0; display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; }
+select, button { font:inherit; background:var(--panel); color:var(--ink); border:1px solid var(--rule); border-radius:4px; padding:4px 8px; }
+input[type=range] { width:min(420px,40vw); accent-color:var(--L); }
+#tv { font-variant-numeric:tabular-nums; min-width:3.5em; }
+.key i { display:inline-block; width:18px; border-top:3px solid; vertical-align:middle; margin-right:6px; }
+.cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:12px; }
+.card { background:var(--panel); border:1px solid var(--rule); border-radius:6px; padding:10px 12px; min-width:0; }
+.nums { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+svg { display:block; } svg.plot { width:100%; height:auto; } text { fill:var(--muted); font-size:10px; } .lab { fill:var(--ink); }
+.scroll { overflow-x:auto; background:var(--panel); border:1px solid var(--rule); border-radius:6px; }
+table { border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; width:100%; }
+th,td { padding:4px 10px; text-align:right; border-bottom:1px solid var(--grid); white-space:nowrap; } th:first-child,td:first-child { text-align:left; }
+th { color:var(--muted); font-weight:500; }
+</style>
+<div class="wrap">
+<h1>Wings in the policy, command by command</h1>
+<p>In the sim: each command flown for 8 s from standing on the left blade and from standing on the right one, no randomization. Move over the traces, or drag the slider, to move the bikes along every path.</p>
+<div class="bar"><label>Policy <select id="move"></select></label>
+<label>Show <select id="win"><option value="2">first 2 s</option><option value="3" selected>first 3 s</option><option value="5">first 5 s</option><option value="8">all 8 s</option></select></label>
+<button id="play">Play</button><input id="t" type="range" min="0" step="0.02" aria-label="time"><span id="tv"></span>
+<span class="key"><i style="border-color:var(--L)"></i>started on the left blade</span>
+<span class="key"><i style="border-color:var(--R)"></i>started on the right blade</span></div>
+<div class="cards" id="cards"></div>
+<p><b>Path</b>: from above, the way it first faced is up, the dashed line is the commanded direction of travel. The path is the rear wheel's. The bike is drawn at the slider's time, its parts to scale with each other but not with the path: the thick end is the rear wheel, the pale bar is the front wheel and where it is steered, the bar beside it is the wing that is out, thick while it presses on the floor and thin while it does not. <b>Crank</b>: + is the right blade out, − the left; dashed is the goal the policy sets, the grey lines are the ±117° it can command. <b>Lean</b>: + is right. <b>Load</b>: the blade's force on the floor, share of the bike's weight. <b>Scrape</b>: that force times how fast the blade slides, over the weight.</p>
+<h2>All policies, the last 4 s, mean of the two starts</h2>
+<div class="scroll"><table id="tab"></table></div>
+</div>
+<script>
+const D = /*DATA*/null;
+const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s), col = s => s < 0 ? "var(--L)" : "var(--R)";
+const ROWS = [["crank °",4,-125,125,[-117,0,117]],["lean °",3,-30,30,[-25,0,25]],["load",5,0,.6,[0,.5]],["scrape m/s",6,0,.6,[0,.5]]];
+const W = 400, X0 = 34, X1 = W-6, PH = 190, RH = 46, GAP = 14, H = PH+GAP+4*(RH+GAP)+4;
+const PX = 0.19;      // px per mm of the drawn bike
+let SEC = 3, T = 0.8, runs = [], maps = {}, timer = null;
+const X = t => X0 + (X1-X0)*t/SEC, upto = a => a.slice(0, Math.round(SEC/D.dt));
+const deg = v => (v>=.5?"+":v<=-.5?"−":"")+Math.abs(v).toFixed(0)+"°";
+function path(rs, cmd) {
+  const xs=[0], ys=[0]; rs.forEach(r => { xs.push(...upto(r.rows[1]).map(v=>-v)); ys.push(...upto(r.rows[0])); });
+  const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+  const span=Math.max((x1-x0)/(W-70),(y1-y0)/(PH-64),0.5/(PH-64)), cx=(x0+x1)/2, cy=(y0+y1)/2;
+  const px=x=>W/2+(x-cx)/span, py=y=>PH/2-6-(y-cy)/span;
+  maps[rs[0].k]=[px,py];
+  let o="";
+  if (cmd[0]||cmd[1]) { const a=cmd[2]*Math.PI/180+Math.atan2(cmd[1],cmd[0]), L=20;
+    o+=`<line x1="${px(0)}" y1="${py(0)}" x2="${px(-Math.sin(a)*L)}" y2="${py(Math.cos(a)*L)}" stroke="var(--muted)" stroke-dasharray="3 4"/>`; }
+  for (const r of rs) { const y=r.rows[1];
+    o+=`<polyline fill="none" stroke="${col(r.side)}" stroke-width="1.6" opacity=".7" points="${upto(r.rows[0]).map((v,i)=>px(-y[i]).toFixed(1)+","+py(v).toFixed(1)).join(" ")}"/><g class="bike" data-s="${r.side}"></g>`; }
+  const bar=[.1,.25,.5,1,2,5].filter(b=>b/span<120).pop()||.1;
+  return `<svg width="${W}" height="${PH}">${o}</svg><line x1="${X0}" x2="${X0+bar/span}" y1="${PH-4}" y2="${PH-4}" stroke="var(--ink)"/><text x="${X0+bar/span+5}" y="${PH-1}">${bar} m</text>`;
+}
+function strips(rs) {
+  let o="";
+  const line=(r,c,Y,x)=>`<polyline fill="none" stroke="${col(r.side)}" ${x} points="${upto(r.rows[c]).map((v,i)=>X((i+.5)*D.dt).toFixed(1)+","+Y(v).toFixed(1)).join(" ")}"/>`;
+  ROWS.forEach(([lab,c,lo,hi,ticks],n) => { const y0=PH+GAP+n*(RH+GAP), Y=v=>y0+RH-(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo)*RH;
+    for (const t of ticks) o+=`<line x1="${X0}" x2="${X1}" y1="${Y(t)}" y2="${Y(t)}" stroke="${n===0&&t?"var(--muted)":"var(--grid)"}"/><text x="${X0-4}" y="${Y(t)+3}" text-anchor="end">${t}</text>`;
+    for (const r of rs) { if (n===0) o+=line(r,8,Y,'stroke-width="1" stroke-dasharray="3 2"'); o+=line(r,c,Y,'stroke-width="1.6"'); }
+    o+=`<text class="lab" x="${X0}" y="${y0-3}">${lab}</text>`; });
+  const yb=PH+GAP+4*(RH+GAP);
+  for (let t=0;t<=SEC;t+=SEC>5?2:1) o+=`<text x="${X(t)}" y="${yb}" text-anchor="middle">${t} s</text>`;
+  return o+`<line class="cur" y1="${PH+4}" y2="${yb-12}" stroke="var(--ink)" opacity=".6"/>`;
+}
+function seek(t) {
+  T=Math.min(SEC,Math.max(0,t)); $("#t").value=T; $("#tv").textContent=T.toFixed(2)+" s";
+  $$(".cur").forEach(c => { c.setAttribute("x1",X(T)); c.setAttribute("x2",X(T)); });
+  $$(".card").forEach(c => { const k=+c.dataset.k, [px,py]=maps[k];
+    runs.filter(r=>r.k===k).forEach(r => { const i=Math.min(r.rows[0].length-1,Math.floor(T/D.dt)), v=n=>r.rows[n][i];
+      // rear wheel at the path's point, then to scale: wheelbase 200.5 mm, wing 59-141 mm ahead, touching 55 mm out
+      const w=-v(4)/110*55*PX, q=n=>(-n*PX).toFixed(1), x=(-w).toFixed(1), g=c.querySelector(`.bike[data-s="${r.side}"]`);
+      g.setAttribute("transform",`translate(${px(-v(1)).toFixed(1)} ${py(v(0)).toFixed(1)}) rotate(${(-v(2)).toFixed(1)})`);
+      g.innerHTML=`<g stroke="${col(r.side)}" stroke-linecap="round"><line y2="${q(200)}" stroke-width="3"/><line y1="${-q(26)}" y2="${q(26)}" stroke-width="5"/><line y1="${q(120)}" y2="${q(120)}" x2="${x}" stroke-width="1"/><line x1="${x}" x2="${x}" y1="${q(59)}" y2="${q(141)}" stroke-width="${v(5)>.005?4:1.5}"/><line transform="translate(0 ${q(200)}) rotate(${(-v(7)).toFixed(0)})" y1="-8" y2="8" stroke="var(--ink)" stroke-width="2.5"/></g>`;
+      c.querySelector(`.now[data-s="${r.side}"]`).textContent=`crank ${deg(v(4))}, lean ${deg(v(3))}, load ${v(5).toFixed(2)}, scrape ${v(6).toFixed(2)}`; }); });
+}
+function draw() {
+  runs=D.runs.filter(r=>r.move===$("#move").value); SEC=+$("#win").value; $("#t").max=SEC;
+  const ks=[...new Set(runs.map(r=>r.k))];
+  const line=r => { const s=r.sum, n=r.side<0?"Left":"Right";
+    return `<span style="color:var(--ink)">${n} start</span>, now: <span class="now" data-s="${r.side}"></span><br>${n} start, last 4 s: points ${deg(s.points)} off${s.goes===null?"":`, goes ${deg(s.goes)} off`}${s.falls?`, fell ${s.falls}×`:""}`; };
+  $("#cards").innerHTML=ks.map(k => { const rs=runs.filter(r=>r.k===k);
+    return `<div class="card" data-k="${k}"><h2>${rs[0].name}</h2><div class="nums">${rs.map(line).join("<br>")}</div><svg class="plot" viewBox="0 0 ${W} ${H}">${path(rs,rs[0].cmd)}${strips(rs)}</svg></div>`; }).join("");
+  $$("svg.plot").forEach(s => { s.onpointermove=e => { const b=s.getBoundingClientRect();
+    if (!timer && (e.clientY-b.top)/b.height*H>PH) seek(((e.clientX-b.left)/b.width*W-X0)/(X1-X0)*SEC); }; });
+  seek(T);
+}
+function table() {
+  const cols=[["scrape","scrape m/s",3],["load","load",2],["lean","lean °",1]], ks=[...new Set(D.runs.map(r=>r.k))];
+  const avg=(m,k,f)=>{const v=D.runs.filter(r=>r.move===m&&r.k===k).map(r=>r.sum[f]);return v.reduce((a,b)=>a+b,0)/v.length};
+  $("#tab").innerHTML="<tr><th>command</th>"+cols.map(c=>D.moves.map(m=>`<th>${c[1]}<br>${m.replace("general_rl_","")}</th>`).join("")).join("")+"</tr>"+
+    ks.map(k=>`<tr><td>${D.runs.find(r=>r.k===k).name}</td>`+cols.map(c=>D.moves.map(m=>`<td>${avg(m,k,c[0]).toFixed(c[2])}</td>`).join("")).join("")+"</tr>").join("");
+}
+const stop = () => { clearInterval(timer); timer=null; $("#play").textContent="Play"; };
+$("#play").onclick = () => { if (timer) return stop(); $("#play").textContent="Pause"; if (T>=SEC-.05) T=0;
+  let last=performance.now(); timer=setInterval(() => { const n=performance.now(), t=T+(n-last)/1000; last=n; seek(t); if (t>=SEC) stop(); },40); };
+$("#t").oninput = e => { stop(); seek(+e.target.value); };
+$("#move").innerHTML=D.moves.map(m=>`<option>${m}</option>`).join(""); $("#move").value=D.moves[D.moves.length-1];
+$("#move").onchange = $("#win").onchange = () => { stop(); draw(); };
+draw(); table();
+</script>
