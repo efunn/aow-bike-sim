@@ -71,7 +71,7 @@ env:
     rate: true               # NEW: that the action moves; no centre
     center_deg: 110.0        # the pool's scripted lift goes here, and the lead below
                              #   has eased by here
-    over_deg: 25.0           # run_bike: past this it is down, and stops after 5 s
+    over_deg: 25.0           # not read with a rate (onboard.yaml getup_* on the bike)
     clear_deg: 1.0           # a propped start leans at least this much
     lead_deg: 40.0           # crank_lead, as the manual crank and righting_rl ...
     ease_from_deg: 10.0      #   ... easing from here out, as the bike's own lift does

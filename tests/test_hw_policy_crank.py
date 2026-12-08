@@ -21,7 +21,7 @@ pytestmark = pytest.mark.spec
 
 MOVE = "general_rl_rules"
 BUNDLE = Path(__file__).resolve().parents[1] / "deploy" / "bundle.npz"
-CRANK = {"over_deg": 25.0, "current": 785, "center_deg": 110.0,
+CRANK = {"current": 785, "center_deg": 110.0,
          "overload": {"floor_a": 0.413, "charge_as": 0.645, "cool_s": 0.5}}
 
 
@@ -221,11 +221,11 @@ def test_enter_on_a_bike_standing_on_its_blade_keeps_the_blade(env):
 
 def test_a_bike_that_cannot_get_up_goes_limp_and_waits_for_enter(env):
     """Goal Current turned down to 0 ([ still works with the policy on it):
-    no lift, so everything is off after GETUP_MAX_S, and stays off."""
+    no lift, so everything is off after getup_max_s, and stays off."""
     run, sim = _bike(env, start="rest", side=1)
     run.link.cmd = {**run.link.cmd, "righting_current": 0}
     _press(run, "rearm_n")
-    for k in range(int(RB.GETUP_MAX_S * 100) + 60):
+    for k in range(int(run.crank_watch.max_s * 100) + 60):
         sim.tick()
     assert sim.gc == 0 and not sim.on and run.guard.state == "standby"
     assert any(k == "cut" and "not up" in t for k, t in run.said)
@@ -262,14 +262,16 @@ def test_a_faulted_crank_stops_the_policy_and_holds(env):
 # -- the rules, pure ------------------------------------------------------------
 
 def test_the_watch_stops_a_bike_that_stays_down_and_a_hot_crank():
-    w = RB.CrankWatch(CRANK)
-    for _ in range(int(RB.GETUP_MAX_S * 100) - 2):
-        assert w.update(0.01, math.radians(70), 0.2) is None
+    w = RB.CrankWatch(CRANK, 25.0, 3.0)
+    for _ in range(400):
+        assert w.update(0.01, math.radians(24), 0.2) is None   # not down
+    for _ in range(298):
+        assert w.update(0.01, math.radians(26), 0.2) is None
     assert "not up" in [w.update(0.01, math.radians(70), 0.2) for _ in range(4)][-1]
     w.engage()
     assert w.update(0.01, math.radians(70), 0.2) is None       # a new try
     # upright for a tick starts the clock again; a lift's pull for 1 s is fine
-    w = RB.CrankWatch(CRANK)
+    w = RB.CrankWatch(CRANK, 25.0, 3.0)
     t = 0.0
     while w.update(0.01, 0.0, 0.785) is None:
         t += 0.01

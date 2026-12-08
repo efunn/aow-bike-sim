@@ -380,9 +380,9 @@ def crank_side(side: int, roll: float, cfg: dict) -> int:
     came back down as the bike came up, and it hung at 19-24 deg on a
     half-raised blade (smoke run, 2026-12-07).
 
-    `rate: true` has no centre, so this is always 0 (crank_goal). `over_deg` then
-    only says "down" to run_bike's CrankWatch, and `center_deg` where the lead
-    has eased to `lead_end_deg`."""
+    `rate: true` has no centre, so this is always 0 (crank_goal) and `over_deg`
+    is not read. `center_deg` then says where the lead has eased to
+    `lead_end_deg`."""
     if cfg.get("rate"):
         return 0
     if abs(roll) > np.deg2rad(cfg["over_deg"]):

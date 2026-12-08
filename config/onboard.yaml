@@ -104,6 +104,13 @@ cut_roll_deg: 60.0
 rearm_roll_deg: 12.0        # must be below cut_roll_deg
 rearm_roll_rate_dps: 171.9  # 3.0 rad/s
 rearm_dwell_s: 0.2
+# A policy that drives the righting crank is not cut by a fall, since getting
+# up is its job. Instead, past getup_down_deg of roll for getup_max_s without a
+# break, all four servos go limp until Enter (run_bike CrankWatch). In the sim
+# a get-up takes 1.1-1.6 s and the bike stands on a blade at about 5 deg. It
+# has not fired on the bike yet (2026-12-07).
+getup_down_deg: 25.0
+getup_max_s: 5.0
 # Firmware gains are written at every startup, because they are RAM. The
 # steer and righting XC330s get the plant's registers (bike_params.yaml:
 # actuators.steer_gains, righting.module.gains), which the sim's gains are

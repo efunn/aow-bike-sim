@@ -337,12 +337,12 @@ PREFLIGHT_GYRO_MAX = np.deg2rad(2.0)     # at rest
 # A POLICY THAT DRIVES THE CRANK (docs/plans/wings-in-the-policy.md) is not cut
 # by a fall: getting up is its job. What stops it instead (CrankWatch), all four
 # servos limp until Enter:
-#  * DOWN TOO LONG. In the sim a get-up takes 1.1-1.6 s. On the bike something
-#    may be in the way, and a retry loop against a wall ran a minute and killed
-#    the crank once (run 261026-173521).
+#  * DOWN TOO LONG (onboard.yaml getup_down_deg, getup_max_s). In the sim a
+#    get-up takes 1.1-1.6 s. On the bike something may be in the way, and a
+#    retry loop against a wall ran a minute and killed the crank once (run
+#    261026-173521).
 #  * THE CRANK NEAR ITS OVERLOAD, which would latch until a restart: the trip
 #    law of the bench (11-03) on the servo's own Present Current, stopped short.
-GETUP_MAX_S = 5.0
 CRANK_HEAT_MAX = 0.8
 
 
@@ -363,10 +363,10 @@ def crank_of(name: str) -> dict | None:
 
 class CrankWatch:
     """When to stop a policy that drives the crank. Pure: no clock, no I/O.
-    See GETUP_MAX_S."""
+    See CRANK_HEAT_MAX. `down_deg` and `max_s` are onboard.yaml's getup_*."""
 
-    def __init__(self, crank: dict):
-        self.over = np.radians(float(crank["over_deg"]))
+    def __init__(self, crank: dict, down_deg: float, max_s: float):
+        self.over, self.max_s = np.radians(float(down_deg)), float(max_s)
         o = crank["overload"]
         self.floor, self.charge = float(o["floor_a"]), float(o["charge_as"])
         self.cool = float(o["cool_s"])
@@ -385,8 +385,8 @@ class CrankWatch:
         self.down_s = self.down_s + dt if abs(roll) > self.over else 0.0
         if self.heat >= CRANK_HEAT_MAX:
             return "the crank is close to its overload"
-        if self.down_s >= GETUP_MAX_S:
-            return f"not up after {GETUP_MAX_S:g} s"
+        if self.down_s >= self.max_s:
+            return f"not up after {self.max_s:g} s"
         return None
 
 
@@ -790,7 +790,8 @@ class BikeRunner:
             zero = None
         if zero is not None:
             self.bus.steer_zero = np.deg2rad(float(zero))
-        self.crank_watch = None if crank is None else CrankWatch(crank)
+        self.crank_watch = None if crank is None else CrankWatch(
+            crank, cfg["getup_down_deg"], cfg["getup_max_s"])
         self.bus.policy_crank = crank is not None
         if crank is not None:
             if not self.bus.id_right or "swing" not in self.aid:
@@ -2082,7 +2083,7 @@ class BikeRunner:
               f"{self.pack.tau_s:g} s low-pass)")
         if self.crank_watch is not None:
             print("  IT DRIVES THE CRANK: no fall cut, it gets up by itself. "
-                  f"Enter engages it at any roll; Backspace, {GETUP_MAX_S:g} s "
+                  f"Enter engages it at any roll; Backspace, {self.crank_watch.max_s:g} s "
                   "down or a hot crank takes all four servos off")
         else:
             print(f"  cut at {np.degrees(self.guard.cut):.0f} deg, re-arm below "

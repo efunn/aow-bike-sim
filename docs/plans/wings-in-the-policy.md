@@ -308,7 +308,7 @@ then fix the blade's contact in the sim from the log, then the long run.
 | engage (Enter) | upright within 12 deg | lying, propped or upright, once still |
 | past 60 deg of roll | cut | goes on: getting up is its job |
 | Backspace, lost link, low pack, a faulted servo | three servos off, the crank holds | all four off |
-| stopped by itself | the fall cut | over 25 deg for 5 s, or the crank at 0.8 of its overload: all four off until Enter |
+| stopped by itself | the fall cut | over 25 deg for 5 s (onboard.yaml `getup_down_deg`, `getup_max_s`), or the crank at 0.8 of its overload: all four off until Enter |
 | lie down / get up / park keys | the scripted sequence | refused: it gets up itself |
 | 9 / 4 and the triggers | the crank | only while it is not engaged |
 | [ / ] | Goal Current | the same, from the 785 it trained with |
