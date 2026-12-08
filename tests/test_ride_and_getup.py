@@ -66,6 +66,19 @@ def test_crank_goal_is_stowed_riding_and_toward_the_fallen_side():
     assert g(1, 20, off=-110) == pytest.approx(0)
 
 
+def test_as_a_rate_the_action_moves_the_goal_whatever_the_roll():
+    c = {**CRANK, "rate": True}
+    for side, roll in ((0, 0), (1, 4), (1, 0.5), (0, 70), (-1, -30)):
+        assert crank_side(side, D(roll), c) == 0
+    g = lambda crank, last, rate: np.degrees(
+        crank_goal(D(rate), 0, D(crank), D(116.9), c, D(last), 0.02))
+    assert g(105, 108, 0) == pytest.approx(108), "zero leaves it where it was"
+    assert g(105, 108, -500) == pytest.approx(98)
+    assert g(0, 0, 500) == pytest.approx(10) and g(0, 0, -500) == pytest.approx(-10)
+    assert g(60, 80, 500) == pytest.approx(60 + 24), "the eased lead stays"
+    assert g(112, 116, 500) == pytest.approx(116.9)
+
+
 def test_the_crank_block_travels_with_the_policy():
     assert policy_env_overrides(SimpleNamespace(crank=CRANK))["crank"] == CRANK
     assert policy_env_overrides(SimpleNamespace())["crank"] is None
@@ -129,6 +142,51 @@ def test_a_propped_start_stands_on_its_blade_and_stays():
         assert info["falls"] == 0 and info["success"] and info["blade_frac"] > 0.3
     e.reset(seed=1)
     assert e._start == "propped"
+
+
+def test_partway_starts_are_on_the_way_up_and_some_finish_alone():
+    """States passed on scripted lifts, both sides, spread over the roll, with the
+    goal the lift had: near the top a zero action (leave the goal) gets up. Made
+    on the nominal bike whatever the episode drew, or a light one gives none."""
+    from aow_sim.control.balance import extract_state
+    from aow_sim.control.general_env import GeneralEnv, _load_rl_config
+    c = _load_rl_config("config/rl/rl_general_rate.yaml")
+    e = GeneralEnv(rl_cfg=c, seed=0)
+    e.reset(seed=0, options={"start": "upright"})
+    e.model.body_mass[:] *= 0.85
+    light = e.model.body_mass.copy()
+    pool, roll = e._down_pool(), []
+    assert (e.model.body_mass == light).all(), "the episode's masses are back"
+    assert {x[0] for x in pool["propped"]} == {1, -1} == {x[0] for x in pool["partway"]}
+    for side, q, _v, goal in pool["partway"]:
+        e.data.qpos[:] = q
+        roll.append(np.degrees(extract_state(e.data, q[:2]).roll) * side)
+        assert side * (goal - q[e._wj]) > 0, "still being lifted"
+    assert 15 < min(roll) < 25 and max(roll) > 60
+    e.rand["enabled"] = False
+    top = int(np.argmin(roll))
+    e._pool = {**pool, "partway": [pool["partway"][top]]}
+    e.reset(seed=1, options={"start": "partway", "v_cmd": (0.0, 0.0),
+                             "psi_cmd_rel": 0.0})
+    assert e._down and e._wing == pytest.approx(pool["partway"][top][3])
+    for _ in range(150):
+        _, _, term, trunc, info = e.step(np.zeros(4))
+        assert not (term or trunc)
+    assert info["ups"] == 1
+
+
+def test_a_training_episode_that_stays_down_is_cut_short():
+    from aow_sim.control.general_env import GeneralEnv, _load_rl_config
+    from aow_sim.eval_general import _eval_cfg
+    c = _load_rl_config("config/rl/rl_general_rate.yaml")
+    e = GeneralEnv(rl_cfg=c, seed=0)
+    _down(e)
+    n, done = 0, False
+    while not done:
+        _, _, term, trunc, _ = e.step(np.zeros(4))
+        n, done = n + 1, term or trunc
+    assert (n, term, trunc) == (150, False, True)
+    assert GeneralEnv(rl_cfg=_eval_cfg(c), seed=0).down_max == float("inf")
 
 
 def test_a_dragged_blade_pays_and_a_still_prop_does_not():
@@ -285,11 +343,42 @@ def test_the_getup_eval_reports_both_sides(env):
     assert {"getup_rate", "getup_stay", "getup_rate_left", "getup_rate_right"} <= set(m)
 
 
+def test_the_policy_is_shown_its_last_crank_action():
+    """`obs_prev_swing`: two entries at the end, the 4th action as the other three
+    are at 12-14 and how far the goal is ahead of the crank. Off, the layout is the older policies'."""
+    from aow_sim.build_model import load_params
+    from aow_sim.control.general_env import GeneralEnv
+    from aow_sim.control.general_spec import OBS_MIRROR_PARITY, OBS_NAMES
+    from aow_sim.train_general_rl import move_doc
+    cfg = _cfg({"obs_prev_swing": True})
+    env = GeneralEnv(rl_cfg=cfg, seed=0)
+    old = _cfg()
+    assert env.obs_layout[-2:] == ("prev_swing", "swing_lead")
+    assert [OBS_MIRROR_PARITY[OBS_NAMES.index(n)] for n in env.obs_layout[-2:]] == [-1, -1]
+    obs, _ = env.reset(seed=1)
+    assert obs[-2:].tolist() == [0.0, 0.0]
+    for a in ([0.1, -0.2, 0.3, -0.4], [0.0, 0.1, 0.0, 0.7]):
+        obs, *_ = env.step(np.array(a))
+        assert obs[[12, 13, 14, -2]] == pytest.approx(a)
+        assert obs[-1] == pytest.approx(env._wing - env._crank_read())
+    doc = move_doc("general_smoke", load_params(), cfg, {})
+    assert doc["obs_prev_swing"] and tuple(doc["obs_layout"]) == env.obs_layout
+    assert tuple(move_doc("general_smoke", load_params(), old, {})["obs_layout"]) \
+        == env.obs_layout[:-2]
+    with pytest.raises(ValueError, match="obs_prev_swing"):
+        GeneralEnv(rl_cfg=_cfg({"obs_prev_swing": True, "act_swing": False,
+                                "crank": None, "fall_continues": False,
+                                "start_down": None}), seed=0)
+
+
 # -- replay -----------------------------------------------------------------
 
-def test_replay_writes_the_goal_training_wrote(monkeypatch):
+@pytest.mark.parametrize("prev", [False, True])
+def test_replay_writes_the_goal_training_wrote(monkeypatch, prev):
     """DriveController, on the same state and action, commands the crank the
-    env does, and holds it between policy steps instead of integrating it."""
+    env does, and holds it between policy steps instead of integrating it. As a
+    rate (`prev`) each policy step moves it on, and the next query is shown the
+    last action and the goal's lead, zero first."""
     from aow_sim.build_model import build_model, load_params
     from aow_sim.control import flick
     from aow_sim.control.balance import extract_state
@@ -300,13 +389,18 @@ def test_replay_writes_the_goal_training_wrote(monkeypatch):
     p = load_params()
     m = build_model(p, variant="full")
     c = DriveController(p, m)
-    layout = obs_layout(obs_pitch=True, obs_swing=True)
+    layout = obs_layout(obs_pitch=True, obs_swing=True, obs_prev_swing=prev)
+    seen = []
+
+    def action(obs):
+        seen.append(obs.copy())
+        return 0.0, 0.0, 0.0, D(20)
     pol = SimpleNamespace(
         kind="general", act_dim=4, obs_dim=len(layout), obs_layout=layout,
         obs_pitch=True, obs_swing=True, act_swing=True, swing_linkage=True,
-        righting_module="v2", wing_max_deg=116.9, crank=CRANK,
+        righting_module="v2", wing_max_deg=116.9, crank={**CRANK, "rate": prev},
         control_rate_hz=50, v_max=1.2, bounds=ActionBounds(8.0, 1.4, 40.0, 2.04),
-        action=lambda obs: (0.0, 0.0, 0.0, D(20)), reset=lambda: None)
+        obs_prev_swing=prev, action=action, reset=lambda: None)
     monkeypatch.setattr(flick, "load_move", lambda name: pol)
     d = settle_upright(m)
     roll, crank = D(70), int(m.joint("swing_crank_joint").qposadr[0])
@@ -316,6 +410,12 @@ def test_replay_writes_the_goal_training_wrote(monkeypatch):
     c.engage_general(d, "getup")
     want = crank_goal(D(20), 1, D(60), D(116.9), CRANK)
     assert want == pytest.approx(D(60 + 24))          # 110 + 20, led from 60
-    for _ in range(3):
+    for _ in range(6):
         s = extract_state(d, d.qpos[:2])
-        assert c._general_compute(d, s)[c.aid["swing"]] == pytest.approx(want)
+        out = c._general_compute(d, s)[c.aid["swing"]]
+        # as a rate: 20 deg/s for 20 ms, once per query, from where it engaged
+        assert out == pytest.approx(D(60 + 0.4 * len(seen)) if prev else want)
+    assert len(seen) >= 2 and all(len(o) == len(layout) for o in seen)
+    if prev:
+        assert seen[0][-2:] == pytest.approx([0.0, 0.0])
+        assert seen[1][-2:] == pytest.approx([D(20) / 2.04, D(0.4)], abs=1e-6)

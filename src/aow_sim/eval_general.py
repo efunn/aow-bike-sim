@@ -253,6 +253,7 @@ def _eval_cfg(cfg: dict) -> dict:
         # The grid starts upright, as it does for every policy; _eval_getups
         # asks for its down starts by name.
         env["start_down"] = {**env["start_down"], "p": 0.0}
+        env["down_max_s"] = None            # every episode its whole length
     return {**cfg, "env": env,
             "randomization": {**cfg["randomization"], "enabled": False}}
 

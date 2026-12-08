@@ -377,6 +377,81 @@ each episode, in the reading and the goal alike. Not a higher price on moving th
 crank, which must sometimes swing from side to side quickly (user), and not a
 sloped floor (earlier policies did not mind one, user).
 
+**Result: `general_rl_offset2`** (12-07, 5M on the 0.5 ms step and the fixed clock,
+exported at 4M; 1h18m at 1070 steps/s). One seed. Both policies on today's sim,
+`blade_slap.py general_rl_rules general_rl_offset2 --seeds 8`, 16 stands a row:
+
+| blade, against its reading | crank, rules | crank, offset2 [deg/s] | reversals /s | stands past 25 deg |
+|---|---|---|---|---|
+| 4 deg further out | 79 | **35** | 2.2 -> 0.7 | 9 -> 3 of 16 |
+| 2 further out | 53 | **20** | 1.5 -> 0.3 | 2 -> 1 |
+| where it reads | 37 | **16** | 0.9 -> 0.2 | 0 |
+| 2 further in | 18 | **6** | 0.3 -> 0.0 | 0 |
+| 4 further in | 4 | 3 | 0.0 | 0 |
+
+The driving grid, 4 starts of 20 commands: falls 1 of 80 each, forward speed 1.06 ->
+0.96 of the command, heading error 3.1 -> 7.1 deg, drift on a hold 3.6 -> 9.9 cm in
+5 s. Get-ups 24 / 24 each, 1.08 -> 1.43 s. So less than half the slapping and somewhat
+looser driving, after a quarter of the training. The offsets and the fixed clock
+both changed, so which of them calmed it is not known. Not ridden yet.
+
+**Counting the first 3 s of each stand** (the table drops them) it is not better:
+85 deg/s against 102 with the blade 4 out, 62 against 41 where it reads (16 stands).
+So where the blade is decides how much it slaps, not whether.
+
+**What the slapping is** (12-07, one-off scripts, sim unless said):
+
+- A balance loop at 4-5 Hz, the bike's at 4 Hz: it rolls toward upright, the crank's
+  goal jumps ~15 deg in for a step or two, the bike drops back, the goal goes out
+  again. The goal never points at the other side. Roll and roll rate drive it; the
+  steer moves with it in `general_rl_rules` and on the bike, not in `offset2`.
+- It does not pay. The crank goal held at 110 deg and the rest of the policy as is:
+  0 deg/s, 3.1 deg of lean with the blade 4 out (5.8 where it reads), no stand lost.
+- **In training it does pay**, because exploration shakes the crank goal by 18-21 deg
+  (one sigma) every step. Reward a step, 16 stands of 15 s, blade where it reads:
+
+  | | its own crank | held at 110 |
+  |---|---|---|
+  | rules, no noise | 2.79 | **2.87** |
+  | rules, noise on the crank | **2.52** | 1.80 |
+  | offset2, no noise | 2.72 | **2.79** |
+  | offset2, noise on the crank | **2.51** | 1.95 |
+
+  Whether less noise on the crank stops it needs a run.
+- Smoothing the crank's goal on the policies as they are: 40 ms mixed, 100-200 worse.
+
+### The crank as a rate
+
+`config/rl/rl_general_rate.yaml` (12-07), from scratch. **The action moves the
+crank's goal** (`crank.rate`), up to 573 deg/s, as the steer's moves its target; zero
+leaves the blade where it is. Out goes the centre that jumped between stow and 110 deg
+at 25 and 1 deg of roll: it was there for exploration only, and it changed what the
+action meant without the policy being told (user: "sounds insane"). It is shown the
+last action and the goal's lead over the crank (`obs_prev_swing`). Not the two blades'
+angles, which follow from the crank's, and not the servo's current: Present Current is
+the BUS current, which does not reflect the blade being backdriven (user).
+
+A zero action no longer gets it up, so it has to be led there. 1.5M steps each, seed 0:
+
+| smoke run | stands on a blade | gets up |
+|---|---|---|
+| the action is the goal's angle (noise averages to stow, pulls the blade in) | no | no |
+| a rate, starts partway up a lift with the goal reset to the crank | yes | no |
+| ... the starts keep the lift's goal (`p_partway`) | partly | almost never |
+| ... and an episode down for 3 s ends (`down_max_s`) | yes | **12 / 12 in each eval, from 0.5M on** |
+
+The last was the big one: 89 % of the third run's steps were past 45 deg of roll.
+
+**It does not slap**, `blade_slap.py`, 16 stands a row, crank deg/s at the blade 4 out /
+as read / 4 in: 1 / 1 / 1, against `offset2`'s 46 / 22 / 2, leaning 4.5-5.2 deg against
+3.2-4.3. After its own get-up from the floor, 8 a row: 0.9 / 0.9 / 0.7, `offset2` 61 / 16
+/ 1, `rules` 84 / 31 / 7. Driving is early: 11 of 20 commands without a fall at 1.5M.
+
+**A bug on the way**: the standing starts were made on the masses their episode had
+drawn, and a light bike goes over the top on the scripted lift. Made that way again, 7
+of 32 envs had the left blade only and one had none. `rules` and `offset2` trained so.
+Now on the nominal bike (`DomainRandomizer.nominal`).
+
 ## Getting it onto a pod
 
 The GPU env (`src/aow_sim/gpu/`) refuses this build today. Tried 12-07 on
@@ -461,8 +536,8 @@ policy stops slapping.
 
 1. ~~The CPU env, tests, a smoke run.~~ Done 12-07.
 2. ~~The 5M pilot. The driving run, 20M, on both contacts.~~ Done 12-07. Ridden
-   12-07: it slaps. **Next: `rl_general_offset.yaml`, 5M**, judged with
-   `blade_slap.py`, then the bike again, then a long run. In teleop: `--no-auto-up`, or the scripted
+   12-07: it slaps. ~~`rl_general_offset.yaml`, 5M~~: slaps less than half as much
+   in the sim. **Next: `rl_general_rate.yaml`, 10M**, which did not slap at 1.5M; then the bike. In teleop: `--no-auto-up`, or the scripted
    get-up takes over.
 3. The GPU port: the kernels (the table above), each with its check. Waits for a
    policy that does not slap.

@@ -187,7 +187,8 @@ class GeneralEnv(gym.Env):
         #                   penalty_fall once, until it is up again (`up_deg`
         #                   and `up_rate` for `up_hold_s`). What it earns is scaled by how upright
         #                   it is (reward.upright_fade_deg).
-        #   start_down      a share `p` of episodes start mid-fall, lying or propped
+        #   start_down      a share `p` of episodes start mid-fall, lying, propped or
+        #                   partway up a lift
         #                   (down_starts.drop_pool).
         #
         # `randomization.crank_offset_deg` (2026-12-07): WHERE A BLADE TOUCHES
@@ -330,6 +331,12 @@ class GeneralEnv(gym.Env):
             self.up_hold = max(1, round(float(env.get("up_hold_s", 0.3)) / self.ctrl_dt))
             if self.tilt_max > 0:
                 raise ValueError("fall_continues is not built for a tilted floor")
+        # `down_max_s`: an episode over `up_deg` for this long is cut short (the
+        # value bootstraps, as at max_episode_s). Absent: never. A policy that
+        # cannot get up yet otherwise lies out its 15 s: 89 % of the steps of a
+        # 1.5M smoke run were past 45 deg of roll.
+        self.down_max = max(1, round(float(env["down_max_s"]) / self.ctrl_dt)
+                            ) if env.get("down_max_s") else float("inf")
         self._pool = None              # start_down's states, made on first use
         self.sigma_v = float(self.rw["sigma_v"])
         self.sigma_psi = np.deg2rad(self.rw["sigma_psi_deg"])
@@ -531,6 +538,12 @@ class GeneralEnv(gym.Env):
         if (self.style_p or self.w_style) and not self.obs_style:
             raise ValueError("style_p / w_style without obs_style: the policy "
                              "would be paid on a bit it cannot see")
+        # What the crank was last told: its action, as the base layout has the
+        # other three, and how far its goal is ahead of it.
+        self.obs_prev_swing = bool(env.get("obs_prev_swing", False))
+        if self.obs_prev_swing and not self.act_swing:
+            raise ValueError("obs_prev_swing needs act_swing: there is no "
+                             "crank action to show")
         # THE DETENT PHASE (general_spec.detent_angle): sin/cos of where
         # ring-vs-hub sits in its notch, and the measured diff rate. Needs
         # the detailed drivetrain's detent (the flip it measures from) and
@@ -583,10 +596,10 @@ class GeneralEnv(gym.Env):
         self.action_space = spaces.Box(-1.0, 1.0, (act_dim,), np.float32)
         self.obs_dim = obs_dim_for(self.vel_window_s, self.obs_pitch,
                                    self.obs_wings, self.obs_swing, self.obs_style,
-                                   self.obs_detent)
+                                   self.obs_detent, self.obs_prev_swing)
         self.obs_layout = obs_layout(self.vel_window_s, self.obs_pitch,
                                      self.obs_wings, self.obs_swing, self.obs_style,
-                                     self.obs_detent)
+                                     self.obs_detent, self.obs_prev_swing)
         self.observation_space = spaces.Box(-np.inf, np.inf, (self.obs_dim,),
                                             np.float32)
         self._aid = {n: self.model.actuator(n).id
@@ -980,7 +993,8 @@ class GeneralEnv(gym.Env):
     # -- down, and up again (fall_continues) --------------------------------
 
     def _start_kind(self, rng, opts) -> str:
-        """"upright", "falling" or "rest": `options["start"]`, else the
+        """"upright", "falling", "rest", "propped" or "partway" (up a lift):
+        `options["start"]`, else the
         config's odds. No draw without `start_down`, so every older run's
         random stream is unchanged."""
         if "start" in opts:
@@ -993,17 +1007,35 @@ class GeneralEnv(gym.Env):
         u = rng.random()
         if u < float(st["p_rest"]):
             return "rest"
-        return ("propped" if u < float(st["p_rest"]) + float(st.get("p_propped", 0.0))
-                else "falling")
+        u -= float(st["p_rest"])
+        if u < float(st.get("p_propped", 0.0)):
+            return "propped"
+        u -= float(st.get("p_propped", 0.0))
+        return "partway" if u < float(st.get("p_partway", 0.0)) else "falling"
 
     def _down_pool(self) -> dict:
         """The states an episode that does not start upright starts from,
         dropped once per env on the first one that needs them (~0.2 s a drop),
         at nominal masses. "propped" are the lying ones lifted by the crank's
         centre alone, standing on the wheels and a blade; a lift that goes over
-        or does not settle gives none. `side` is the blade it stands on."""
-        if self._pool is not None:
-            return self._pool
+        or does not settle gives none. `side` is the blade it stands on. "partway"
+        are the states passed on those lifts, every `snap_dt_s`, moving as they
+        were, the crank's goal too: from near the floor, crank barely out, to nearly up. A policy whose
+        action is a rate does not find the whole get-up by chance, so it starts
+        along one."""
+        if self._pool is None:
+            # AT NOMINAL, and not only in the docstring: until 2026-12-07 it was
+            # made on the masses its episode had drawn, and a light bike goes over
+            # the top on the scripted lift. Built that way again, 7 of 32 envs had
+            # standing starts on the left blade only, and one had none.
+            servo = self._crank.strength, self._crank.supply
+            self._crank.strength, self._crank.supply = 1.0, 1.0
+            with self._rand.nominal():
+                self._pool = self._make_pool()
+            self._crank.strength, self._crank.supply = servo
+        return self._pool
+
+    def _make_pool(self) -> dict:
         rng = np.random.default_rng(int(self._np_random.integers(2**31)))
 
         def hold(d, crank, current):
@@ -1026,31 +1058,43 @@ class GeneralEnv(gym.Env):
             self._crank.pre_step(d)
 
         keep = self.data.qpos.copy(), self.data.qvel.copy(), self.data.ctrl.copy()
-        self._pool = drop_pool(self.model, self.data, self._eq, pre_step, hold,
-                               lambda d: extract_state(d, d.qpos[:2]).roll,
-                               self.start_down, rng)
-        self._pool["propped"] = []
+        pool = drop_pool(self.model, self.data, self._eq, pre_step, hold,
+                         lambda d: extract_state(d, d.qpos[:2]).roll,
+                         self.start_down, rng)
+        pool["propped"], pool["partway"] = [], []
+        lift = {**self.crank_cfg, "rate": False}       # the scripted one, to center_deg
+        every = max(1, round(float(self.start_down["snap_dt_s"]) / self.ctrl_dt))
+        lifts = self.start_down.get("p_propped") or self.start_down.get("p_partway")
         roll_of = lambda: extract_state(self.data, self.data.qpos[:2])
-        for side, q, v in self._pool["rest"] if self.start_down.get("p_propped") else ():
+        # with the goal the crank had: without it a lift stops where it starts
+        snap = lambda side: (side, self.data.qpos.copy(), self.data.qvel.copy(),
+                             float(self.data.ctrl[self._aid["wings"]]))
+        for side, q, v in pool["rest"] if lifts else ():
             self.data.qpos[:], self.data.qvel[:] = q, v
             hold(self.data, float(q[self._wj]), self.crank_cfg["current"])
-            still = 0
-            for _ in range(int(4.0 / self.ctrl_dt)):
+            still, passed = 0, []
+            for k in range(1, int(4.0 / self.ctrl_dt) + 1):
                 self.data.ctrl[self._aid["wings"]] = crank_goal(
-                    0.0, side, float(self.data.qpos[self._wj]), self.wing_max, self.crank_cfg)
+                    0.0, side, float(self.data.qpos[self._wj]), self.wing_max, lift)
                 for _ in range(self.substeps):
                     pre_step(self.data)
                     mujoco.mj_step(self.model, self.data)
                 s = roll_of()
+                if k % every == 0 and side * s.roll > self.up_roll:
+                    passed.append(snap(side))
                 still = still + 1 if (self.clear < side * s.roll < self.up_roll
                                       and abs(s.roll_rate) < 0.1) else 0
                 if still >= self.up_hold:
-                    self._pool["propped"].append(
-                        (side, self.data.qpos.copy(), self.data.qvel.copy()))
+                    pool["propped"].append(snap(side))
+                    pool["partway"] += passed
                     break
         self.data.qpos[:], self.data.qvel[:], self.data.ctrl[:] = keep
         reset_actuator_state(self.model, self.data)
-        return self._pool
+        if lifts and {x[0] for x in pool["propped"]} != {1, -1}:
+            raise RuntimeError("the scripted lift stood up on "
+                               f"{sorted({x[0] for x in pool['propped']})} only; "
+                               "check the crank block")
+        return pool
 
     def _heat_step(self, dt: float) -> None:
         """The XC330's overload trip, measured (righting_env): the charge over
@@ -1067,6 +1111,7 @@ class GeneralEnv(gym.Env):
         inside `up_deg` AND slow, held, so a bike thrown over the top does not
         count."""
         self._blade_steps += self._blade_on_floor()
+        self._down_steps = self._down_steps + 1 if abs(s.roll) > self.up_roll else 0
         if not self._down and abs(s.roll) > self.fall:
             self._down = True
             self._falls += 1
@@ -1241,7 +1286,9 @@ class GeneralEnv(gym.Env):
                             self._psi, float(self.data.qpos[self._sj]),
                             self._latch_obs, self._rake) if self._style else 0.0)
                                if self.obs_style else None),
-                        detent=self._detent_obs() if self.obs_detent else None)
+                        detent=self._detent_obs() if self.obs_detent else None,
+                        swing_lead=(self._wing - self._crank_read()
+                                    if self.obs_prev_swing else None))
         return obs, s, v_cl, v_ct, psi_err, vb_lon, vb_lat
 
     def _detent_obs(self) -> tuple[float, float]:
@@ -1319,13 +1366,13 @@ class GeneralEnv(gym.Env):
             self.data.qpos[3:7] = [np.cos(a / 2), np.sin(a / 2), 0, 0]
         if self.tilt_max > 0:
             self._tilt_floor(rng)
-        self._start = self._start_kind(rng, opts)
+        self._start, goal = self._start_kind(rng, opts), ()
         if self._start != "upright":
             cands = [c for c in self._down_pool()[self._start]
                      if "side" not in opts or c[0] == opts["side"]]
             if not cands:
                 raise ValueError(f"no {self._start!r} starts: the pool is empty")
-            side, q, v = cands[int(rng.integers(len(cands)))]
+            side, q, v, *goal = cands[int(rng.integers(len(cands)))]
             self.data.qpos[:], self.data.qvel[:] = q, v
         mujoco.mj_forward(self.model, self.data)
         self._p0 = self.data.qpos[:2].copy()
@@ -1360,13 +1407,17 @@ class GeneralEnv(gym.Env):
                 self._crank_off[:] = np.deg2rad(rng.uniform(-off, off, 2))
         self._wing = self._crank_read() if (self.wings or self.swing) else 0.0
         if self.crank_cfg:
-            self.data.ctrl[self._aid["wings"]] = float(self.data.qpos[self._wj])
-        self._down = self._start in ("rest", "falling")
+            at = float(self.data.qpos[self._wj])
+            led = goal[0] - at if goal else 0.0      # the lift's own, mid-lift
+            self.data.ctrl[self._aid["wings"]] = at + led
+            self._wing += led
+        self._down = self._start in ("rest", "falling", "partway")
         self._falls = self._ups = self._blade_steps = self._still = 0
+        self._down_steps = 0
         self._scrape_ep = 0.0
-        # crank_side, latched from the roll. A propped start is on its blade
-        # already, so the centre keeps it there, as after a lift.
-        self._side = side if self._start == "propped" else 0
+        # crank_side, latched from the roll. A propped or partway start is on
+        # its blade already, so the centre keeps it there, as after a lift.
+        self._side = side if self._start in ("propped", "partway") else 0
         self._t_up = None                  # first time up, from a start down [s]
         self._heat, self._tripped = 0.0, False
         self._style = 0.0                  # an episode starts with the bit off
@@ -1435,10 +1486,11 @@ class GeneralEnv(gym.Env):
         self._steer = advance_target(self._steer, steer_rate, self.ctrl_dt,
                                      float(self.data.qpos[self._sj]))
         if self.crank_cfg:
-            # An ANGLE, not a rate: bounds.wing_rate_max is its span [rad].
+            # A goal: bounds.wing_rate_max is its span [rad], or with `rate` its speed.
             self._side = crank_side(self._side, self._o_roll, self.crank_cfg)
             self._wing = crank_goal(scaled[3], self._side, self._crank_read(),
-                                    self.wing_max, self.crank_cfg)
+                                    self.wing_max, self.crank_cfg,
+                                    self._wing, self.ctrl_dt)
         elif self.act_wings or self.act_swing:
             # A RATE integrated into a position target, exactly like steer,
             # because the wing servo is the same multi-turn XC330 in extended
@@ -1670,7 +1722,7 @@ class GeneralEnv(gym.Env):
         elif fell:
             reward -= rw["penalty_fall"]
             terminated = True
-        truncated = self._step >= self.max_steps
+        truncated = self._step >= self.max_steps or self._down_steps >= self.down_max
 
         # Live command: step-change resample (never a ramp).
         if not (terminated or truncated) and self._step >= self._next_resample:
@@ -1679,7 +1731,8 @@ class GeneralEnv(gym.Env):
         track = self._track_sum / max(1, self._track_n)
         if terminated or truncated:
             # Through falls, `track` already pays only for time upright.
-            lost = terminated if self.fall_continues else fell
+            lost = (terminated or self._down_steps >= self.down_max
+                    if self.fall_continues else fell)
             self._advance_curriculum(0.0 if lost else track)
         return obs, float(reward), terminated, truncated, {
             "track": float(track),

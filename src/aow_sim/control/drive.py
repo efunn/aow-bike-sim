@@ -175,7 +175,7 @@ class DriveController(LQRBalance):
         self._gen_v_cmd = np.zeros(2)   # world-frame velocity command [m/s]
         self._gen_psi_cmd = 0.0         # world heading command [rad, unwrapped]
         self._gen_steer = 0.0           # integrated steer target
-        self._gen_prev_a = np.zeros(3)
+        self._gen_prev_a = np.zeros(4)     # the crank's too, if it has one
         self._gen_hold = 0              # ticks left before the next policy query
         self._gen_every = 1             # controller ticks per policy query
         self._gen_u = None              # held action between queries
@@ -189,6 +189,7 @@ class DriveController(LQRBalance):
         self._gen_obs_pitch = False     # does the policy observe pitch?
         self._gen_obs_style = False     # ...take the style bit? (set_style)
         self._gen_obs_detent = False    # ...observe the detent phase? (obs_detent)
+        self._gen_obs_prev_swing = False   # ...and the crank's previous action?
         self._gen_style = 0.0           # the operator's style bit (toggle)
         self._gen_style_on = 0.0        # ...through the zero-speed gate
         self._gen_style_latch = 0.0     # wheel heading at its rising edge
@@ -505,6 +506,7 @@ class DriveController(LQRBalance):
         # (set_style), and it survives an engage like the operator's stick.
         self._gen_obs_style = bool(getattr(self._gen, "obs_style", False))
         self._gen_obs_detent = bool(getattr(self._gen, "obs_detent", False))
+        self._gen_obs_prev_swing = bool(getattr(self._gen, "obs_prev_swing", False))
         if self._gen_obs_detent and self._flip_now() is None:
             raise ValueError(
                 f"moves/{name} observes the detent phase and no flip is set: "
@@ -597,7 +599,7 @@ class DriveController(LQRBalance):
         self._gen_hold = 0
         self._gen_u = None
         self._gen_steer = float(data.qpos[self._sj])
-        self._gen_prev_a = np.zeros(3)
+        self._gen_prev_a = np.zeros(4)     # the crank's too, if it has one
         self._gen_style_on = 0.0        # re-latches at the first active tick
         # A policy with MEMORY (MinGRUPolicy) starts every engage empty, as
         # every training episode did; a no-op for the MLP.
@@ -742,7 +744,9 @@ class DriveController(LQRBalance):
                             wings=wg,
                             style=st,
                             detent=(self._detent_obs(data)
-                                    if self._gen_obs_detent else None))
+                                    if self._gen_obs_detent else None),
+                            swing_lead=(self._gen_wing - float(data.qpos[self._wj])
+                                        if self._gen_obs_prev_swing else None))
             act = pol.action(obs)
             steer_rate, hub, diff = act[0], act[1], act[2]
             wing_rate = act[3] if len(act) > 3 else 0.0
@@ -753,7 +757,8 @@ class DriveController(LQRBalance):
                                             self._gen_crank)
                 self._gen_wing = crank_goal(wing_rate, self._gen_side,
                                             float(data.qpos[self._wj]),
-                                            self._gen_wing_max, self._gen_crank)
+                                            self._gen_wing_max, self._gen_crank,
+                                            self._gen_wing, self._gen_dt)
             # A zero bound means the channel is disabled; ActionBounds.normalize
             # handles that. Dividing here by hand raised ZeroDivisionError in
             # teleop on a policy trained with hub_max 0.

@@ -366,6 +366,8 @@ def load_move(name: str, moves_dir: Path | str | None = None):
         pol.obs_style = bool(d.get("obs_style", False))
         # The detent phase + diff rate (general_spec.detent_angle).
         pol.obs_detent = bool(d.get("obs_detent", False))
+        # The crank's previous action and its goal's lead.
+        pol.obs_prev_swing = bool(d.get("obs_prev_swing", False))
         pol.wing_max_deg = float(d.get("wing_max_deg", 90.0))
         # Which swing mechanism (the four-bar or the geared stand-in) and the
         # tip masses on it: the same layout either way, so only these say.

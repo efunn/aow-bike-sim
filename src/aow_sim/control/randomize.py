@@ -49,6 +49,8 @@ enough — no env-side action rescaling.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import numpy as np
 
 
@@ -87,6 +89,21 @@ class DomainRandomizer:
         if self._axle_dof is not None:
             self.model.dof_frictionloss[self._axle_dof] = self._axle0
         self.supply_scale = 1.0
+
+    @contextmanager
+    def nominal(self):
+        """The unperturbed model inside the `with`, this episode's after it."""
+        m = self.model
+        arrays = [m.body_mass, m.geom_friction, m.actuator_forcerange,
+                  m.actuator_ctrlrange, m.geom_solref, m.dof_frictionloss]
+        keep, supply = [a.copy() for a in arrays], self.supply_scale
+        self.reset_nominal()
+        try:
+            yield
+        finally:
+            for a, k in zip(arrays, keep):
+                a[:] = k
+            self.supply_scale = supply
 
     def apply(self, rng) -> None:
         """Draw one perturbed model. Call once per episode, before reset."""

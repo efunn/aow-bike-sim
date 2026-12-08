@@ -183,7 +183,7 @@ class DifficultyLog(BaseCallback):
         ends = [i for i in self.locals.get("infos", ())
                 if "start" in i and "episode" in i]
         for i in ends:
-            kind = i["start"] if i["start"] in ("upright", "propped") else "down"
+            kind = i["start"] if i["start"] in ("upright", "propped", "partway") else "down"
             self.logger.record_mean(f"falls/up_at_end_{kind}", float(i["success"]))
             self.logger.record_mean("falls/per_episode", float(i["falls"]))
             self.logger.record_mean("falls/overload", float(i["overload"]))
@@ -395,6 +395,8 @@ def move_doc(name: str, params, cfg, trained: dict) -> dict:
            # detent_angle): three entries; the bike reads its flip off
            # onboard.yaml's detent_flip.
            "obs_detent": bool(cfg["env"].get("obs_detent", False)),
+           # The crank's previous action and its goal's lead: two entries.
+           "obs_prev_swing": bool(cfg["env"].get("obs_prev_swing", False)),
            # WHICH swing mechanism, and what is on it. The layout is the same
            # for the geared stand-in and the four-bar (one crank channel), so
            # obs_layout cannot tell them apart; these are the only record.
@@ -428,7 +430,8 @@ def move_doc(name: str, params, cfg, trained: dict) -> dict:
                cfg["env"].get("obs_wings", False),
                cfg["env"].get("obs_swing", False),
                cfg["env"].get("obs_style", False),
-               cfg["env"].get("obs_detent", False))),
+               cfg["env"].get("obs_detent", False),
+               cfg["env"].get("obs_prev_swing", False))),
            "action_space": cfg["env"]["action_space"],
            "trained": trained}
 
@@ -551,7 +554,8 @@ def _export_from(spec: str, params, cfg, name="general_rl"):
                        obs_wings=bool(env_cfg.get("obs_wings", False)),
                        obs_swing=bool(env_cfg.get("obs_swing", False)),
                        obs_style=bool(env_cfg.get("obs_style", False)),
-                       obs_detent=bool(env_cfg.get("obs_detent", False)))
+                       obs_detent=bool(env_cfg.get("obs_detent", False)),
+                       obs_prev_swing=bool(env_cfg.get("obs_prev_swing", False)))
     got = int(model.observation_space.shape[0])
     if got != want:
         raise SystemExit(

@@ -119,6 +119,7 @@ _OPTIONAL_BLOCKS = (
     ("obs_swing", ("swing_angle", "swing_rate")),
     ("obs_style", ("style", "sin_wheel_err", "cos_wheel_err")),
     ("obs_detent", ("sin_detent", "cos_detent", "diff_rate")),
+    ("obs_prev_swing", ("prev_swing", "swing_lead")),
 )
 
 
@@ -136,7 +137,8 @@ OBS_NAMES = OBS_NAMES_BASE + ("v_bar_lon", "v_bar_lat", "pitch", "pitch_rate",
                               "wing_angle", "wing_rate",
                               "swing_angle", "swing_rate",
                               "style", "sin_wheel_err", "cos_wheel_err",
-                              "sin_detent", "cos_detent", "diff_rate")
+                              "sin_detent", "cos_detent", "diff_rate",
+                              "prev_swing", "swing_lead")
 # Sign under the sagittal mirror. A filter is linear and time-invariant, so a
 # filtered quantity mirrors exactly like its source: v_bar_lon follows v_lon
 # (+1), v_bar_lat follows v_lat (-1). Getting these wrong does not raise --
@@ -181,6 +183,7 @@ OBS_MIRROR_PARITY = np.array([
     -1, +1, -1,        # sin/cos detent, diff_rate -- ring-vs-hub is the diff's
                        #   angle, so it flips as prev_diff does; the angle is
                        #   measured from the flip, so its cos is even
+    -1, -1,            # prev_swing, swing_lead -- signed like the crank's angle
 ], dtype=float)
 assert len(OBS_NAMES) == len(OBS_MIRROR_PARITY)
 assert len(OBS_NAMES_BASE) == OBS_DIM
@@ -188,7 +191,8 @@ assert len(OBS_NAMES_BASE) == OBS_DIM
 
 def obs_layout(vel_window_s: float = 0.0, obs_pitch: bool = False,
                obs_wings: bool = False, obs_swing: bool = False,
-               obs_style: bool = False, obs_detent: bool = False) -> tuple:
+               obs_style: bool = False, obs_detent: bool = False,
+               obs_prev_swing: bool = False) -> tuple:
     """The exact entry names this feature combination produces.
 
     WIDTH ALONE IS AMBIGUOUS and must not be used as the contract. With two
@@ -203,7 +207,8 @@ def obs_layout(vel_window_s: float = 0.0, obs_pitch: bool = False,
           "obs_wings": bool(obs_wings),
           "obs_swing": bool(obs_swing),
           "obs_style": bool(obs_style),
-          "obs_detent": bool(obs_detent)}
+          "obs_detent": bool(obs_detent),
+          "obs_prev_swing": bool(obs_prev_swing)}
     names = list(OBS_NAMES_BASE)
     for flag, block in _OPTIONAL_BLOCKS:
         if on[flag]:
@@ -246,7 +251,8 @@ def policy_flags(pol) -> dict:
             "obs_wings": bool(getattr(pol, "obs_wings", False)),
             "obs_swing": bool(getattr(pol, "obs_swing", False)),
             "obs_style": bool(getattr(pol, "obs_style", False)),
-            "obs_detent": bool(getattr(pol, "obs_detent", False))}
+            "obs_detent": bool(getattr(pol, "obs_detent", False)),
+            "obs_prev_swing": bool(getattr(pol, "obs_prev_swing", False))}
 
 
 def policy_env_overrides(pol) -> dict:
@@ -343,14 +349,15 @@ def obs_layout_for(pol) -> tuple:
 
 def obs_dim_for(vel_window_s: float = 0.0, obs_pitch: bool = False,
                 obs_wings: bool = False, obs_swing: bool = False,
-                obs_style: bool = False, obs_detent: bool = False) -> int:
+                obs_style: bool = False, obs_detent: bool = False,
+                obs_prev_swing: bool = False) -> int:
     """Observation width implied by a policy's feature flags.
 
     Prefer `obs_layout()` for the CONTRACT -- width collides (see its
     docstring). This stays for sizing an array.
     """
     return len(obs_layout(vel_window_s, obs_pitch, obs_wings, obs_swing,
-                          obs_style, obs_detent))
+                          obs_style, obs_detent, obs_prev_swing))
 
 
 def act_dim_for(act_wings: bool = False, act_swing: bool = False) -> int:
@@ -371,19 +378,25 @@ def crank_side(side: int, roll: float, cfg: dict) -> int:
     that side until the bike is within `clear_deg` of upright or past it, so a
     lift carries on to the prop and stays there (4-6 deg in the sim). Faded on the roll instead (the first version, 15 to 25 deg) the goal
     came back down as the bike came up, and it hung at 19-24 deg on a
-    half-raised blade (smoke run, 2026-12-07)."""
+    half-raised blade (smoke run, 2026-12-07).
+
+    `rate: true` has no centre, so this is always 0 (crank_goal). `over_deg` then
+    only says "down" to run_bike's CrankWatch, and `center_deg` where the lead
+    has eased to `lead_end_deg`."""
+    if cfg.get("rate"):
+        return 0
     if abs(roll) > np.deg2rad(cfg["over_deg"]):
         return 1 if roll > 0 else -1
     return 0 if side * roll < np.deg2rad(cfg["clear_deg"]) else int(side)
 
 
 def crank_goal(offset: float, side: int, crank: float, stroke: float,
-               cfg: dict) -> float:
+               cfg: dict, last: float = 0.0, dt: float = 0.0) -> float:
     """The righting crank's goal [rad] for a policy that DRIVES IT AS A GOAL
     (the move's `crank:` block, GeneralEnv `crank`), shared by training and
     replay. `offset` is the 4th action [rad], `side` is crank_side's.
 
-    THE ACTION IS AN OFFSET FROM A CENTRE: stow while riding, `center_deg`
+    THE ACTION IS AN OFFSET FROM A CENTRE (but see `rate` below): stow while riding, `center_deg`
     toward the side the bike is on once it is over. So a zero action already
     puts the blade down on a falling bike and lifts a lying one, and an
     untrained policy explores around a get-up instead of around a stowed
@@ -398,8 +411,19 @@ def crank_goal(offset: float, side: int, crank: float, stroke: float,
     scripted lift eases (run_bike LIFT_EASE_DEG): at the full lead a strong
     servo throws the bike over the top, here as on the bike. Coming back in it
     does not.
-    Sign: +roll is over on the right, and +crank puts the right blade down."""
-    goal = side * np.deg2rad(cfg["center_deg"]) + offset
+    Sign: +roll is over on the right, and +crank puts the right blade down.
+
+    `rate: true` (2026-12-07): THE ACTION MOVES THE GOAL, at `offset` [rad/s] for
+    `dt` from `last`, the goal this returned before, as the steer's action moves
+    its target. The centre above changed what the action meant by 110 deg at a
+    roll the policy was not told about, for exploration's sake alone. With a rate
+    a zero action leaves the blade where it is, so a bike standing on one keeps
+    standing, and random actions walk the goal instead of throwing it about (18-21
+    deg a step, under which slapping the floor is what pays). Tried first: the
+    action as the goal's angle outright. Random ones average to stow, which pulls
+    the blade from under a standing bike, and 1.5M steps learned to lie still."""
+    goal = (last + offset * dt if cfg.get("rate")
+            else side * np.deg2rad(cfg["center_deg"]) + offset)
     goal = min(stroke, max(-stroke, goal))
     lead = cfg["lead_deg"]
     if (goal - crank) * crank > 0:                      # further out
@@ -441,7 +465,8 @@ def vel_filter_step(v_bar_w, v_w, alpha: float) -> np.ndarray:
 def build_obs(roll, roll_rate, yaw_rate, steer, steer_rate, v_lon, v_lat,
               v_cmd_lon, v_cmd_lat, psi_err, prev_action,
               v_bar=None, pitch=None, wings=None,
-              zero_lat=False, style=None, detent=None) -> np.ndarray:
+              zero_lat=False, style=None, detent=None,
+              swing_lead=None) -> np.ndarray:
     """Assemble the observation vector (length OBS_DIM, or OBS_DIM_WINDOWED
     when `v_bar` is given).
 
@@ -507,6 +532,11 @@ def build_obs(roll, roll_rate, yaw_rate, steer, steer_rate, v_lon, v_lat,
                      action's own definition, balance.mix) from the
                      differenced encoders, over diff_max, so it reads in
                      prev_diff's units. Appended as sin, cos, rate.
+    swing_lead     : append what the crank was last told, or None: its previous
+                     action, in [-1, 1] as [12:15] have the other three's, and
+                     this, its goal minus its measured angle [rad], which is the
+                     pull. Until 2026-12-07 the crank's was the one action the
+                     policy was charged for changing (w_smooth) and not shown.
     """
     pa = np.asarray(prev_action, dtype=float).reshape(-1)
     if zero_lat:
@@ -534,6 +564,8 @@ def build_obs(roll, roll_rate, yaw_rate, steer, steer_rate, v_lon, v_lat,
     if detent is not None:
         ang, rate = detent
         obs.extend((float(np.sin(ang)), float(np.cos(ang)), float(rate)))
+    if swing_lead is not None:
+        obs.extend((float(pa[3]), float(swing_lead)))
     return np.array(obs, dtype=np.float32)
 
 
