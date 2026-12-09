@@ -1,0 +1,9 @@
+Warp 1.20.0 initialized:
+   CUDA Toolkit 13.4, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 5090" (31 GiB, sm_120, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.20.0
+moves/archive/general_rl_v3_s0.npz: obs 17 for a graph of obs 24 / act 4; flying zero actions instead
+{"stem": "graphs/aow_bike_4096", "actions": "zeros", "nworld": 4096, "steps": 300, "device": "NVIDIA GeForce RTX 5090", "falls": 1672, "episode_ends": 3987, "reward_per_step": 0.6918, "ended_len_mean": 155.7, "ended_return_mean": -7.95, "ended_track_mean": 0.0, "ended_difficulty_mean": 0.0, "max_steps": 750}

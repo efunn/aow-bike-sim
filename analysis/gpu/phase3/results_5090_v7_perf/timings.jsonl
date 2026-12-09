@@ -1,0 +1,16 @@
+{"step":"venv","wall_s":1.42909}
+{"step":"pip_mujoco_warp","wall_s":6.16603}
+{"step":"pip_nccl","wall_s":0.531883}
+{"step":"apt_update","wall_s":15.0792}
+{"step":"apt_install","wall_s":8.44406}
+{"step":"puffer_fetch","wall_s":4.48525}
+{"step":"warp_init","wall_s":0.537234}
+{"step":"warp_cache_restore","wall_s":0.319953,"files":515}
+{"step":"pip_phase3","rc":0,"wall_s":3.60345}
+{"step":"export","rc":0,"wall_s":57.4507}
+{"step":"build","rc":0,"wall_s":4.75035}
+{"step":"check_v3s0","rc":0,"wall_s":28.0893}
+{"step":"check_random","rc":0,"wall_s":11.3792}
+{"step":"check_contacts","rc":0,"wall_s":13.8318}
+{"step":"train","rc":124,"wall_s":150.091}
+{"step":"warp_cache","rc":0,"wall_s":2.21357}

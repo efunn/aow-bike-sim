@@ -37,7 +37,7 @@ CONFIG=${CONFIG:-config/rl/rl_general_v3.yaml}
 cd ~/aow
 . ~/venv/bin/activate
 export PATH=/usr/local/cuda/bin:$PATH PYTHONPATH=src
-OUT=results/bench_seeds
+OUT=${OUT:-results/bench_seeds}   # perf_v7.sh: one per Jacobian setting
 mkdir -p $OUT graphs
 MAX=$(echo $COUNTS $MPS_COUNTS | tr ' ' '\n' | sort -n | tail -1)
 {

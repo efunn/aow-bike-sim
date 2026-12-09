@@ -1,0 +1,3 @@
+arm    per-run steps/s (from 45 s on)            total     per-run mean
+n1      42.2k                                     42.2k    42.2k
+mps4    17.2k  17.4k  17.3k  17.3k                69.2k    17.3k

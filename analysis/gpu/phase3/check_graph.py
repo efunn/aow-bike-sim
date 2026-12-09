@@ -47,14 +47,26 @@ def main(a):
     g = wp.capture_load(a.stem, device=dev)
     b = bind(g, meta, dev)
     n = meta["nworld"]
+    na = int(meta.get("act_dim", 3))
     mlp = None if a.random else WarpMLP(a.policy, n, dev)
+    label = "random" if a.random else a.policy
+    if mlp is not None and (mlp.pol.obs_dim != meta["obs_dim"]
+                            or mlp.layers[-1][0].shape[0] != na):
+        # no policy of this graph's widths (the crank env, 24 obs / 4 actions,
+        # 2026-12-09): hold every action at 0 -- still runs the down / truncate
+        # / reset path, which is what a wrong buffer breaks first
+        print(f"{a.policy}: obs {mlp.pol.obs_dim} for a graph of obs "
+              f"{meta['obs_dim']} / act {na}; flying zero actions instead")
+        mlp, label = None, "zeros"
     rng = np.random.default_rng(0)
     falls = ends = 0
     rsum = 0.0
     lens, rets, tracks, diffs = [], [], [], []
     for k in range(a.steps):
-        if mlp is None:              # random actions: falls within ~20 steps, so the
-            b["act_in"].assign(rng.uniform(-1, 1, (n, 3)).astype(np.float32))  # reset path runs
+        if label == "zeros":
+            b["act_in"].zero_()
+        elif mlp is None:            # random actions: falls within ~20 steps, so the
+            b["act_in"].assign(rng.uniform(-1, 1, (n, na)).astype(np.float32))  # reset path runs
         else:
             mlp(b["obs"], b["act_in"])
         wp.capture_launch(g)
@@ -71,7 +83,7 @@ def main(a):
             rets += b["last_ret"].numpy()[e].tolist()
             tracks += b["last_track"].numpy()[e].tolist()
             diffs += b["last_diff"].numpy()[e].tolist()
-    rec = {"stem": a.stem, "actions": "random" if a.random else a.policy,
+    rec = {"stem": a.stem, "actions": label,
            "nworld": n, "steps": a.steps, "device": str(wp.get_device(dev).name),
            "falls": falls, "episode_ends": ends,
            "reward_per_step": round(rsum / (n * a.steps), 4),

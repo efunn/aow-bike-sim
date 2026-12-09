@@ -27,6 +27,7 @@ Every other config takes exactly the path it took before.
 """
 from __future__ import annotations
 
+import os
 from contextlib import nullcontext
 
 import mujoco
@@ -53,7 +54,8 @@ class GpuGeneralEnv:
     def __init__(self, config: str, nworld: int, seed: int = 0, device=None,
                  nconmax: int = 32, njmax: int = 128, cfg_override=None,
                  rebase: bool = True, shared_curriculum_envs: int = 0,
-                 curriculum_lead: float = 0.0, pool_per_side: int = 24):
+                 curriculum_lead: float = 0.0, pool_per_side: int = 24,
+                 jacobian: str | None = None):
         from ..control.general_env import GeneralEnv, _load_rl_config
         cfg = _load_rl_config(config)
         if cfg_override:
@@ -64,10 +66,20 @@ class GpuGeneralEnv:
         self.nworld = n = int(nworld)
         self.device = device
         # build_model sets sparse for the CPU solver; the kernels and every run
-        # so far used MJWarp's own choice.
-        env.model.opt.jacobian = mujoco.mjtJacobian.mjJAC_AUTO
+        # so far used MJWarp's own choice, AUTO (dense below 60 dofs). SPARSE
+        # is a speed experiment (2026-12-09, analysis/gpu/phase3/perf_v7.sh):
+        # `jacobian=` or AOW_GPU_JACOBIAN=auto|dense|sparse, which reaches
+        # export_graph and so a pod run. None of our kernels reads efc_J / qM.
+        jac = (jacobian or os.environ.get("AOW_GPU_JACOBIAN", "auto")).lower()
+        env.model.opt.jacobian = {"auto": mujoco.mjtJacobian.mjJAC_AUTO,
+                                  "dense": mujoco.mjtJacobian.mjJAC_DENSE,
+                                  "sparse": mujoco.mjtJacobian.mjJAC_SPARSE}[jac]
+        self.jacobian = jac
         self.m = mjw.put_model(env.model, batch_sizes={k: n for k in BATCHED})
         self.d = mjw.make_data(env.model, nworld=n, nconmax=nconmax, njmax=njmax)
+        # back to AUTO for the C MuJoCo that builds the start pool below, so
+        # every setting starts from the same states (sparse drops differ ~1e-4)
+        env.model.opt.jacobian = mujoco.mjtJacobian.mjJAC_AUTO
         self.substeps = env.substeps
         self.tick_every = int(round(env._odo.odo_dt / env.model.opt.timestep))
         if self.substeps % self.tick_every:

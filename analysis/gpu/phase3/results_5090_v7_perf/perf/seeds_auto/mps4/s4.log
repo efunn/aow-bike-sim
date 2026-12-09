@@ -1,0 +1,116 @@
+aow_bike: loaded /root/aow/graphs/seedbench_s4.wrp, 4096 worlds
+AOW_GRAD pg 2.3590e-01 smooth 0.0000e+00 ratio 0.0000
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PufferLib 5.0               🐡 GPU: 100%   VRAM:   9.6/31G    RAM:  0.9G     │
+│                                                                              │
+│ Env            aow_bike    Evaluate     28s 89  99%    Losses       0.584    │
+│ Params            52.9K      Model        81ms   0%    policy      -0.006    │
+│ Steps            262.1K      Env        28s 81  99%    value        1.236    │
+│ SPS                9.0K      Copy          0ms   0%    entropy      5.637    │
+│ Epoch                 1    Train         143ms   0%    old_kl       0.010    │
+│ Uptime        29s 042ms      Model       143ms   0%    kl           0.010    │
+│ To go      0d 2h 27m 8s      Misc          0ms   0%    clipfrac     0.128    │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+AOW_GRAD pg 2.3709e-01 smooth 0.0000e+00 ratio 0.0000
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PufferLib 5.0              🐡  GPU: 100%   VRAM:   9.6/31G    RAM:  0.9G     │
+│                                                                              │
+│ Env            aow_bike    Evaluate     14s 46  99%    Losses       1.084    │
+│ Params            52.9K      Model         6ms   0%    policy      -0.007    │
+│ Steps            524.3K      Env        14s 45  99%    value        2.238    │
+│ SPS               17.9K      Copy          0ms   0%    entropy      5.632    │
+│ Epoch                 2    Train         138ms   0%    old_kl       0.008    │
+│ Uptime        43s 647ms      Model       138ms   0%    kl           0.009    │
+│ To go     0d 1h 13m 45s      Misc          0ms   0%    clipfrac     0.117    │
+│                                                                              │
+│ score                         0.000   perf                          0.000    │
+│ episode_return             -312.965   episode_length              158.853    │
+│ fall_rate                     0.537   track                         0.000    │
+│ difficulty                    0.000                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+AOW_GRAD pg 2.4668e-01 smooth 0.0000e+00 ratio 0.0000
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PufferLib 5.0             🐡   GPU: 100%   VRAM:   9.6/31G    RAM:  0.9G     │
+│                                                                              │
+│ Env            aow_bike    Evaluate     14s 47  99%    Losses       0.042    │
+│ Params            52.9K      Model         7ms   0%    policy      -0.001    │
+│ Steps            786.4K      Env        14s 46  99%    value        0.143    │
+│ SPS               17.9K      Copy          0ms   0%    entropy      5.587    │
+│ Epoch                 3    Train         138ms   0%    old_kl       0.006    │
+│ Uptime        58s 257ms      Model       138ms   0%    kl           0.006    │
+│ To go     0d 1h 13m 32s      Misc          0ms   0%    clipfrac     0.073    │
+│                                                                              │
+│ score                         0.000   perf                          0.000    │
+│ episode_return             -396.571   episode_length              223.739    │
+│ fall_rate                     0.676   track                         0.000    │
+│ difficulty                    0.000                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+AOW_GRAD pg 2.4210e-01 smooth 0.0000e+00 ratio 0.0000
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PufferLib 5.0            🐡    GPU: 100%   VRAM:   9.6/31G    RAM:  0.9G     │
+│                                                                              │
+│ Env            aow_bike    Evaluate     14s 52  98%    Losses       0.016    │
+│ Params            52.9K      Model         6ms   0%    policy      -0.003    │
+│ Steps              1.0M      Env        14s 51  98%    value        0.094    │
+│ SPS               17.9K      Copy          0ms   0%    entropy      5.605    │
+│ Epoch                 4    Train         151ms   1%    old_kl       0.008    │
+│ Uptime     1m 12s 932ms      Model       151ms   1%    kl           0.008    │
+│ To go     0d 1h 13m 37s      Misc          0ms   0%    clipfrac     0.100    │
+│                                                                              │
+│ score                         0.000   perf                          0.000    │
+│ episode_return             -355.442   episode_length              187.599    │
+│ fall_rate                     0.499   track                         0.000    │
+│ difficulty                    0.000                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+AOW_GRAD pg 2.4559e-01 smooth 0.0000e+00 ratio 0.0000
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PufferLib 5.0           🐡     GPU: 100%   VRAM:   9.6/31G    RAM:  0.9G     │
+│                                                                              │
+│ Env            aow_bike    Evaluate     14s 45  98%    Losses       0.022    │
+│ Params            52.9K      Model         6ms   0%    policy      -0.002    │
+│ Steps              1.3M      Env        14s 45  98%    value        0.103    │
+│ SPS               17.9K      Copy          0ms   0%    entropy      5.557    │
+│ Epoch                 5    Train         157ms   1%    old_kl       0.007    │
+│ Uptime     1m 27s 547ms      Model       157ms   1%    kl           0.007    │
+│ To go      0d 1h 13m 4s      Misc          0ms   0%    clipfrac     0.090    │
+│                                                                              │
+│ score                         0.000   perf                          0.000    │
+│ episode_return             -317.707   episode_length              178.502    │
+│ fall_rate                     0.649   track                         0.000    │
+│ difficulty                    0.000                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+AOW_GRAD pg 2.4725e-01 smooth 0.0000e+00 ratio 0.0000
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PufferLib 5.0          🐡      GPU: 100%   VRAM:   9.6/31G    RAM:  0.9G     │
+│                                                                              │
+│ Env            aow_bike    Evaluate     14s 57  99%    Losses       0.016    │
+│ Params            52.9K      Model         6ms   0%    policy      -0.002    │
+│ Steps              1.6M      Env        14s 56  98%    value        0.091    │
+│ SPS               17.8K      Copy          0ms   0%    entropy      5.551    │
+│ Epoch                 6    Train         144ms   0%    old_kl       0.008    │
+│ Uptime     1m 42s 263ms      Model       143ms   0%    kl           0.008    │
+│ To go     0d 1h 13m 20s      Misc          0ms   0%    clipfrac     0.092    │
+│                                                                              │
+│ score                         0.000   perf                          0.000    │
+│ episode_return             -358.644   episode_length              206.776    │
+│ fall_rate                     0.639   track                         0.000    │
+│ difficulty                    0.000                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+AOW_GRAD pg 2.4874e-01 smooth 0.0000e+00 ratio 0.0000
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PufferLib 5.0         🐡       GPU: 100%   VRAM:   9.6/31G    RAM:  0.9G     │
+│                                                                              │
+│ Env            aow_bike    Evaluate     14s 60  99%    Losses       0.008    │
+│ Params            52.9K      Model         7ms   0%    policy      -0.003    │
+│ Steps              1.8M      Env        14s 59  99%    value        0.076    │
+│ SPS               17.8K      Copy          0ms   0%    entropy      5.479    │
+│ Epoch                 7    Train         127ms   0%    old_kl       0.009    │
+│ Uptime     1m 56s 993ms      Model       126ms   0%    kl           0.009    │
+│ To go      0d 1h 13m 9s      Misc          0ms   0%    clipfrac     0.112    │
+│                                                                              │
+│ score                         0.000   perf                          0.000    │
+│ episode_return             -308.928   episode_length              174.374    │
+│ fall_rate                     0.557   track                         0.000    │
+│ difficulty                    0.000                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯

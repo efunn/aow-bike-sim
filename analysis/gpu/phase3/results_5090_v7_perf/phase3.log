@@ -1,0 +1,71 @@
+{"step":"pip_phase3","rc":0,"wall_s":3.60345}
+{"step":"export","rc":0,"wall_s":57.4507}
+Module aow_sim.gpu.rebase 8bb5b36 load on device 'cuda:0' took 268.78 ms  (compiled)
+Module aow_sim.gpu.env c45b96b load on device 'cuda:0' took 235.62 ms  (compiled)
+{"saved": "graphs/aow_bike_4096", "nworld": 4096, "device": "cuda:0", "mb": 256.5}
+245M	graphs/aow_bike_4096.wrp
+8.3M	graphs/aow_bike_4096_modules
+{"step":"build","rc":0,"wall_s":4.75035}
+Compiling ocean/aow_bike/aow_bike.cu -> puffer...
+Built: ./puffer
+built /root/puffer/puffer for aow_bike (4096 worlds, obs 24, graph /root/aow/graphs/aow_bike_4096)
+{"step":"check_v3s0","rc":0,"wall_s":28.0893}
+     /root/.cache/warp/1.20.0
+moves/archive/general_rl_v3_s0.npz: obs 17 for a graph of obs 24 / act 4; flying zero actions instead
+{"stem": "graphs/aow_bike_4096", "actions": "zeros", "nworld": 4096, "steps": 300, "device": "NVIDIA GeForce RTX 5090", "falls": 1672, "episode_ends": 3987, "reward_per_step": 0.6918, "ended_len_mean": 155.7, "ended_return_mean": -7.95, "ended_track_mean": 0.0, "ended_difficulty_mean": 0.0, "max_steps": 750}
+{"step":"check_random","rc":0,"wall_s":11.3792}
+   Kernel cache:
+     /root/.cache/warp/1.20.0
+{"stem": "graphs/aow_bike_4096", "actions": "random", "nworld": 4096, "steps": 100, "device": "NVIDIA GeForce RTX 5090", "falls": 0, "episode_ends": 0, "reward_per_step": -1.0723, "ended_len_mean": null, "ended_return_mean": null, "ended_track_mean": null, "ended_difficulty_mean": null, "max_steps": 750}
+{"step":"check_contacts","rc":0,"wall_s":13.8318}
+  fitted (bike_params)             rear : C fall/rebound  160.4/ 80.4 deg/s, Warp  161.1/ 81.9; rebound/fall C 0.501 Warp 0.508; max |diff| 10.4 deg/s
+  shipped [0.005, 1.0] everywhere  front: C fall/rebound  139.3/ 17.4 deg/s, Warp  139.0/ 15.6; rebound/fall C 0.125 Warp 0.113; max |diff| 2.6 deg/s
+  shipped [0.005, 1.0] everywhere  rear : C fall/rebound  160.5/ 21.5 deg/s, Warp  162.0/ 20.2; rebound/fall C 0.134 Warp 0.124; max |diff| 1.6 deg/s
+15:seed = 42
+22:load_model_path = 'None'
+26:total_agents = 4096
+42:total_timesteps = 80_000_000
+54:learning_rate = 0.005
+61:horizon = 64
+{"step":"train","rc":124,"wall_s":150.091}
+│                                                                              │
+│ score                         0.001   perf                          0.001    │
+│ episode_return             -180.370   episode_length              203.873    │
+│ fall_rate                     0.520   track                         0.001    │
+│ difficulty                    0.000                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+AOW_GRAD pg 2.7238e-01 smooth 0.0000e+00 ratio 0.0000
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PufferLib 5.0           🐡     GPU: 100%   VRAM:   2.4/31G    RAM:  0.9G     │
+│                                                                              │
+│ Env            aow_bike    Evaluate     6s 589  98%    Losses      -0.005    │
+│ Params            52.9K      Model         2ms   0%    policy      -0.002    │
+│ Steps              5.5M      Env        6s 587  98%    value        0.044    │
+│ SPS               39.8K      Copy          0ms   0%    entropy      5.072    │
+│ Epoch                21    Train          72ms   1%    old_kl       0.013    │
+│ Uptime     2m 19s 708ms      Model        72ms   1%    kl           0.012    │
+│ To go     31m 11s 402ms      Misc          0ms   0%    clipfrac     0.150    │
+│                                                                              │
+│ score                         0.000   perf                          0.000    │
+│ episode_return             -169.940   episode_length              201.474    │
+│ fall_rate                     0.484   track                         0.000    │
+│ difficulty                    0.000                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+AOW_GRAD pg 2.6808e-01 smooth 0.0000e+00 ratio 0.0000
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PufferLib 5.0          🐡      GPU: 100%   VRAM:   2.4/31G    RAM:  0.9G     │
+│                                                                              │
+│ Env            aow_bike    Evaluate     6s 632  98%    Losses      -0.001    │
+│ Params            52.9K      Model         2ms   0%    policy      -0.002    │
+│ Steps              5.8M      Env        6s 630  98%    value        0.051    │
+│ SPS               39.5K      Copy          0ms   0%    entropy      5.121    │
+│ Epoch                22    Train          73ms   1%    old_kl       0.012    │
+│ Uptime     2m 26s 342ms      Model        73ms   1%    kl           0.012    │
+│ To go     31m 17s 229ms      Misc          0ms   0%    clipfrac     0.146    │
+│                                                                              │
+│ score                         0.000   perf                          0.000    │
+│ episode_return             -164.837   episode_length              219.625    │
+│ fall_rate                     0.473   track                         0.000    │
+│ difficulty                    0.000                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+{"step":"warp_cache","rc":0,"wall_s":2.21357}

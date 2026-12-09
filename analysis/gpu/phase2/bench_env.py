@@ -39,7 +39,7 @@ ACT = {"none": 0, "tanh": 1, "relu": 2}
 def _rand_act(rng: wp.array(dtype=wp.uint32), act: wp.array2d(dtype=float)):
     w = wp.tid()
     s = rng[w]
-    for j in range(3):
+    for j in range(act.shape[1]):
         act[w, j] = 2.0 * wp.randf(s) - 1.0
     rng[w] = s
 
@@ -176,9 +176,10 @@ class Runner:
     def __init__(self, n, policy, seed, device):
         t = time.perf_counter()
         self.env = GpuGeneralEnv(CONFIG, nworld=n, seed=seed, device=device)
+        # random actions at the env's own width (4 with the crank)
         self.build_s = time.perf_counter() - t
         self.n, self.device = n, device
-        self.act = wp.zeros((n, 3), dtype=float, device=device)
+        self.act = wp.zeros((n, self.env.act_dim), dtype=float, device=device)
         self.mlp = WarpMLP(policy, n, device) if policy else None
         self.rng = wp.array(np.random.default_rng(seed).integers(1, 2**31, n, dtype=np.uint32),
                             dtype=wp.uint32, device=device)
@@ -234,7 +235,8 @@ def timed(run, k):
 
 def bench(n, policy, steps, eager_steps, seed, device, seconds=0.0):
     r = Runner(n, policy, seed, device)
-    rec = {"nworld": n, "policy": policy or "random", "build_s": round(r.build_s, 2),
+    rec = {"nworld": n, "config": CONFIG, "jacobian": r.env.jacobian,
+           "policy": policy or "random", "build_s": round(r.build_s, 2),
            "reset_s": round(r.reset_s, 2)}
     rec["first_step_s"] = round(timed(r, 1), 2)              # kernel compile / module load
     dt = timed(r, eager_steps)
@@ -313,7 +315,9 @@ if __name__ == "__main__":
     # 250 took ~127 s on the A40 for the same verdict
     ap.add_argument("--check-steps", type=int, default=50)
     ap.add_argument("--out", default="results/phase2.jsonl")
+    ap.add_argument("--config", default=CONFIG, help="the env config (default v3)")
     a = ap.parse_args()
+    CONFIG = a.config
     wp.config.quiet = True
     wp.init()
     dev = "cuda:0" if wp.is_cuda_available() else "cpu"
