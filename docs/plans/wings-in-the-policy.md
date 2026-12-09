@@ -773,3 +773,48 @@ policy stops slapping.
    `scripts/gpu.sh`, four seeds. v6 was 80M steps x 4 on a 5090: 90 min, ~$1.90.
 6. Judge with `per_command.py` against v4 and v6, and the get-ups on their own.
 7. ~~The bike: `run_bike` gives the crank to the policy.~~ Done and flown 12-07.
+
+### `general_rl_rate3` (12-08, 4M on from `general_rl_rate2`'s 9.5M)
+
+`rl_general_rate3.yaml`: stuck starts at four wheel angles and `w_scrape` 1. The export
+is the best-scoring snapshot, 1.8M into the 4M. In the sim, against `general_rl_rate2`:
+
+| | `general_rl_rate2` | `general_rl_rate3` |
+|---|---|---|
+| free and up from the 16 stuck starts, two seeds | 24 / 32 | 32 / 32 |
+| wing in, nose up, wheel 90 deg off [s] | 0.9-2.0 | 0.6-1.0 |
+| wing in, past 90, wheel 90 deg off [s] | never | 0.8-1.0 |
+| scrape at 0.8 / 1.2 m/s forward [m/s] | 0.137 / 0.182 | 0.068 / 0.117 |
+| scrape at 0.5 m/s back | 0.058 | 0.061 |
+| lean standing / at 0.8 m/s [deg] | 7.0 / 6.3 | 5.0 / 3.2 |
+| crank standing on a wing, blade offsets -4..+4 [deg/s] | 8-10 | 3-4 |
+| falls in 24 runs of 60 s | 13 | 13 |
+| over the top in those runs | 0 | 2 |
+| drift on a 5 s hold [cm] | 2 | 13-15 |
+| standing 180 / two 90s 0.3 s apart / 0.5 s / 0.8 s | 0 / 0 / 4 / 4 of 4 | 0 / 3 / 3 / 4 of 4 |
+
+Gets up from lying, randomized, 24 / 24 at servo strength 1.0 and 1.2, 19 / 24 at 0.8; went over
+the top 3, 1 and 3 times. A stalled lift at 0.7: 22 / 24. Sideways at 0.4 m/s on the left wing
+it fell once of two. Still no standing 180, and it holds its spot worse.
+
+**Ridden 12-08** (run 261208-224458, 372 s; `general_rl_rate2` again for comparison,
+261208-225151, 82 s). Scrapes less (user), and leans less on the right wing: forward 3.9 deg
+against 6.8, standing 5.6 against 6.9. More chattery, and swaps wings more often (user).
+
+| on the bike, standing / driving | `rate2` (3 rides) | `rate3` |
+|---|---|---|
+| drive-wheel command jitter (high-passed rms) | 1.8-2.0 / 2.7-2.8 | 2.7 / 3.6 |
+| body shake, gyro [deg/s] | 4.4-7.4 / 11-14 | 10.7 / 19.7 |
+| body shake, accel [m/s2] | 0.5-0.9 / 1.4-3.2 | 1.4 / 4.3 |
+
+The sim on this ride's commands agrees in direction and less in size: drive-wheel action
+jitter up 15-20 %, gyro 5 % more, wing swaps 0.4-0.8 a minute against 0.2. The swaps come
+with the 90 deg turns (user: L/R bumpers), and clearly more often than with `rate2` (user):
+within 3 s of a turn command it changed wings 6 times in 29 turns, `rate2` 0 in 8. The cause
+is the two changes above, the shake and less weight on the wing, which let a turn tip it
+across (user's read, and the numbers fit). The sim hardly does it (standing 90s every 3 s,
+1 swap in 144 turns against 0), so it is a bike-side consequence of those, not a new habit. Stuck on the right 8 times: the wheel came round to within
+10 deg of straight before it let go in 5, up 0.5-0.7 s later; once it turned the wheel 506
+deg in 3.6 s without letting go and was cut; two more were cut. It still straightens the
+wheel first, now from 90 deg as well.
+

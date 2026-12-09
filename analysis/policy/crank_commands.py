@@ -33,7 +33,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 CONFIG = "config/rl/rl_general_rate.yaml"
-MOVES = ("general_rl_rules", "general_rl_rate", "general_rl_rate2")
+MOVES = ("general_rl_rules", "general_rl_rate", "general_rl_rate2", "general_rl_rate3")
 CACHE = HERE.parents[1] / "traces" / "crank_commands.json"
 SECONDS, DT, TAIL = 8.0, 0.02, 4.0
 
