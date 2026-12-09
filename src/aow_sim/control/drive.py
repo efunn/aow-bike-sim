@@ -197,6 +197,15 @@ class DriveController(LQRBalance):
         # policy trains that way (style_active), so this is an experiment on
         # an untrained input, not a mode: off by default.
         self.style_ungated = False
+        # OVERRIDE: the general policy's differential (action 2) forced to 0,
+        # and fed back to it as 0 (prev_diff), as GeneralEnv does with an
+        # edited action. For the v7 policies, which pin it while driving
+        # (analysis/policy/crank_eval/diff_zero.py, 2026-12-09). Teleop: --zero-diff, Home.
+        self.zero_diff = False
+        # run_bike sets this: the notes in engage_general below compare the
+        # policy's training with the SIM's sensors and drivetrain, and on the
+        # bike every one of them is real, so they would only mislead there.
+        self.on_hardware = False
         self._gen_obs_wings = False     # ...and the wings?
         self._gen_act_wings = False     # does it DRIVE the wings?
         self._gen_wing = 0.0            # integrated wing position target
@@ -457,7 +466,8 @@ class DriveController(LQRBalance):
         # particular error -- but it must not be silent, because nothing else
         # can catch it: obs_odometry does not change the width, so obs_layout
         # sees nothing wrong.
-        if (bool(getattr(self._gen, "obs_odometry", False))
+        sim = not self.on_hardware
+        if (sim and bool(getattr(self._gen, "obs_odometry", False))
                 and not self._odometry_active):
             print(f"NOTE: {getattr(self._gen, 'name', '?')} was trained on the "
                   "onboard velocity ESTIMATE, and is being replayed on MuJoCo "
@@ -470,7 +480,7 @@ class DriveController(LQRBalance):
         # roll_rate and yaw_rate are the FAST loop, and the error model
         # corrupts them IN PLACE, so obs_layout sees nothing wrong here
         # either.
-        if (str(getattr(self._gen, "ahrs_level", "none")) != "none"
+        if (sim and str(getattr(self._gen, "ahrs_level", "none")) != "none"
                 and not self._ahrs_active):
             print(f"NOTE: {getattr(self._gen, 'name', '?')} was trained "
                   f"against a {getattr(self._gen, 'ahrs_level')} ATTITUDE "
@@ -484,7 +494,7 @@ class DriveController(LQRBalance):
         # 0.808 / survival 1.00 on truth to 0.044 / 0.15 on the estimate, and
         # to 0.110 / 0.20 with a TM151 attitude. It will look broken, and the
         # policy is not what is broken -- the pairing is.
-        if (self._odometry_active or self._ahrs_active) and not bool(
+        if sim and (self._odometry_active or self._ahrs_active) and not bool(
                 getattr(self._gen, "obs_odometry", False)):
             which = " + ".join(
                 w for w, on in (("--odometry", self._odometry_active),
@@ -495,7 +505,7 @@ class DriveController(LQRBalance):
                   "MISMATCH,\n  not a verdict on the policy. Drive an "
                   "estimate-trained one instead:\n"
                   "    --general general_rl_odo")
-        if (getattr(self._gen, "drivetrain_model", None) is not None
+        if (sim and getattr(self._gen, "drivetrain_model", None) is not None
                 and not bool(getattr(self, "_drivetrain_active", False))):
             print(f"NOTE: {getattr(self._gen, 'name', '?')} was trained on the "
                   "DETAILED drivetrain and is being flown on the ideal one.\n"
@@ -757,6 +767,9 @@ class DriveController(LQRBalance):
                             swing_lead=(self._gen_wing - float(data.qpos[self._wj])
                                         if self._gen_obs_prev_swing else None))
             act = pol.action(obs)
+            if self.zero_diff and pol.act_dim > 2:
+                act = np.array(act, float)
+                act[2] = 0.0
             steer_rate, hub, diff = act[0], act[1], act[2]
             wing_rate = act[3] if len(act) > 3 else 0.0
             if self._gen_crank:

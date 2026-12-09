@@ -693,7 +693,7 @@ class BikeRunner:
                  record: bool = True, tag: str | None = None,
                  link_wait: float = 0.0, pack_warn_v: float = PACK_WARN_V,
                  pack_cut_v: float = PACK_CUT_V, move: str | None = None,
-                 hold: bool = False):
+                 hold: bool = False, zero_diff: bool = False):
         self.params = load_params()
         # HOLD MODE (--hold): every servo torqued, drives at zero velocity,
         # steer held where it is, and the policy never engages. For the tests
@@ -724,6 +724,10 @@ class BikeRunner:
         self.ctl = DriveController(controller_params(self.params, control_hz),
                                    self.model, self.design)
         self.aid = self.ctl.aid
+        # --zero-diff: the policy's differential forced to 0 and fed back to
+        # it as 0 (DriveController.zero_diff), for the v7 policies that pin it.
+        self.ctl.zero_diff = self.zero_diff = bool(zero_diff)
+        self.ctl.on_hardware = True   # no sim-vs-training notes at engage
         self.data = HardwareData(self.model.nq, self.model.nv, self.model.nu)
         cfg = ((self.params.get("control") or {}).get("onboard") or {})
         # The detent's flip, for a policy that observes the phase; without
@@ -2077,6 +2081,8 @@ class BikeRunner:
               + ("HOLD MODE: policy never engages" if self.hold
                  else "STANDBY: Enter / Y on the station engages" if standby
                  else "engaging (--no-link)"))
+        if self.zero_diff:
+            print("  --zero-diff: the policy's differential is forced to 0")
         print(f"  {self.gain_note}")
         print(f"  pack: warn below {self.pack.warn_v:.1f} V, cut below "
               f"{self.pack.cut_v:.1f} V (max servo reading, "
@@ -2315,6 +2321,7 @@ class BikeRunner:
             "steer_zero_rad": self.bus.steer_zero,
             "torque": self.torque,
             "hold": self.hold,
+            "zero_diff": self.zero_diff,
             "states": list(STATES),
             # The whole config the run was taken under, so a param that moved
             # afterwards cannot quietly reinterpret it.
@@ -2657,6 +2664,10 @@ def main() -> None:
                     help="the general policy to fly this session, a moves/ "
                          "name (e.g. general_puffer_rake20_80M). Default: "
                          "control.general_move. Its firmware gains follow it")
+    ap.add_argument("--zero-diff", action="store_true",
+                    help="force the general policy's differential to 0 (and "
+                         "feed it back as 0), for the whole session. For the "
+                         "v7 policies, which pin it while driving")
     ap.add_argument("--pack-warn", type=float, default=PACK_WARN_V,
                     metavar="V", help=f"warn below V (default {PACK_WARN_V})")
     ap.add_argument("--pack-cut", type=float, default=PACK_CUT_V, metavar="V",
@@ -2684,7 +2695,7 @@ def main() -> None:
                record=not args.no_record, tag=args.tag,
                link_wait=args.link_wait,
                pack_warn_v=args.pack_warn, pack_cut_v=args.pack_cut,
-               move=args.move, hold=args.hold,
+               move=args.move, hold=args.hold, zero_diff=args.zero_diff,
     ).run(preflight=not args.no_preflight)
 
 

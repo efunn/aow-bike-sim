@@ -552,6 +552,11 @@ def main() -> None:
                          "trained policy something it never saw -- an "
                          "experiment. The latch is still taken on the bit's "
                          "rising edge.")
+    ap.add_argument("--zero-diff", action="store_true",
+                    help="start with the general policy's DIFFERENTIAL forced "
+                         "to 0 (and fed back to it as 0). Home toggles it on a "
+                         "policy without a style bit. An experiment on the v7 "
+                         "policies, which pin it while driving.")
     ap.add_argument("--lqr", action="store_true",
                     help="DEPRECATED (2026-10-09). --teleop starts on the "
                          "analytic LQR instead of the "
@@ -1040,7 +1045,8 @@ def main() -> None:
                 drivetrain_source=drivetrain_source, start_lqr=args.lqr,
                 crab_max_override=args.crab_max, verbose=args.verbose,
                 rig=rig_cfg, auto_up=not args.no_auto_up, plays=args.play,
-                style_ungated=args.style_ungated, pad=not args.no_pad,
+                style_ungated=args.style_ungated, zero_diff=args.zero_diff,
+                pad=not args.no_pad,
                 pad_righting_dps=args.pad_righting_dps, bare=args.look == "bare",
                 righting_lead_deg=(None if args.righting_lead_deg <= 0
                                    else args.righting_lead_deg))
@@ -3064,7 +3070,7 @@ def _teleop(model, params, eq_qpos, hockey=False, general=None,
             servo_gains=None, drivetrain_source="", frame_stats=None,
             start_lqr=False, rig=None, crab_max_override=None,
             verbose=False, auto_up=True, plays=(), style_ungated=False,
-            pad=False, pad_righting_dps=PAD_RIGHTING_DPS, bare=False,
+            zero_diff=False, pad=False, pad_righting_dps=PAD_RIGHTING_DPS, bare=False,
             righting_lead_deg=RIGHTING_LEAD_DEG):
     from .interactive import FrameStats, teleop_loop
 
@@ -3157,6 +3163,7 @@ def _teleop(model, params, eq_qpos, hockey=False, general=None,
     c = DriveController(params, model, design=design)
     c.reset(model, data)
     c.style_ungated = bool(style_ungated)
+    c.zero_diff = bool(zero_diff)
     from .drivetrain_model import (KEY, DrivetrainSim, base_params, describe,
                                    teleop_overlay)
     # Lists because a menu swap REPLACES them: the model stays, the firmware
@@ -3913,6 +3920,10 @@ def _teleop(model, params, eq_qpos, hockey=False, general=None,
                   f"({'ON' if c._gen_style else 'OFF'} now; "
                   + ("UNGATED: acts while moving too, untrained)"
                      if c.style_ungated else "zero speed only)"))
+        if not c.style_supported and not state.get("zero_diff_said"):
+            state["zero_diff_said"] = True
+            print("differential: Home (fn+left on a Mac) zeroes it "
+                  f"({'ZEROED' if c.zero_diff else 'the policy’s own'} now)")
         # Re-engaging hands the wings back to the policy, so the manual
         # override is a temporary grab (right the bike by hand, then re-engage)
         # rather than a one-way door.
@@ -4588,7 +4599,10 @@ def _teleop(model, params, eq_qpos, hockey=False, general=None,
                     standby_set(d, not standby[0])
             elif k == _KEY_STYLE:
                 if not c.style_supported:
-                    print("style bit: this policy has none (obs_style)")
+                    # No style bit to toggle: Home zeroes the differential.
+                    c.zero_diff = not c.zero_diff
+                    print("differential " + ("ZEROED (fed back as 0)"
+                                             if c.zero_diff else "the policy's own"))
                 else:
                     c.set_style(c._gen_style == 0.0)
                     print("style bit " + (("ON: around a held front wheel"
