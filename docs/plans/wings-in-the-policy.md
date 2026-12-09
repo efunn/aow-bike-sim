@@ -602,6 +602,83 @@ both stuck rests and on the way out of them, the crank to 129. Smoke runs, one s
 - If the long run does not get free: a rule on the bike, wing in once it has held it down for
   a second, then the policy. It works from both rests in the sim.
 
+**`general_rl_rate2` (10M from scratch, 12-08; the export is its 9.5M)**, not ridden yet. The
+sim, both policies on `rl_general_rate2.yaml`'s env:
+
+| | `general_rl_rate` | `general_rl_rate2` |
+|---|---|---|
+| frees itself from the stuck rests and stays up | 0 / 24 | **24 / 24**, 0.83 s |
+| lying, servo strength 0.8 / 1.0 / 1.2 | 18 / 24 / 24 of 24 | 18 / 24 / 24 |
+| over the top on the way up, the same | 0 / 0 / 0 | 0 / 0 / 2 |
+| finishes a lift from standing at crank ~82, servo 0.7 | 14 / 24 | 24 / 24 |
+| crank standing on a wing, at every offset [deg/s] | 2-3 | 8-10 |
+| falls in 24 runs of 60 s, changing commands | 10 | 12 |
+| drift on a 5 s hold, randomized [cm] | 17 | 2 |
+| speed over the command, forwards / back | 1.02 / 1.24 | 0.99 / 1.20 |
+| standing turns of 170-180 from a wing | 0 / 6 | **0 / 6** |
+| 0.8 m/s forward with a turn of 180 | turns, drives | **drives there backwards** |
+
+- **It does not turn round.** Turns to 120 deg work, 135 mostly, 150 to the right only, and past
+  that it stays put. At 2M steps it did all of them, from 5M none of 180: every checkpoint after that is
+  the same, so there is no better one to export. `eval_on_blade` saw it
+  (`turn_big` heading error 171 deg) and had nothing better to pick. Why is not established.
+- **Two 90s instead of one 180** (from a wing, both wings and both ways, so 4 each; gap
+  between the snaps 0.1 / 0.2 / 0.3 / 0.5 / 0.8 s): standing 0 / 0 / 3 / 4 / 4 of 4, at 0.6 m/s
+  0 / 1 / 2 / 3 / 4. `general_rl_rate` standing 0 / 1 / 4 / 4 / 4. The turn keys lead
+  the heading by 35 deg at most, so they never ask for more than it does.
+- **Not plainly a matter of more steps.** `general_rl_rules` turns round every time (one 180
+  snap, standing and moving), had it by 1M steps and kept it to 20M (grid heading error 3-8
+  deg throughout); `general_rl_offset2` has it at 5M. The two rate-crank runs had it and lost
+  it. One seed each, and it has always varied by seed (`seed-sweep-and-personalities.md`:
+  1 of 8 turned). What fixed it before was `obs_pitch` (`sensor-workstream.md`), on here.
+  Worked out there and never trained: `w_head` 1.5 (1.0 now), at which driving there
+  backwards no longer pays as well as turning.
+- In teleop (user, 12-08) it drives fine and always gets up when knocked over, without the
+  stuck pose.
+
+**`general_rl_rate2` ridden** (12-08, runs 261208-194137, 370 s, and 261208-200006, 445 s).
+It stands, drives, and mostly gets up when tipped, but nose up on its side it sits for
+up to 1.7 s before it brings the wing in, and `run_bike` cut it at 5 s six times.
+
+- **It waits for the front wheel.** In that pose the wheel is in the air and the policy turns
+  it; nothing in the code ties the two. The wing came in with the wheel within 22 deg of straight
+  in 15 of 16 get-ups (the other 36), from anywhere at the start. Every stuck start in training
+  had it straight, so the way out was only ever learned there. The sim does the same: wing in
+  after 0.1-0.2 s with the wheel straight, 0.4-3 s at 60-90 deg, and past 90 deg of
+  roll sometimes never. The stuck starts now have it at four angles (`general_env._stuck_starts`).
+- Straight is not always enough: twice it turned three half turns without letting go, and once
+  it did not turn at all (the second run).
+- **Engaged while held down** (second run; the user set it there with the servos off): wheel within
+  7 deg of straight, right side, up 10 of 10 in 0.6-0.8 s. Wheel 60-85 deg off: right 2 of 4 (1.0
+  and 2.1 s, two cut at 5 s), left 3 of 3 (1.1-2.2 s). Both that got up on the right first pushed the wing
+  further out, 94 -> 127 and 103 -> 126. The sim has the same side worse: nose up with the wheel
+  90 deg off, wing in after 1.8-2.0 s on the right and 0.9 on the left. Nothing makes the policy
+  treat its sides alike.
+- **The first run's crank stopped at 116.9 deg**, the model's range, where the policy had asked
+  for up to 129 and was told it had it. `DriveController` uses the policy's own cap now; the
+  second run had it (129.0). It did not help there: 4 tips cut against 2.
+- **It scrapes louder than `general_rl_rate`** (user: forwards, backwards and pivoting). Neither
+  had a price on scraping: `w_scrape` has only been in smoke runs, and
+  `rl_general_rate3.yaml` is its first full one. The
+  logs do not show why. Roll on the left wing, `general_rl_rate` / this: standing 5.8 / 7.5 deg, back
+  4.5 / 5.7, forward 6.1 / 6.0, pivoting 5.9 / 5.7; crank current no higher driving. The sim
+  on both rides' commands: the same load and scrape below 0.5 m/s, a quarter more load above.
+- **Next: `rl_general_rate3.yaml`**, 4M on from its 9.5M: those starts, and `w_scrape` 1.
+
+1M steps of that (a smoke run, one seed), in the sim:
+
+| | `general_rl_rate2` | + 1M |
+|---|---|---|
+| free and up from the 16 stuck starts, two seeds | 24 / 32 | 32 / 32 |
+| wing in, nose up with the wheel 90 deg off [s] | 0.9-2.0 | 0.7-0.9 |
+| wing in, past 90 with the wheel 90 deg off [s] | never | 1.6-2.7 |
+| scrape at 0.8 / 1.2 m/s forward [m/s] | 0.137 / 0.182 | 0.098 / 0.115 |
+| scrape at 0.5 m/s back | 0.058 | 0.066 |
+| falls in 24 runs of 60 s | 12 | 14 |
+| drift on a 5 s hold, randomized [cm] | 2 | 24 |
+
+It still waits in some of them, and still does not turn 180.
+
 ## Getting it onto a pod
 
 The GPU env (`src/aow_sim/gpu/`) refuses this build today. Tried 12-07 on

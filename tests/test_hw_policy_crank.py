@@ -306,3 +306,19 @@ def test_the_station_lets_go_of_the_crank_while_the_policy_has_it():
     op.sync({"state": "standby", "policy_crank": False})
     op.key("9")
     assert "righting_rad" in op.packet()
+
+
+def test_the_crank_goes_as_far_as_the_policy_trained_it():
+    """general_rl_rate2's cap is 129 deg, past the model's commanded stroke (116.9),
+    which clipped it on the bike (run 261208-194137). general_rl_rate's is its own."""
+    if not BUNDLE.exists():
+        pytest.skip("no deploy/bundle.npz")
+    for move in ("general_rl_rate2", MOVE):
+        run = make_runner(move)
+        ctl, i = run.ctl, run.aid["swing"]
+        ctl.reset(run.model, run.data)
+        ctl.engage_general(run.data, move)
+        want = max(ctl._gen_wing_max, ctl._crank_stroke)
+        assert ctl.hi[i] == -ctl.lo[i] == pytest.approx(want)
+        if move != MOVE:
+            assert math.degrees(want) == pytest.approx(129.0)

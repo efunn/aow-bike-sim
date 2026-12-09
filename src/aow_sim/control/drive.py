@@ -201,6 +201,7 @@ class DriveController(LQRBalance):
         self._gen_act_wings = False     # does it DRIVE the wings?
         self._gen_wing = 0.0            # integrated wing position target
         self._gen_wing_max = 0.0
+        self._crank_stroke = float(self.hi[self.aid["swing"]]) if "swing" in self.aid else 0.0
         self._gen_crank = None          # the crank as a goal (general_spec.crank_goal)
         self._gen_vbar_alpha = 1.0      # 1.0 => v_bar is the instantaneous v
         self._gen_v_bar_w = np.zeros(2)  # low-passed WORLD velocity
@@ -528,6 +529,14 @@ class DriveController(LQRBalance):
         # for the integrated rate.
         self._gen_crank = getattr(self._gen, "crank", None)
         self._gen_side = 0                 # crank_side, latched from the roll
+        if self._gen_crank and "swing" in self.aid:
+            # Its own cap, not the model's: a rate crank may go past the commanded
+            # stroke (116.9) to near the toes' stop, as GeneralEnv lets it. Clipped
+            # there until 2026-12-08, with the policy told its goal was at 129.
+            i = self.aid["swing"]
+            cap = self._gen_wing_max if self._gen_crank.get("rate") else 0.0
+            self.hi[i] = max(self._crank_stroke, cap)
+            self.lo[i] = -self.hi[i]
         if self._gen_swing and "swing" not in self.aid:
             raise ValueError(
                 f"moves/{name} expects the co-rotating swing wings, but this"

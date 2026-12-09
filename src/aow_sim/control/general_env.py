@@ -27,6 +27,8 @@ shot itself is whatever command sequence a higher level issues.
 
 from __future__ import annotations
 
+import itertools
+
 import gymnasium as gym
 import mujoco
 import numpy as np
@@ -1149,7 +1151,10 @@ class GeneralEnv(gym.Env):
         """"stuck": those two rests, each side, the crank's goal at the end of its
         range as general_rl_rate leaves it. "freeing": the states passed while the
         wing is brought in again, every `snap_dt_s`. Pushing out is what gets a bike
-        up from everywhere else, so one is not enough to find the way back."""
+        up from everywhere else, so one is not enough to find the way back.
+        Each with the front wheel at four angles round its half turn: general_rl_rate2
+        saw it straight only, and on the bike pushed on for 1-3 s until the wheel
+        came round to there (run 261208-194137)."""
         d, aid, dt = self.data, self._aid["wings"], self.ctrl_dt
         every = max(1, round(float(self.start_down["snap_dt_s"]) / dt))
 
@@ -1164,8 +1169,9 @@ class GeneralEnv(gym.Env):
 
         for side in (1, -1):
             up = next(x for x in pool["propped"] if x[0] == side)
-            for roll, pitch in self._STUCK:
+            for (roll, pitch), steer in itertools.product(self._STUCK, (0, 45, 90, 135)):
                 d.qpos[:], d.qvel[:] = up[1], 0.0
+                d.qpos[self._sj] = np.deg2rad(steer)
                 qr, qp = np.zeros(4), np.zeros(4)
                 mujoco.mju_axisAngle2Quat(qr, np.array([1.0, 0, 0]), np.deg2rad(side * roll))
                 mujoco.mju_axisAngle2Quat(qp, np.array([0, 1.0, 0]), np.deg2rad(pitch))

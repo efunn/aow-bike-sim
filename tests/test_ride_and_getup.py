@@ -187,7 +187,10 @@ def test_stuck_starts_hold_until_the_wing_comes_in():
     e = GeneralEnv(rl_cfg=c, seed=0)
     e.reset(seed=0, options={"start": "upright"})
     pool = e._down_pool()
-    assert [x[0] for x in pool["stuck"]] == [1, 1, -1, -1]
+    assert [x[0] for x in pool["stuck"]] == [1] * 8 + [-1] * 8
+    # with the front wheel anywhere round its half turn
+    wheel = np.degrees([x[1][e._sj] for x in pool["stuck"]]) % 180
+    assert len(np.unique(np.round(wheel / 45) % 4)) == 4
     assert len(pool["freeing"]) > 20
     assert np.mean([x[0] * (x[1][e._wj] - x[3]) > 0 for x in pool["freeing"]]) > 0.9
     roll = lambda: abs(np.degrees(extract_state(e.data, e._p0).roll))
