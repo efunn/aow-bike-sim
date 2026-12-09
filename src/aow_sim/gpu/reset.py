@@ -76,8 +76,10 @@ def const_from(env) -> ResetConst:
               "ahrs_tau_s_range", "drive_supply_randomize", "drive_friction_side_frac"):
         if r.get(k):
             raise NotImplementedError(f"randomization `{k}` is not ported")
-    if env.hockey or env._crank is not None:
-        raise NotImplementedError("the port covers v3: no ball, no crank servo")
+    from .obs_reward import crank_recipe
+    if env.hockey or (env._crank is not None and not crank_recipe(env)):
+        raise NotImplementedError("the port covers v3, no ball; a crank only as "
+                                  "general_rl_rate3 runs it")
     c = ResetConst()
     c.rand_on = int(bool(r["enabled"]))
     c.mass_frac = float(r["mass_frac"])
@@ -180,7 +182,10 @@ def reset_worlds(c: ResetConst, cc: gcmd.CmdConst, done: wp.array(dtype=int),
                  a_tilt: wp.array2d(dtype=float), a_u_ok: wp.array(dtype=int),
                  a_wp_ok: wp.array(dtype=int), a_rate: wp.array(dtype=float),
                  a_dev: wp.array(dtype=float), a_rms: wp.array2d(dtype=float),
-                 a_tau: wp.array(dtype=float), a_taum: wp.array(dtype=float)):
+                 a_tau: wp.array(dtype=float), a_taum: wp.array(dtype=float),
+                 # a start from the pool (StartPool): its row, -1 upright
+                 start_idx: wp.array(dtype=int), pool_q: wp.array2d(dtype=float),
+                 pool_v: wp.array2d(dtype=float)):
     world = wp.tid()
     if done[world] == 0:
         return
@@ -280,6 +285,15 @@ def reset_worlds(c: ResetConst, cc: gcmd.CmdConst, done: wp.array(dtype=int),
         qpos[world, 4] = fw * bx + fx * bw + fy * bz
         qpos[world, 5] = fw * by - fx * bz + fy * bw
         qpos[world, 6] = fw * bz + fx * by - fy * bx
+
+    # -- a start that is not upright: the pool's state replaces the pose just
+    # drawn, as GeneralEnv.reset's does (after its draws, before anything reads it)
+    si = start_idx[world]
+    if si >= 0:
+        for i in range(qpos.shape[1]):
+            qpos[world, i] = pool_q[si, i]
+        for i in range(qvel.shape[1]):
+            qvel[world, i] = pool_v[si, i]
 
     # -- actuator state, clock, applied forces --
     for i in range(act.shape[1]):
@@ -447,3 +461,193 @@ def _zero_where_done(done: wp.array(dtype=int), a: wp.array2d(dtype=float)):
     if done[w] == 1:
         for i in range(a.shape[1]):
             a[w, i] = 0.0
+
+
+# -- starts that are not upright, and the crank's own reset (general_rl_rate3) --
+
+#: StartPool's kinds, in GeneralEnv._start_kind's order; 0 is upright
+KINDS = ("rest", "propped", "partway", "stuck", "freeing", "falling")
+
+
+class StartPool:
+    """GeneralEnv's `_down_pool`, dropped once on the CPU at nominal (its own
+    rule), copied to the device: every state's qpos, qvel and crank goal (NaN
+    where the state has none: the drops), grouped by kind, and the odds of
+    each kind (`start_down`). Without `start_down`: one dummy row, every
+    world upright."""
+
+    def __init__(self, env, device=None, per_side: int | None = None):
+        """`per_side` drops per side instead of the config's `n_per_side`: one
+        pool serves every world here, where on the CPU each of 32 envs drops
+        its own. It drops only if the env has no pool yet."""
+        st = env.start_down
+        m = env.model
+        rows_q, rows_v, rows_g, off, cnt = [], [], [], [], []
+        probs = [0.0] * len(KINDS)
+        if st:
+            if per_side and env._pool is None:
+                env.start_down = st = {**st, "n_per_side": int(per_side)}
+            pool = env._down_pool()
+            for k, kind in enumerate(KINDS):
+                items = pool.get(kind, [])
+                off.append(len(rows_q))
+                cnt.append(len(items))
+                for it in items:
+                    rows_q.append(it[1])
+                    rows_v.append(it[2])
+                    rows_g.append(float(it[3]) if len(it) > 3 else float("nan"))
+            pr = [float(st.get("p_" + kd, 0.0)) for kd in KINDS[:-1]]
+            probs = pr + [max(0.0, 1.0 - sum(pr))]          # the rest: falling
+            for kd, p_, n_ in zip(KINDS, probs, cnt):
+                if p_ > 0 and n_ == 0:
+                    raise ValueError(f"start_down asks for {kd!r} starts and the pool has none")
+        else:
+            off, cnt = [0] * len(KINDS), [0] * len(KINDS)
+        if not rows_q:
+            rows_q, rows_v, rows_g = [env._eq], [np.zeros(m.nv)], [float("nan")]
+        f = lambda x: wp.array(np.asarray(x, np.float32), dtype=float, device=device)
+        self.q, self.v, self.goal = f(rows_q), f(rows_v), f(rows_g)
+        self.p_down = float(st["p"]) if st else 0.0
+        self.probs = wp.array(np.asarray(probs, np.float32), dtype=float, device=device)
+        self.off = wp.array(np.asarray(off, np.int32), dtype=int, device=device)
+        self.cnt = wp.array(np.asarray(cnt, np.int32), dtype=int, device=device)
+        self.sizes = dict(zip(KINDS, cnt))
+
+
+@wp.kernel
+def draw_start(done: wp.array(dtype=int), rng: wp.array(dtype=wp.uint32), p_down: float,
+               probs: wp.array(dtype=float), off: wp.array(dtype=int),
+               cnt: wp.array(dtype=int), start_idx: wp.array(dtype=int),
+               start_kind: wp.array(dtype=int)):
+    """GeneralEnv._start_kind and the pick within the kind, for the worlds
+    resetting: start_kind 0 upright (start_idx -1), else 1 + the KINDS index."""
+    world = wp.tid()
+    if done[world] == 0:
+        return
+    s = rng[world]
+    kind = int(0)
+    idx = int(-1)
+    if p_down > 0.0:
+        u = float(0.0)
+        u, s = _uniform(s, 0.0, 1.0)
+        if u < p_down:
+            v = float(0.0)
+            v, s = _uniform(s, 0.0, 1.0)
+            nk = probs.shape[0]
+            k = nk - 1
+            acc = float(0.0)
+            found = int(0)
+            for j in range(nk):
+                acc = acc + probs[j]
+                if found == 0 and v < acc:
+                    k = j
+                    found = 1
+            # a kind that cannot be drawn (count 0) has p 0 (StartPool checks)
+            n = cnt[k]
+            x = float(0.0)
+            x, s = _uniform(s, 0.0, 1.0)
+            idx = off[k] + wp.min(int(x * float(n)), n - 1)
+            kind = k + 1
+    start_idx[world] = idx
+    start_kind[world] = kind
+    rng[world] = s
+
+
+@wp.struct
+class CrankResetConst:
+    rand_on: int
+    strength_lo: float
+    strength_hi: float
+    off_max: float            # crank_offset_deg [rad]
+    goal_counts: float        # crank.current
+    blend: float
+    crank_q: int
+    crank_dof: int
+    ctrl_wings: int
+    steer_act: int            # its forcerange's scale is the supply's draw
+    f_static: float           # the crank's GearboxFriction.reset value
+
+
+def crank_const_from(env) -> CrankResetConst:
+    c = CrankResetConst()
+    r = env.rand
+    c.rand_on = int(bool(r["enabled"]))
+    band = r.get("servo_strength")
+    c.strength_lo, c.strength_hi = (float(band[0]), float(band[1])) if band else (1.0, 1.0)
+    c.off_max = math.radians(float(r.get("crank_offset_deg", 0.0)))
+    c.goal_counts = float(env.crank_cfg["current"])
+    c.blend = float(env.CRANK_OFF_BLEND)
+    c.crank_q, c.crank_dof = int(env._wj), int(env._wd)
+    c.ctrl_wings = int(env._aid["wings"])
+    c.steer_act = int(env._aid["steer"])
+    f = env._crank.friction
+    c.f_static = float(f.base + f.s0)
+    return c
+
+
+@wp.kernel
+def reset_crank_worlds(c: CrankResetConst, done: wp.array(dtype=int),
+                       rng: wp.array(dtype=wp.uint32), start_idx: wp.array(dtype=int),
+                       start_kind: wp.array(dtype=int), pool_goal: wp.array(dtype=float),
+                       frange0: wp.array2d(dtype=float),
+                       forcerange: wp.array2d(dtype=wp.vec2),
+                       frictionloss: wp.array2d(dtype=float),
+                       qpos: wp.array2d(dtype=float), ctrl: wp.array2d(dtype=float),
+                       prev_a: wp.array2d(dtype=float),
+                       # gpu/action.py and obs_reward.CrankArrays
+                       crank_off: wp.array2d(dtype=float), wing: wp.array(dtype=float),
+                       power: wp.array(dtype=float), down: wp.array(dtype=int),
+                       falls: wp.array(dtype=int), ups: wp.array(dtype=int),
+                       still: wp.array(dtype=int), down_steps: wp.array(dtype=int),
+                       # gpu/crank.CrankState
+                       goal_counts: wp.array(dtype=float), supply: wp.array(dtype=float),
+                       strength: wp.array(dtype=float)):
+    """The rest of GeneralEnv.reset for a crank, after reset_worlds: the blades'
+    read offsets, the goal and ctrl (a pool state's own goal, mid-lift, else
+    where the crank is), the servo's Goal Current, supply (actuator_frac's
+    draw, read back off the steer's force range) and strength, the crank's
+    static friction, and the down state (down unless upright or propped).
+    The servo's ring and trip are crank.reset_crank's, launched after this.
+    A start with no goal of its own (upright, lying) gets the crank's own
+    angle, as GeneralEnv.reset's `at + led` with led 0."""
+    world = wp.tid()
+    if done[world] == 0:
+        return
+    s = rng[world]
+    lo = float(0.0)
+    hi = float(0.0)
+    st = float(1.0)
+    if c.rand_on == 1:
+        if c.off_max > 0.0:
+            lo, s = _uniform(s, -c.off_max, c.off_max)
+            hi, s = _uniform(s, -c.off_max, c.off_max)
+        st, s = _uniform(s, c.strength_lo, c.strength_hi)
+    crank_off[world, 0] = lo
+    crank_off[world, 1] = hi
+    q = qpos[world, c.crank_q]
+    f = 0.5 * (1.0 + wp.clamp(q / c.blend, -1.0, 1.0))
+    read = q + lo + f * (hi - lo)
+    si = start_idx[world]
+    g = float(q)
+    if si >= 0:
+        pg = pool_goal[si]
+        if not wp.isnan(pg):                           # the lift's own goal
+            g = pg
+    ctrl[world, c.ctrl_wings] = g
+    wing[world] = read + (g - q)
+    goal_counts[world] = c.goal_counts
+    supply[world] = forcerange[world, c.steer_act][1] / frange0[c.steer_act, 1]
+    strength[world] = st
+    frictionloss[world, c.crank_dof] = c.f_static
+    prev_a[world, 3] = 0.0
+    power[world] = 0.0
+    k = start_kind[world]
+    dn = int(1)
+    if k == 0 or k == 2:                               # upright, propped
+        dn = 0
+    down[world] = dn
+    falls[world] = 0
+    ups[world] = 0
+    still[world] = 0
+    down_steps[world] = 0
+    rng[world] = s

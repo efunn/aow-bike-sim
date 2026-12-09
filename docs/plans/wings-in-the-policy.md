@@ -686,13 +686,22 @@ CPU Warp: MJWarp itself steps the bike with the live four-bar and blades. From
 15 deg of roll, crank limp, it lies at 73.74 deg in both it and C MuJoCo, the
 crank at -52.9 against -49.7. So the physics is there and the rest is ours:
 
-| | what | refused in |
-|---|---|---|
-| 1 | the XC330 crank servo as a kernel: current law, friction, pin load (`gearbox.py` already takes the last), and the overload trip, which ends the episode | `reset.py`, `gearbox.py` |
-| 2 | the fourth action: `crank_side`'s latch (one state per world) and `crank_goal`'s eased lift (`general_spec.py`); the trainer's network 3 -> 4 outputs | `action.py` |
-| 3 | crank angle and rate in the observation (20 -> 22); the upright factor on the reward and on the upright cost; `w_power` | `obs_reward.py` |
-| 4 | no reset on a fall (-10 once, the `down` / up-again state per world); starts lying or propped, from a pool dropped once on the CPU (`down_starts.drop_pool`) and copied in | `reset.py` |
-| 5 | per-world servo strength | `reset.py` |
+The recipe to port is `general_rl_rate3`'s (`rl_general_rate3.yaml`): the crank driven at
+a rate, so no side latch (12-09). State of each piece:
+
+| | what | where | state |
+|---|---|---|---|
+| 1 | the XC330 crank servo: command delay, PID at Goal Current, the traced law, gearbox and pin-load friction, and the overload trip (ends the episode) | `gpu/crank.py` (new) | **built 12-09**; `check_crank.py` against righting_servo.c in the loop, 13k substeps from lying, propped, stuck: torque, current, duty, friction and charge to 2-9e-7 of their range, the trip at the same step |
+| 2 | the 4th action: `crank_goal` with `rate`, eased lead, the blades' read offsets | `gpu/action.py` `apply_crank` | **built 12-09**; `check_crank_action.py`, 700 steps: goal and ctrl to 3e-7 rad. The trainer's net 3 -> 4 outputs (`aow_bike.cu`) not yet |
+| 3 | observation: `swing_angle`, `swing_rate`, `prev_swing`, `swing_lead`; reward: `upright_fade` on what is earned and on the upright cost, `w_power` (4 motors), the crank's `w_smooth` (0.05), `w_held`, `penalty_overload`; `w_scrape` 0 (above) | `obs_reward.py` (`crank_on`), `crank.add_power` | **built 12-09** |
+| 4 | falls go on: `penalty_fall` once per fall, the down / up-again state per world, truncation after `down_max_s` 3 s down (a zero score to the curriculum); the trainer's fall rate counts a fall, not the trip | `obs_reward.py`, `env.py` | **built 12-09** |
+| 5 | starts: 60 % not upright, of those 20 % lying, 30 % propped, 20 % partway up a lift, 15 % stuck, 15 % freeing; one pool for every world, dropped once on the CPU at 24 a side (a CPU env drops 3): 48 lying, 48 propped, 681 part way, 16 stuck, 168 freeing, a 14 s build | `reset.py` (`StartPool`, `draw_start`) | **built 12-09** |
+| 6 | per world at a reset: servo strength 0.8-1.2, the supply, Goal Current 785, the blades' read offsets +-4 deg, the goal (a lift's own, else where the crank is); the servo's ring and the trip cleared | `reset.py` (`reset_crank_worlds`), `crank.reset_crank` | **built 12-09** |
+| 7 | wiring: the crank in the substep loop beside the steer's gearbox; the action 4 wide through `export_graph` and `install.sh` (`NUM_ATNS`, `ACT_SIZES` from the graph) | `env.py`, `export_graph.py`, `install.sh` | **built 12-09**; `check_crank_env.py --zero-clock`, the whole env against `hybrid.py`'s (GeneralEnv's hooks on MJWarp) from lying, stuck, propped and upright: obs, reward, crank torque, current, friction and power equal to float rounding at step 1-2, qpos to ~1e-7, then within the env's own chaos (a 1e-6 nudge of the Warp env against itself, from the same state). One exception: lying, equal to step 4, then qpos 4e-5 apart at step 5 (yardstick 2e-7) as the crank swings at 6.4 rad/s, and within the yardstick again from step 10; not traced (the nudge is on a drive shaft, not the crank). `--zero-clock` is needed: the CPU twin's clock runs on from its pool drops, and the steer's delay-line timestamps lose their place in float32. Not yet compiled for CUDA or run on a pod |
+
+SmoothPPO's temporal term is OFF on the GPU since 12-09 (user): on the MinGRU it was 0.5-1.6 %
+of PPO's gradient and that policy was no smoother (`gpu-training.md`, the 10-15 run); never
+ablated, so the next run is the test. The CPU stack keeps it; the reward's `w_smooth` stays.
 
 Each checked against the Python env on CPU Warp, as the others were
 (`analysis/gpu/phase2/check_*.py`). On the CPU the live module costs 1.45x a
@@ -818,3 +827,33 @@ across (user's read, and the numbers fit). The sim hardly does it (standing 90s 
 deg in 3.6 s without letting go and was cut; two more were cut. It still straightens the
 wheel first, now from 90 deg as well.
 
+
+## Scrape: for later (user, 12-09)
+
+Not settled; written down so it is not lost. Letting the policy scrape as it likes (`w_scrape`
+0) is acceptable (user), and it is the plan for the first pod run: the term is the one reward
+that needs each wing's floor force in every world, so dropping it is one kernel fewer.
+
+**Measured either way, after the fact.** `analysis/policy/crank_commands.py` gives every
+policy's scrape per command in the sim (`GeneralEnv._scrape`: the blade's floor force x its
+sliding speed / weight, summed over substeps), whether it trained with the term or not. So
+a run without it can still be scored, and the term added back later.
+
+**A shaped version, if wanted.** Price the scrape only where it is not wanted: driving
+straight, forward or back. Turning, it may use a wing to drift.
+
+- gate on the turn command: `w_scrape x scrape x exp(-(yaw_rate_cmd / sigma)^2)`;
+- or on the heading error, which also frees it while catching up on a turn (the drift);
+- either way it stays free standing still, where leaning on a wing is how it holds.
+
+What `rate3`'s ride cannot separate: the term came with less lean and more shake on the
+bike, and the wing swaps on 90 deg turns (above).
+
+**How good is the blade's friction?** The model: ASA on the floor, `friction_sliding` 0.10,
+measured once by a pull scale with the bike lying on its side on the marmoleum (11-03, +-0.013),
+and 2 mm of rolling resistance fitted to the lying rest (11-08, `model`). What matters here is
+the blade scraping along the floor while it rides, its edge down and the wheels on the floor
+too, and NOTHING CHECKS THAT YET. The data so far cannot: a ride leaning on a wing puts the
+blade's drag, the wheels' and the drives' own unmeasured torque into one push, and stuck spells
+do not slide. Not the get-up lifts either: those price the linkage, not a scrape. Propped on a
+wing, the wheels are on the floor as well, so a pull scale reads all three (user, 12-09). Open.

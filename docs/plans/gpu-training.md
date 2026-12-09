@@ -787,7 +787,8 @@ here): the pod's build step is its first nvcc.
   unscaled, so it stays comparable with the runs above.
 - **Advantages normalised per minibatch** (`AOW_NORM_ADV`, kernel
   `aow_norm_adv` after `puff_advantage`): (A - mean) / (std + 1e-8), as SB3.
-- **SmoothPPO's temporal term** (`AOW_SMOOTH_TEMPORAL 0.04`):
+- **SmoothPPO's temporal term** (`AOW_SMOOTH_TEMPORAL 0.04`; OFF since 2026-12-09,
+  user: it barely moved the MinGRU, below):
   `smooth_temporal.h`, lam (mu_{t+1} - mu_t)^2 per pair inside one episode,
   on the mean before the clip, called from `ppo_loss_compute`. 0.04 is the
   CPU weight -- chosen, not swept: one gradient-ratio point on the CPU

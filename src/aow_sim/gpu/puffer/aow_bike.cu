@@ -45,8 +45,13 @@
 // (smooth_temporal.h), in PPO's loss. The CPU stack's weight (config/rl/rl_general_v3.yaml, algo.smooth.temporal),
 // CHOSEN, not swept: one gradient-ratio point on SB3's trained MLP actor put
 // the term at ~1/4 of PPO's policy gradient (policy-smoothness-losses.md §4).
-// Not re-measured on this net. Remove the line to train without it.
-#define AOW_SMOOTH_TEMPORAL 0.04f
+// Not re-measured on this net. OFF SINCE 2026-12-09 (user): on the MinGRU
+// it pulled 1.6 % of PPO's gradient at the start of the 10-15 run and ~0.5 %
+// by the end (AOW_GRAD's s/pg), and that policy was not smoother -- a fix for
+// SB3's MLP that does nothing here. Never ablated: the next run is the test.
+// The reward's action-change cost (w_smooth) is separate and stays. The CPU
+// stack keeps its temporal term (algo.smooth.temporal).
+// #define AOW_SMOOTH_TEMPORAL 0.04f
 // AOW_NORM_ADV: advantages normalised per minibatch, as SB3 does. PufferLib
 // uses them raw, so ent_coef and the temporal weight above would mean
 // whatever the reward's scale made them.
@@ -84,9 +89,10 @@ typedef float obs_t;
 #endif
 #include "pufferenv.h"
 
-// general_spec's v3 layout (20 with the style bit); ACT: steer rate, hub,
-// diff, continuous. install.sh rewrites OBS_SIZE from the graph's json
-// obs_dim: ab_param below only checks "at least", so a 20-wide graph under
+// general_spec's v3 layout (20 with the style bit, 24 with the crank); ACT:
+// steer rate, hub, diff, continuous (and the crank's rate: 4). install.sh
+// rewrites OBS_SIZE, NUM_ATNS and ACT_SIZES from the graph's json obs_dim and
+// act_dim: ab_param below only checks "at least", so a 20-wide graph under
 // a 17 here would load and silently never show the policy the bit.
 #define OBS_SIZE 17
 #define NUM_ATNS 3

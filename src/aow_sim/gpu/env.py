@@ -16,6 +16,14 @@ digest note). One policy step:
   guard, AHRS prime, first obs).
 
 `step` is plain launches, so it can be captured whole (`wp.ScopedCapture`).
+
+With general_rl_rate3's crank (`obs_reward.crank_recipe`, 2026-12-09) the
+action is 4 wide: the crank's goal moves at a rate (action.apply_crank), its
+servo runs every substep beside the steer's gearbox (crank.py), the motors'
+power is summed after each, falls go on (obs_reward), and a reset may start
+from GeneralEnv's pool of lying, propped, stuck and part-way states
+(reset.StartPool), the crank's own settings drawn after (reset_crank_worlds).
+Every other config takes exactly the path it took before.
 """
 from __future__ import annotations
 
@@ -29,6 +37,7 @@ import mujoco_warp as mjw
 from . import action as gact
 from . import ahrs as gahrs
 from . import commands as gcmd
+from . import crank as gcrank
 from . import drivetrain as gdrv
 from . import gearbox as ggb
 from . import obs_reward as gobs
@@ -44,7 +53,7 @@ class GpuGeneralEnv:
     def __init__(self, config: str, nworld: int, seed: int = 0, device=None,
                  nconmax: int = 32, njmax: int = 128, cfg_override=None,
                  rebase: bool = True, shared_curriculum_envs: int = 0,
-                 curriculum_lead: float = 0.0):
+                 curriculum_lead: float = 0.0, pool_per_side: int = 24):
         from ..control.general_env import GeneralEnv, _load_rl_config
         cfg = _load_rl_config(config)
         if cfg_override:
@@ -76,6 +85,24 @@ class GpuGeneralEnv:
         self.c_rb = grb.const_from(env)
         self.rebase = bool(rebase)
         self.nom = grst.Nominal(env, device)
+        self.crank = gobs.crank_recipe(env)
+        na = 4 if self.crank else 3
+        self.act_dim = na
+        # the start pool: every world upright, no draw, without start_down
+        # one pool for every world: more drops than a CPU env's 3 a side (each
+        # of SB3's 32 envs drops its own), ~0.5 s each, once
+        self.pool = grst.StartPool(env, device, per_side=pool_per_side)
+        self.start_idx = wp.full(n, -1, dtype=int, device=device)
+        self.start_kind = wp.zeros(n, dtype=int, device=device)
+        self.ca = gobs.CrankArrays(n if self.crank else 1, device)
+        if self.crank:
+            self.c_cact = gact.crank_const_from(env)
+            self.c_crank = gcrank.const_from(env._crank, env.crank_cfg.get("overload"),
+                                             float(env.model.opt.timestep))
+            self.s_crank = gcrank.CrankState(n, device)
+            self.ca.tripped = self.s_crank.tripped          # one array, the servo's
+            self.c_crst = grst.crank_const_from(env)
+            self.c_pow = gcrank.power_const_from(env)
 
         z = lambda *s, dt=float: wp.zeros(s, dtype=dt, device=device)
         self.s_drv = gdrv.DriveState(n, self.c_drv.nc, self.c_drv.nm, device)
@@ -89,7 +116,7 @@ class GpuGeneralEnv:
         wp.launch(gcmd.seed_rng, n, [int(seed), self.rng], device=device)
         self.z = z(n, 12)
         self.steer_target = z(n)
-        self.prev_a = z(n, 3)
+        self.prev_a = z(n, na)
         self.step_i = z(n, dt=int)
         self.track_sum = z(n)
         self.track_n = z(n, dt=int)
@@ -143,7 +170,7 @@ class GpuGeneralEnv:
         self.terminated = z(n, dt=int)
         self.truncated = z(n, dt=int)
         self.done = z(n, dt=int)
-        self.action = z(n, 3)
+        self.action = z(n, na)
         self.shifts = z(n, 2, dt=int)
         # Episode summaries, written at the step an episode ends (before the
         # reset inside the step wipes the sums), for a trainer's logs:
@@ -162,6 +189,9 @@ class GpuGeneralEnv:
         # prime: a test harness overwrites draws here (analysis/gpu/phase2/
         # hybrid.py). None in training.
         self.on_reset = None
+        # Called after the start's draw (start_idx / start_kind), before
+        # reset_worlds reads it: a harness forces the start here. None in training.
+        self.on_start = None
         # an MjwScratch (scratch.py) shares one set of MJWarp working memory
         # between all MJWarp calls -- export_graph sets it for the APIC
         # capture, which would otherwise keep every call's own (12 GB at 16k)
@@ -181,6 +211,12 @@ class GpuGeneralEnv:
     def _reset_done(self):
         d, m, s = self.d, self.m, self.s_drv
         a, o = self.s_ahrs, self.s_odo
+        pl = self.pool
+        wp.launch(grst.draw_start, self.nworld, [
+            self.done, self.rng, pl.p_down, pl.probs, pl.off, pl.cnt, self.start_idx,
+            self.start_kind], device=self.device)
+        if self.on_start is not None:
+            self.on_start()
         wp.launch(grst.reset_worlds, self.nworld, [
             self.c_rst, self.c_cmd, self.done, self.rng,
             self.nom.mass, self.nom.friction, self.nom.forcerange, self.nom.ctrlrange,
@@ -196,8 +232,20 @@ class GpuGeneralEnv:
             s.anchor, s.detent_force, s.sliding,
             o.prev_ok, o.rcount, o.v_lon, o.v_lat,
             a.orient_err, a.gyro_bias, a.yaw_drift, a.yaw_sign, a.accel_tilt, a.u_ok,
-            a.w_prev_ok, a.rate_s, a.acc_dev, a.rms, a.tau_orient, a.tau_motion],
+            a.w_prev_ok, a.rate_s, a.acc_dev, a.rms, a.tau_orient, a.tau_motion,
+            self.start_idx, pl.q, pl.v],
             device=self.device)
+        if self.crank:
+            ca, sc = self.ca, self.s_crank
+            wp.launch(grst.reset_crank_worlds, self.nworld, [
+                self.c_crst, self.done, self.rng, self.start_idx, self.start_kind, pl.goal,
+                self.nom.forcerange, m.actuator_forcerange, m.dof_frictionloss,
+                d.qpos, d.ctrl, self.prev_a,
+                ca.crank_off, ca.wing, ca.power, ca.down, ca.falls, ca.ups, ca.still,
+                ca.down_steps, sc.goal_counts, sc.supply, sc.strength], device=self.device)
+            wp.launch(gcrank.reset_crank, self.nworld, [
+                self.c_crank, self.done, d.ctrl, sc.cmd, sc.k, sc.torque, sc.current,
+                sc.duty, sc.heat, sc.tripped, d.qfrc_applied], device=self.device)
         if self.on_reset is not None:
             self.on_reset()
         self.guard.save()
@@ -208,7 +256,7 @@ class GpuGeneralEnv:
         wp.launch(gobs.reset_obs, self.nworld, [
             self.c_obs, self.done, d.qpos, d.qvel, a.quat, a.gyro, o.v_lon, o.v_lat,
             self.v_cmd_w, self.psi_cmd, self.style, self.latch_obs, s.phase, self.psi,
-            self.obs],
+            self.obs, self.ca.crank_off, self.ca.wing],
             device=self.device)
 
     def _mjw_call(self):
@@ -225,14 +273,24 @@ class GpuGeneralEnv:
         d, m = self.d, self.m
         wp.copy(self.action, action)
         gact.launch_apply_action(self.c_act, self.action, d.qpos, self.steer_target, d.ctrl)
+        if self.crank:
+            gact.launch_apply_crank(self.c_cact, self.action, d.qpos, self.ca.wing,
+                                    self.ca.crank_off, d.ctrl)
+            self.ca.power.zero_()
         for k in range(self.substeps):
             gdrv.launch_pre_step(self.c_drv, self.s_drv, d.qpos, d.qvel, d.ctrl,
                                  d.qfrc_applied)
             ggb.launch_pre_step(self.c_gb, d.qpos, d.qvel, d.qfrc_actuator, d.sensordata,
                                 d.efc.type, d.efc.id, d.efc.force, d.nefc,
                                 m.dof_frictionloss)
+            if self.crank:
+                gcrank.launch_pre_step(self.c_crank, self.s_crank, m, d)
             with self._mjw_call():
                 mjw.step(m, d)
+            if self.crank:
+                wp.launch(gcrank.add_power, self.nworld, [
+                    self.c_pow, d.actuator_force, d.ctrl, self.s_crank.torque,
+                    self.ca.power], device=self.device)
             if (k + 1) % self.tick_every == 0:
                 self._tick()
         if self.rebase:
@@ -245,7 +303,8 @@ class GpuGeneralEnv:
                     self.latch_true, self.s_drv.phase, self.s_odo.w_diff,
                     self.psi, self.raw_prev, self.action, self.prev_a, self.step_i,
                     self.track_sum, self.track_n, self.obs, self.reward,
-                    self.terminated, self.truncated)
+                    self.terminated, self.truncated,
+                    crank=self.ca if self.crank else None)
         wp.launch(gcmd.after_step, self.nworld, [
             self.c_cmd_step, self.terminated, self.truncated, self.step_i, self.psi,
             self.track_sum, self.track_n, self.next_resample, self.diff, self.v_cmd_w,
@@ -262,7 +321,8 @@ class GpuGeneralEnv:
         wp.launch(_episode_stats, self.nworld, [
             self.done, self.terminated, self.reward, self.step_i, self.track_sum,
             self.track_n, self.diff, self.ep_ret, self.ep_end, self.last_ret,
-            self.last_len, self.last_track, self.last_fell, self.last_diff],
+            self.last_len, self.last_track, self.last_fell, self.last_diff,
+            int(self.crank), self.ca.falls],
             device=self.device)
         if self.shared_k > 0:   # after the stats: last_diff is the ENDED episode's
             wp.launch(_take_shared, self.nworld, [self.done, self.diff_shared, self.diff,
@@ -279,7 +339,10 @@ def _episode_stats(done: wp.array(dtype=int), term: wp.array(dtype=int),
                    diff: wp.array(dtype=float), ep_ret: wp.array(dtype=float),
                    ep_end: wp.array(dtype=int), last_ret: wp.array(dtype=float),
                    last_len: wp.array(dtype=int), last_track: wp.array(dtype=float),
-                   last_fell: wp.array(dtype=int), last_diff: wp.array(dtype=float)):
+                   last_fell: wp.array(dtype=int), last_diff: wp.array(dtype=float),
+                   crank: int, falls: wp.array(dtype=int)):
+    """With the crank a fall does not end the episode: last_fell is then
+    whether it fell at all (GeneralEnv's info["fell"])."""
     w = wp.tid()
     r = ep_ret[w] + reward[w]
     ep_end[w] = done[w]
@@ -288,6 +351,10 @@ def _episode_stats(done: wp.array(dtype=int), term: wp.array(dtype=int),
         last_len[w] = step[w]
         last_track[w] = track_sum[w] / float(wp.max(1, track_n[w]))
         last_fell[w] = term[w]
+        if crank == 1:
+            last_fell[w] = 0
+            if falls[w] > 0:
+                last_fell[w] = 1
         last_diff[w] = diff[w]
         r = 0.0
     ep_ret[w] = r

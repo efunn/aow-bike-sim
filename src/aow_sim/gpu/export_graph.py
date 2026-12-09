@@ -10,7 +10,8 @@ its exec steps all N worlds, the state living on in the loaded buffers.
 
 Bound buffers, reachable by name from C (`wp_apic_get_param_ptr`):
 
-  act_in      (N, 3) float32  in: the action, normalized [-1, 1] (clipped inside)
+  act_in      (N, 3) float32  in: the action, normalized [-1, 1] (clipped inside);
+              (N, 4) with the crank (env.act_dim)
   obs         (N, 17) float32 out: the observation (general_spec, v3 layout;
               20 wide with obs_style: the style bit, sin/cos wheel error)
   reward      (N,) float32
@@ -65,7 +66,7 @@ def export(config: str, nworld: int, out: str, seed: int = 0, device=None,
     env = GpuGeneralEnv(config, nworld=nworld, seed=seed, device=device,
                         shared_curriculum_envs=curriculum_envs,
                         curriculum_lead=curriculum_lead if curriculum_envs > 0 else 0.0)
-    act_in = wp.zeros((nworld, 3), dtype=float, device=device)
+    act_in = wp.zeros((nworld, env.act_dim), dtype=float, device=device)
     # reuse_scratch: every MJWarp call in the step shares ONE set of working
     # memory (scratch.py) -- the APIC capture otherwise keeps all ~50 calls'
     # own, 0.72 MB a world (12.3 GB at 16k worlds, measured on an A40). The
@@ -89,7 +90,7 @@ def export(config: str, nworld: int, out: str, seed: int = 0, device=None,
     bufs = {k: {"dtype": a.dtype.__name__, "shape": list(a.shape)}
             for k, a in {"act_in": act_in, **outs}.items()}
     meta = {
-        "nworld": nworld, "obs_dim": int(env.obs.shape[1]), "act_dim": 3,
+        "nworld": nworld, "obs_dim": int(env.obs.shape[1]), "act_dim": int(env.act_dim),
         "config": config, "config_sha256": hashlib.sha256(Path(config).read_bytes()).hexdigest(),
         "seed": seed, "device": str(wp.get_device(device)),
         "substeps": env.substeps, "ctrl_dt": env.cpu.ctrl_dt,
