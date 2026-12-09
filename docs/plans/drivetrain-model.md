@@ -337,6 +337,14 @@ multi-seed check if training time ever makes it matter.
    measured masses. D5 (a disc of known inertia, re-run a coast or chirp) gives
    it with no lever arm; randomising servo strength in training covers it too.
    Present Load cannot help: it is computed from PWM and speed.
+   **The curve's shape too (12-09).** ROBOTIS's performance graph, traced
+   (`analysis/servo/perf_graph_fit.py`) and never used, has the output at
+   0.69 / 0.59 / 0.46 / 0.29 N m at 20 / 40 / 60 / 80 rpm against the line's
+   1.30 / 1.00 / 0.69 / 0.39, meeting it near 100 rpm, and stops at 0.74 N m
+   (8 rpm); its voltage is not stated. It cannot go in alone: the rotor
+   inertia, the Coulomb friction and the detent above were fitted in duty x
+   1.6 N m, so swapping the motor law means refitting them on the same
+   captures (`drivetrain_fit.py`), or the bench replay stops matching.
 4. **Quasi-static diff torque ramp** (PWM mode, up and down): the detent's true
    shape and hysteresis.
 5. **The P 100 small-amplitude gap** above, before trusting factory-gain rows
