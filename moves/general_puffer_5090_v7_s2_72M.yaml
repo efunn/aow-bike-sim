@@ -1,0 +1,208 @@
+name: general_puffer_5090_v7_s2_72M
+type: rl
+kind: general
+policy_file: general_puffer_5090_v7_s2_72M.npz
+params_digest: 288da945fa04139e
+plant_digest: 9f831c1781376313
+control_rate_hz: 50
+v_max: 1.2
+v_lat_frac: 0.0
+vel_window_s: 0.0
+obs_zero_lat: false
+obs_odometry: true
+odometry_encoder: counts
+steer_rate_encoder: counts
+ahrs_level: tm151_filter
+ahrs_tau_s: 2.0
+ahrs_channels: both
+drivetrain_model:
+  update_every: 1
+  servo:
+    enabled: true
+    velocity_p_gain: 100
+    velocity_i_gain: 1920
+    kp_per_unit: 0.0004
+    ki_per_unit: 0.00145
+    command_delay_s: 0.004
+    measurement_delay_s: 0.004
+    velocity_filter_s: 0.012
+    velocity_limit_rad_s: 11.03
+    rotor_inertia: 0.0022
+    coulomb_friction: 0.15
+    friction_stick_stiffness: 250.0
+    friction_stick_damping: 0.2
+  detent:
+    enabled: true
+    period_deg: 7.5
+    width_deg: 1000.0
+    friction: 0.12
+    phase_deg: 0.0
+    stick_stiffness: 1000.0
+    stick_damping: 1.0
+    hill_nm: 0.12
+    hill_shape: sawtooth
+    kinetic_fraction: 0.15
+  roller_slop:
+    enabled: true
+    half_play_deg: 7.8
+    centring_stiffness: 0.01
+    damping: 5.0e-05
+    wall_timeconst_s: 0.001
+wheel_play:
+  front_axle:
+    travel_mm: 0.33
+    centring_stiffness: 4.0
+    wall_timeconst_s: 0.002
+  headset:
+    travel_mm: 0.5
+    centring_stiffness: 4.0
+    wall_timeconst_s: 0.002
+  rear_axle:
+    travel_mm: 2.5
+    centring_stiffness: 4.0
+    wall_timeconst_s: 0.002
+floor: null
+obs_pitch: true
+obs_wings: false
+act_wings: false
+obs_swing: true
+act_swing: true
+wing_max_deg: 129.0
+obs_style: false
+obs_detent: true
+obs_prev_swing: true
+swing_linkage: true
+righting_module: v2
+righting_rigid: false
+ball_prob: 0.0
+swing_tip_mass_kg: 0.0
+wing_touch_fails: false
+crank:
+  rate: true
+  center_deg: 110.0
+  over_deg: 25.0
+  clear_deg: 1.0
+  lead_deg: 40.0
+  ease_from_deg: 10.0
+  lead_end_deg: 40.0
+  lift_end_deg: 8.0
+  current: 785
+  overload:
+    floor_a: 0.413
+    charge_as: 0.645
+    cool_s: 0.5
+fall_continues: true
+obs_layout:
+- roll
+- roll_rate
+- yaw_rate
+- sin2steer
+- cos2steer
+- steer_rate
+- v_lon
+- v_lat
+- v_cmd_lon
+- v_cmd_lat
+- sin_psi_err
+- cos_psi_err
+- prev_steer_rate
+- prev_hub
+- prev_diff
+- pitch
+- pitch_rate
+- swing_angle
+- swing_rate
+- sin_detent
+- cos_detent
+- diff_rate
+- prev_swing
+- swing_lead
+action_space: full
+trained:
+  algo: PufferLib 5.0 PPO (ea7f989), Muon
+  timesteps: 0
+  arch: Linear(24,128) -> MinGRU(128) -> Linear(128,4), no biases
+  precision: bf16 (fp32 master weights)
+  logstd:
+  - -1.2461
+  - -1.2565
+  - -0.7577
+  - -1.2694
+  unsaved_weights: 4
+  graph:
+    nworld: 4096
+    config: config/rl/rl_general_v7.yaml
+    config_sha256: 01e6f40baf4f62c3b3e827afde9e5339462c8d243e61c8ccdd8f1d2e23a1b64c
+    seed: 1
+    curriculum:
+      shared: true
+      envs: 32
+      lead: 0.1
+  exported_from: analysis/gpu/phase3/results_5090_v7/seed_2/puffer_checkpoints/aow_bike/1796806138778/0000000072089600.bin
+  metrics:
+    survive_rate: 0.95
+    wing_touch_rate: 0.0
+    track: 0.74
+    track_geo: 0.73
+    vel_err: 0.173
+    head_err_deg: 3.9
+    n_eval: 20
+    drift_m: 0.091
+    drift_lon: -0.086
+    drift_lat: 0.031
+    drift_bearing_deg: 160.0
+    drift_max: 0.091
+    drift_sd: 0.023
+    steer_rest_deg: 3.6
+    speed_ratio_fwd: 0.924
+    speed_ratio_rev: 1.349
+    crab_ratio_left: 0.218
+    crab_ratio_right: 0.266
+    crab_head_err: 5.3
+    crab_osc: 0.0
+    wing_deg: 106.8
+    wing_duty: 0.994
+    turn_asym: 0.186
+    by_family:
+      hold:
+        n: 1
+        survive_rate: 1.0
+        head_err_tail: 3.9
+        vel_err_med: 0.06
+        drift_m: 0.091
+        drift_overshoot: 0.0
+      spin:
+        n: 2
+        survive_rate: 1.0
+        t_head_s: 0.8
+        t_head_n: 2
+        head_err_tail: 4.6
+        vel_err_med: 0.115
+      cruise:
+        n: 9
+        survive_rate: 1.0
+        t_head_s: 0.62
+        t_head_n: 6
+        head_err_tail: 7.1
+        vel_err_med: 0.168
+      crab:
+        n: 2
+        survive_rate: 0.5
+        head_err_tail: 24.3
+        vel_err_med: 0.39
+      turn_big:
+        n: 6
+        survive_rate: 1.0
+        t_head_s: 1.48
+        t_head_n: 6
+        head_err_tail: 4.6
+        vel_err_med: 0.14
+    getup_rate: 0.889
+    getup_stay: 0.889
+    getup_falls_again: 0.0
+    getup_overload: 0.0
+    getup_s: 1.42
+    getup_n: 18
+    getup_stuck: 0.667
+    getup_rate_right: 0.778
+    getup_rate_left: 1.0

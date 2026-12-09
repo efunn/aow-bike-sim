@@ -1,0 +1,32 @@
+up within 10 s, of 4 wheel angles each
+policy                           command   nose up L  nose up R  past 90 L  past 90 R
+general_rl_rate3                 hold          4/4        4/4        4/4        4/4  
+general_rl_rate3                 turn +90      4/4        0/4        4/4        0/4  
+general_rl_rate3                 turn -90      4/4        4/4        2/4        4/4  
+general_rl_rate3                 turn 180      4/4        0/4        4/4        4/4  
+general_rl_rate3                 fwd 0.4       4/4        4/4        4/4        4/4  
+general_rl_rate3                 back 0.4      4/4        4/4        4/4        4/4  
+general_puffer_5090_v7_s1_80M    hold          2/4        4/4        2/4        4/4  
+general_puffer_5090_v7_s1_80M    turn +90      4/4        4/4        0/4        0/4  
+general_puffer_5090_v7_s1_80M    turn -90      2/4        4/4        3/4        4/4  
+general_puffer_5090_v7_s1_80M    turn 180      2/4        4/4        2/4        0/4  
+general_puffer_5090_v7_s1_80M    fwd 0.4       2/4        4/4        0/4        4/4  
+general_puffer_5090_v7_s1_80M    back 0.4      2/4        4/4        1/4        4/4  
+general_puffer_5090_v7_s2_80M    hold          4/4        4/4        4/4        0/4  
+general_puffer_5090_v7_s2_80M    turn +90      4/4        4/4        4/4        0/4  
+general_puffer_5090_v7_s2_80M    turn -90      1/4        3/4        0/4        0/4  
+general_puffer_5090_v7_s2_80M    turn 180      4/4        3/4        4/4        0/4  
+general_puffer_5090_v7_s2_80M    fwd 0.4       4/4        4/4        4/4        0/4  
+general_puffer_5090_v7_s2_80M    back 0.4      4/4        4/4        4/4        0/4  
+general_puffer_5090_v7_s3_80M    hold          4/4        4/4        4/4        4/4  
+general_puffer_5090_v7_s3_80M    turn +90      4/4        4/4        4/4        0/4  
+general_puffer_5090_v7_s3_80M    turn -90      4/4        4/4        4/4        4/4  
+general_puffer_5090_v7_s3_80M    turn 180      4/4        4/4        4/4        0/4  
+general_puffer_5090_v7_s3_80M    fwd 0.4       4/4        4/4        4/4        4/4  
+general_puffer_5090_v7_s3_80M    back 0.4      4/4        4/4        4/4        4/4  
+general_puffer_5090_v7_s4_80M    hold          0/4        4/4        4/4        4/4  
+general_puffer_5090_v7_s4_80M    turn +90      0/4        4/4        4/4        0/4  
+general_puffer_5090_v7_s4_80M    turn -90      0/4        4/4        4/4        4/4  
+general_puffer_5090_v7_s4_80M    turn 180      0/4        4/4        0/4        0/4  
+general_puffer_5090_v7_s4_80M    fwd 0.4       0/4        4/4        4/4        4/4  
+general_puffer_5090_v7_s4_80M    back 0.4      0/4        4/4        4/4        4/4  

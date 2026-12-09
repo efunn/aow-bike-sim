@@ -1,0 +1,7 @@
+15:seed = 44
+22:load_model_path = 'None'
+26:total_agents = 4096
+31:graph = /root/aow/graphs/aow_bike_4096_s3
+42:total_timesteps = 80_000_000
+54:learning_rate = 0.005
+61:horizon = 64

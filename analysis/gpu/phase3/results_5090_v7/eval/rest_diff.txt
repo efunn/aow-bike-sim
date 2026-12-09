@@ -1,0 +1,10 @@
+general_rl_rate2                 rand 0  |diff|   2.6 rad/s  std   3.3
+general_rl_rate2                 rand 1  |diff|   2.4 rad/s  std   3.1
+general_rl_rate3                 rand 0  |diff|   2.7 rad/s  std   3.2
+general_rl_rate3                 rand 1  |diff|   2.4 rad/s  std   3.0
+general_puffer_5090_v7_s1_80M    rand 0  |diff|   5.7 rad/s  std   6.9
+general_puffer_5090_v7_s1_80M    rand 1  |diff|   5.5 rad/s  std   6.7
+general_puffer_5090_v7_s2_80M    rand 0  |diff|  26.2 rad/s  std  28.5
+general_puffer_5090_v7_s2_80M    rand 1  |diff|  24.6 rad/s  std  27.3
+general_puffer_5090_v7_s4_80M    rand 0  |diff|   3.1 rad/s  std   3.8
+general_puffer_5090_v7_s4_80M    rand 1  |diff|   3.2 rad/s  std   3.8

@@ -1511,6 +1511,47 @@ ends 0.12-0.18 m out (v4 0.07-0.09). What the training changed against v5 s1: th
 own bouncy contacts, mu 0.36-0.68 (v5 s1 0.72-1.08), the axle drag; the
 play is v5's. Not separated; one warm-start fine-tune per change would.
 
+**v7, the crank from scratch (2026-12-09).** `rl_general_v7.yaml` (rate3's
+recipe, scrape off) on seeds 1-3, `_noplay` on seed 4, 80M each. One secure
+5090 (EU-RO-1, $1.39/h, driver CUDA 13.2; Warp 1.20.0, mujoco-warp 3.10.0.3)
+for everything: a 150 s smoke run, the benchmarks below, then the run, with
+no new pod between. ~2.1 h of pod, ~$2.90 (creation to the end of training
+plus the pull; not read off the bill). All four reached 80M: s4 in 85
+min, s1-s3 in 92-93; 17.2-17.4k steps/s a seed under MPS, 69k in all. From
+65M on the watch table flagged KL HIGH on every seed; not looked into.
+Converted `general_puffer_5090_v7_s{1..4}_{52,72,80}M`. Judged in C:
+`wings-in-the-policy.md`, the v7 section; logs in `results_5090_v7/eval/`.
+
+Benchmarks first (`results_5090_v7_perf/`, `perf_v7.sh`; graph-policy
+steps/s, 15 s each, then 120 s training):
+
+| | 4096 worlds | 16384 | train, 1 seed | train, 4 seeds MPS |
+|---|---|---|---|---|
+| Jacobian AUTO (dense here) | 42.6k | 58.5k | 42.2k | 69.2k (17.2-17.4k each) |
+| SPARSE | 43.3k | 65.3k | 42.6k | 71.4k (17.8-18.0k each) |
+
+Four seeds take 2.4x one seed's wall time (MPS is worth 1.64x).
+`check_sparse.py` (4096 worlds, 50 steps, one seed): sparse departs from
+AUTO by what AUTO departs from itself (float atomics), qpos medians 2.1e-7
+against 1.9e-7, reward per step -0.8499 / -0.8498 / -0.8494. So SPARSE is
+equivalent and worth 1-12 %; the run kept AUTO so v7 compares with v6.
+`GpuGeneralEnv(jacobian=)` or `AOW_GPU_JACOBIAN` selects it; the C start pool
+is built under AUTO either way.
+
+**Why v7 steps faster than v6** (69.2k against ~62k, both four seeds on a
+5090): the plant's 0.5 ms step (12-07, was 0.4) is 40 substeps a policy
+step against 50. Per substep v7 is ~11 % slower (2.77M against 3.10M
+substeps/s: the crank's servo kernel, its linkage and the blades'
+contacts, not split). Net 1.25 x 0.89 = 1.12x, as measured. Warp 1.19 ->
+1.20 sits inside the 11 %, not isolated. There is no one-seed v6 number on
+a 5090 to compare the 42k with.
+
+**The GPU env and C agree on what v7 does** (`analysis/policy/crank_eval/diff_gpu_vs_c.py`,
+CPU Warp): v7 pins its differential when driving (the v7 section of
+`wings-in-the-policy.md`), and at 0.9 m/s GpuGeneralEnv gives the same
+speed (0.88-0.91 own, 1.21-1.40 with the differential forced to 0) and
+reward per step (2.2-2.8, 0.55-1.6) as GeneralEnv in C. Not a port gap.
+
 **Warm start / fine-tune (built 2026-11-02, NOT used for a run yet).**
 Upstream PufferLib reads `load_model_path` in eval and match only; `train`
 always starts from the seeded init. `puffer_aow.patch` loads it in

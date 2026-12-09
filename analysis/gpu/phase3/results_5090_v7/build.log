@@ -1,0 +1,8 @@
+Compiling ocean/aow_bike/aow_bike.cu -> puffer...
+Built: ./puffer
+built /root/puffer/puffer for aow_bike (4096 worlds, obs 24, graph /root/aow/graphs/aow_bike_4096_s1)
+15:seed = 42 22:load_model_path = 'None' 26:total_agents = 4096 31:graph = /root/aow/graphs/aow_bike_4096_s1 42:total_timesteps = 80_000_000 54:learning_rate = 0.005 61:horizon = 64 
+15:seed = 43 22:load_model_path = 'None' 26:total_agents = 4096 31:graph = /root/aow/graphs/aow_bike_4096_s2 42:total_timesteps = 80_000_000 54:learning_rate = 0.005 61:horizon = 64 
+15:seed = 44 22:load_model_path = 'None' 26:total_agents = 4096 31:graph = /root/aow/graphs/aow_bike_4096_s3 42:total_timesteps = 80_000_000 54:learning_rate = 0.005 61:horizon = 64 
+15:seed = 45 22:load_model_path = 'None' 26:total_agents = 4096 31:graph = /root/aow/graphs/aow_bike_4096_s4 42:total_timesteps = 80_000_000 54:learning_rate = 0.005 61:horizon = 64 
+MPS on

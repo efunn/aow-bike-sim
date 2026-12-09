@@ -1,0 +1,44 @@
+261208-224458_run general_rl_rate3
+  rest 200 s: command slow 11.4 / >2 Hz 4.7 rad/s; measured slow 1.6 / >2 Hz 0.9; longest stretch 29.1 s: yaw rate rms 37 deg/s, peak 1.2 Hz, command peak 1.5 Hz, phase +94 deg
+  pitch: 7 stretches past 6 deg in 301 s engaged
+    t  142.5  0.11 s  -7.2 deg  yaw turned -5 deg  roll +26
+    t  195.5  4.40 s  -58.0 deg  yaw turned -30 deg  roll -6
+    t  200.0  0.38 s  -54.4 deg  yaw turned -20 deg  roll +39
+    t  200.7  0.51 s  -44.9 deg  yaw turned +12 deg  roll +33
+    t  209.8  0.35 s  -47.0 deg  yaw turned -19 deg  roll -23
+    t  213.7  0.36 s  -34.9 deg  yaw turned -29 deg  roll +19
+    t  241.9  1.34 s  -42.1 deg  yaw turned +17 deg  roll +21
+261208-225151_run general_rl_rate2
+  rest 38 s: command slow 3.4 / >2 Hz 3.5 rad/s; measured slow 2.1 / >2 Hz 0.5; longest stretch 7.3 s: yaw rate rms 4 deg/s, peak 3.4 Hz, command peak 2.5 Hz, phase +166 deg
+  pitch: 0 stretches past 6 deg in 45 s engaged
+261209-160413_run general_puffer_5090_v7_s1_80M
+  rest 12 s: command slow 20.1 / >2 Hz 24.8 rad/s; measured slow 2.4 / >2 Hz 1.5; longest stretch 6.4 s: yaw rate rms 89 deg/s, peak 4.9 Hz, command peak 4.9 Hz, phase +125 deg
+  pitch: 0 stretches past 6 deg in 18 s engaged
+261209-160209_run general_puffer_5090_v7_s2_80M
+  rest 18 s: command slow 16.9 / >2 Hz 28.6 rad/s; measured slow 3.5 / >2 Hz 1.7; longest stretch 6.7 s: yaw rate rms 99 deg/s, peak 4.7 Hz, command peak 4.7 Hz, phase +125 deg
+  pitch: 1 stretches past 6 deg in 31 s engaged
+    t   30.5  0.40 s  -15.1 deg  yaw turned +22 deg  roll -35
+261209-160344_run general_puffer_5090_v7_s3_80M
+  rest 7 s: command slow 20.8 / >2 Hz 24.9 rad/s; measured slow 3.9 / >2 Hz 2.1; longest stretch 2.8 s: yaw rate rms 112 deg/s, peak 4.4 Hz, command peak 4.4 Hz, phase +120 deg
+  pitch: 0 stretches past 6 deg in 15 s engaged
+261209-160443_run general_puffer_5090_v7_s4_80M
+  rest 5 s: command slow 14.4 / >2 Hz 27.0 rad/s; measured slow 3.8 / >2 Hz 1.8; longest stretch 1.6 s: yaw rate rms 69 deg/s, peak 4.9 Hz, command peak 5.6 Hz, phase +134 deg
+  pitch: 0 stretches past 6 deg in 16 s engaged
+261209-161434_run general_puffer_5090_v7_s1_80M --zero-diff
+  rest 44 s: command slow 0.0 / >2 Hz 0.0 rad/s; measured slow 3.3 / >2 Hz 1.4; longest stretch 4.7 s: yaw rate rms 28 deg/s, peak 1.3 Hz, command peak 0.0 Hz, phase +0 deg
+  pitch: 0 stretches past 6 deg in 71 s engaged
+261209-161608_run general_puffer_5090_v7_s2_80M --zero-diff
+  rest 55 s: command slow 0.0 / >2 Hz 0.0 rad/s; measured slow 5.2 / >2 Hz 1.5; longest stretch 5.4 s: yaw rate rms 9 deg/s, peak 2.6 Hz, command peak 0.0 Hz, phase -180 deg
+  pitch: 0 stretches past 6 deg in 89 s engaged
+261209-161817_run general_puffer_5090_v7_s3_80M --zero-diff
+  rest 43 s: command slow 0.0 / >2 Hz 0.0 rad/s; measured slow 4.4 / >2 Hz 2.0; longest stretch 6.3 s: yaw rate rms 41 deg/s, peak 1.3 Hz, command peak 0.0 Hz, phase -0 deg
+  pitch: 0 stretches past 6 deg in 71 s engaged
+261209-161942_run general_puffer_5090_v7_s4_80M --zero-diff
+  rest 85 s: command slow 0.0 / >2 Hz 0.0 rad/s; measured slow 4.7 / >2 Hz 2.7; longest stretch 18.3 s: yaw rate rms 27 deg/s, peak 1.0 Hz, command peak 0.0 Hz, phase +180 deg
+  pitch: 3 stretches past 6 deg in 164 s engaged
+    t   40.2  0.10 s  -7.3 deg  yaw turned +29 deg  roll -17
+    t   80.5  0.19 s  -9.7 deg  yaw turned +47 deg  roll -15
+    t  104.5  0.12 s  -8.2 deg  yaw turned -1 deg  roll +38
+261209-162242_run general_puffer_5090_v7_s3_80M --zero-diff
+  rest 28 s: command slow 0.0 / >2 Hz 0.0 rad/s; measured slow 4.8 / >2 Hz 2.7; longest stretch 2.1 s: yaw rate rms 68 deg/s, peak 1.9 Hz, command peak 0.0 Hz, phase -180 deg
+  pitch: 0 stretches past 6 deg in 58 s engaged

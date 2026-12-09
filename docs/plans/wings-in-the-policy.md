@@ -778,9 +778,13 @@ policy stops slapping.
 3. The GPU port: the kernels (the table above), each with its check. Waits for a
    policy that does not slap.
 4. Pick the sim's grip and contact ("The sim first?").
-5. The full command mix as `rl_general_v7.yaml`, then a pod through
-   `scripts/gpu.sh`, four seeds. v6 was 80M steps x 4 on a 5090: 90 min, ~$1.90.
-6. Judge with `per_command.py` against v4 and v6, and the get-ups on their own.
+5. ~~The full command mix as `rl_general_v7.yaml`, then a pod through
+   `scripts/gpu.sh`, four seeds.~~ Done 12-09: 80M x 4 on a 5090, 85-93 min.
+6. ~~Judge it~~ (12-09, the v7 section below). Not with `per_command.py`: it
+   scores from upright and counts a lean onto a blade as a fall, so every crank
+   policy, rate3 included, "falls" 20 / 20. `standstill.py` and `chatter.py` fly
+   three actions and drop the crank. The crank-aware set is `crank_commands.py`
+   and `analysis/policy/crank_eval/`.
 7. ~~The bike: `run_bike` gives the crank to the policy.~~ Done and flown 12-07.
 
 ### `general_rl_rate3` (12-08, 4M on from `general_rl_rate2`'s 9.5M)
@@ -826,6 +830,76 @@ across (user's read, and the numbers fit). The sim hardly does it (standing 90s 
 10 deg of straight before it let go in 5, up 0.5-0.7 s later; once it turned the wheel 506
 deg in 3.6 s without letting go and was cut; two more were cut. It still straightens the
 wheel first, now from 90 deg as well.
+
+### `general_puffer_5090_v7_s{1..4}` (12-09, 80M from scratch on a pod)
+
+rate3's recipe from scratch, `w_scrape` 0; s4 without the wheel play (`_noplay`). The
+run: `gpu-training.md`, v7. Judged in C at 80M against `general_rl_rate3`; every
+script is in `analysis/policy/crank_eval/` (shared env: `judge2.mk`, the
+`rl_general_rate2.yaml` eval settings), every log in
+`analysis/gpu/phase3/results_5090_v7/eval/`.
+
+| | heading err, grid [deg] | vel err | reverse / cmd | falls, 24 x 60 s | stuck starts | stuck x 6 commands |
+|---|---|---|---|---|---|---|
+| rate3 | 51.3 | **0.10** | 1.08 | 13 | 32 / 32 | 82 / 96 |
+| s1 | 12.9 | 0.17 | 1.39 | 8 | 24 / 32 | 62 / 96 |
+| s2 | **4.4** | 0.18 | 1.33 | **2** | 24 / 32 | 63 / 96 |
+| s3 | 16.5 | 0.20 | 1.40 | 6 | **32 / 32** | **88 / 96** |
+| s4 | 27.6 | 0.18 | 1.42 | 10 | 24 / 32 | 60 / 96 |
+
+Grid with randomization on (`judge2.py`; off reads the same); stuck starts
+`pool16.py`, up within 10 s; commands `stuck_cmd.py` (hold, turn +-90 / 180, 0.4 m/s
+fwd / back). v7 does the standing 180s rate3 never did (rate3's 51 deg is mostly those)
+and ends 35-40 of `crank_commands.py`'s 40 flights within 20 deg (rate3 29). Get-ups from
+lying and stalled lifts are as good or better (`getup7.py`: 24 / 24 at strength 1.0
+and 1.2, 19 / 24 at 0.8 like rate3, a stalled lift at 0.7 24 / 24 against 22, over the
+top 0-2 times against 1-3). Stuck, s1, s2 and s4 each have a start they never leave
+under any command (s4 nose up on the left, s2 past 90 on the right); "turn +90"
+from a right-blade stuck start fails for every policy, rate3 too. It scrapes about
+twice as much and leans 1.5-2.5 deg more (no `w_scrape`).
+
+**It never drives faster than ~0.9 m/s**: at 1.2 m/s every seed holds the drive
+action at its rail and **pins the differential** at +-1 (rate3: 0.95 and 0.07). One
+shaft runs at ~28 rad/s and the other ~8, against 27 / 27 with the differential at 0
+(1.39 m/s). What we know of it:
+
+| | measured | script |
+|---|---|---|
+| when | from 0.6 m/s up; near 0 on a hold, in the mean | `diff_by_side.py` |
+| sign | -sign(steer) x sign(v) in 90-100 % of states, all four (rate3 62 %); roll: 0-40 %. The rear goes sideways with the steered front: a crab, both ends ~0.1 m/s sideways, no yaw | `diff_vs_steer.py`, `contact_yaw.py` |
+| inputs | its own last command (`prev_diff`) first, then `v_cmd_lon`; zero `prev_diff` and 91-99 % of pinned states leave the rail. s1, s3 also read the crank angle | `diff_inputs.py` |
+| when learned | 13-20M, as each seed first drives; never trained out | `diff_over_training.py` |
+| what prices it | `w_power` is torque^2 and spinning slipping rollers takes little torque: s4 pays 4 % more (0.134 against 0.129 a step, at the same speed), s1 0.2 a step. What it costs is shaft SPEED, which nothing prices; `w_smooth` sees a constant | a one-off check, not kept as a script |
+| the port | GpuGeneralEnv and C give the same speed and reward, own and forced to 0 | `diff_gpu_vs_c.py` |
+| without it | forward the steer centres and heading holds as well or better; in reverse heading worsens in 7 of 8 runs (also off-distribution: `prev_diff` reads 0) | `diff_zero.py` |
+
+In the sim the rollers spin ~25 rad/s with it pinned, yet the rear's sideways force
+hardly changes (-0.014 against -0.015 W): the slipping roller delivers far less than
+mu N. `impratio` is already 10 and is not it (`rest_grip.py`). Not explained.
+
+With the differential forced to 0 over 60 s drives (`judge2.py`, `ZERO_DIFF=1`): forward
+speed overshoots by 22-33 % (the drive command was learned against the pin), 22-71
+falls in 24 drives against 2-10, track 0.49-0.56; it gets up from most (14-21 of 24
+end up). Best: s4 52M (22 falls, heading 44 deg), s3 80M (heading 10.8, 71 falls).
+
+**Ridden 12-09** (runs 261209-160209 to -162242; `bike_rest.py`). With the
+differential: all four **shake in yaw at rest**, 69-112 deg/s rms at 4.4-4.9 Hz,
+the differential command at the same frequency (25-29 rad/s rms above 2 Hz,
+against rate3's 5, which did not shake: 37 deg/s at 1.2 Hz). Driving, the
+pin cuts the loop and it is fine (user). The sim has the same loop smaller (at
+rest s2 39-47 deg/s, s1 on its right blade 20, 2-4 Hz; s4 and rate3 ~2-3), so the
+bike's loop has more gain or less lag; the drive servos' response, the gyro's
+timing and the detent model are the candidates, unchecked. The obs are not in the
+record. Also untested: v7 trained with SmoothPPO's temporal term off (rate3 had it).
+**With `--zero-diff`** (`run_bike`, teleop: Home) the command is 0 and the yaw at
+rest drops to 9-41 deg/s at 1-2.6 Hz. "Surprisingly good" (user): s1 serviceable;
+s2 does not like to turn; s3 pretty good, but takes snap turns in reverse; s4 drives
+forward into turns and does short wheelie turns (`bike_rest.py`: nose up 7-10 deg
+for 0.1-0.2 s, 30-47 deg of yaw at 250-290 deg/s, twice in 164 s, on the left
+blade). They fall now and then, often into a wall, and get up; one cut, in a corner.
+
+Picks (user's three, 12-09): get-ups `s3_80M`; driving with the differential
+`s2_80M`; without it `s3_80M`, or `s4_52M` if it falls too much.
 
 
 ## Scrape: for later (user, 12-09)

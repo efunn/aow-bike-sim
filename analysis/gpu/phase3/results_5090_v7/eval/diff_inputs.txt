@@ -1,0 +1,44 @@
+
+general_puffer_5090_v7_s1_80M: 7000 states, |diff| mean 0.55, at rail 0.35
+    prev_diff       sens 0.285   corr +0.93
+    v_cmd_lon       sens 0.176   corr -0.19
+    swing_angle     sens 0.125   corr +0.39
+    roll            sens 0.103   corr +0.27
+    sin_psi_err     sens 0.095   corr -0.45
+    v_lon           sens 0.069   corr -0.24
+    yaw_rate        sens 0.066   corr +0.00
+    diff_rate       sens 0.049   corr +0.92
+    latch: pinned states 539, prev_diff -> 0 leaves |diff| 0.39 (own 1.00); still >0.95 in 0.08
+
+general_puffer_5090_v7_s2_80M: 7000 states, |diff| mean 0.80, at rail 0.58
+    prev_diff       sens 0.389   corr +0.97
+    v_cmd_lon       sens 0.123   corr +0.56
+    yaw_rate        sens 0.110   corr +0.07
+    sin_psi_err     sens 0.059   corr -0.33
+    swing_angle     sens 0.058   corr -0.18
+    v_lon           sens 0.042   corr +0.53
+    swing_lead      sens 0.040   corr -0.18
+    roll_rate       sens 0.030   corr -0.13
+    latch: pinned states 870, prev_diff -> 0 leaves |diff| 0.37 (own 1.00); still >0.95 in 0.09
+
+general_puffer_5090_v7_s3_80M: 7000 states, |diff| mean 0.76, at rail 0.62
+    prev_diff       sens 0.358   corr +0.99
+    swing_angle     sens 0.095   corr +0.15
+    yaw_rate        sens 0.058   corr -0.02
+    v_cmd_lon       sens 0.057   corr -0.14
+    v_lon           sens 0.052   corr -0.21
+    sin_psi_err     sens 0.048   corr -0.15
+    diff_rate       sens 0.035   corr +0.94
+    roll            sens 0.029   corr -0.02
+    latch: pinned states 945, prev_diff -> 0 leaves |diff| 0.34 (own 1.00); still >0.95 in 0.01
+
+general_puffer_5090_v7_s4_80M: 7000 states, |diff| mean 0.57, at rail 0.50
+    prev_diff       sens 0.163   corr +0.99
+    v_cmd_lon       sens 0.076   corr -0.45
+    sin_psi_err     sens 0.070   corr +0.01
+    yaw_rate        sens 0.047   corr -0.02
+    roll            sens 0.046   corr +0.07
+    swing_angle     sens 0.039   corr -0.03
+    roll_rate       sens 0.030   corr +0.01
+    sin_detent      sens 0.021   corr +0.20
+    latch: pinned states 747, prev_diff -> 0 leaves |diff| 0.42 (own 1.00); still >0.95 in 0.03

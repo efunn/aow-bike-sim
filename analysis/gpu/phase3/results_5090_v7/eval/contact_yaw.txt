@@ -1,0 +1,45 @@
+general_puffer_5090_v7_s4_80M own     speed 0.90 m/s  steer +7.5 deg  reward/step +2.792
+    front   along -0.034 W  across +0.010 W  normal 0.365 W  yaw moment +13.8 + torsion -15.9 mN m
+    rear    along +0.049 W  across -0.014 W  normal 0.508 W  yaw moment +8.0 + torsion -1.9 mN m
+    wing R  along -0.012 W  across -0.000 W  normal 0.124 W  yaw moment -6.5 + torsion +0.0 mN m
+    net yaw moment -2.4 mN m
+general_puffer_5090_v7_s4_80M d0      speed 1.40 m/s  steer +2.5 deg  reward/step +1.509
+    front   along -0.036 W  across +0.009 W  normal 0.391 W  yaw moment +12.3 + torsion -14.5 mN m
+    rear    along +0.040 W  across -0.010 W  normal 0.559 W  yaw moment +5.8 + torsion +1.8 mN m
+    wing R  along -0.005 W  across +0.000 W  normal 0.048 W  yaw moment -2.7 + torsion +0.0 mN m
+    net yaw moment +2.8 mN m
+general_puffer_5090_v7_s4_80M d0 hub  speed 0.86 m/s  steer -1.1 deg  reward/step +2.834
+    front   along -0.034 W  across +0.012 W  normal 0.365 W  yaw moment +16.3 + torsion -17.8 mN m
+    rear    along +0.048 W  across -0.015 W  normal 0.489 W  yaw moment +8.3 + torsion -0.8 mN m
+    wing R  along -0.015 W  across +0.002 W  normal 0.154 W  yaw moment -8.5 + torsion +0.1 mN m
+    net yaw moment -2.5 mN m
+general_puffer_5090_v7_s1_80M own     speed 0.88 m/s  steer -6.1 deg  reward/step +2.450
+    front   along -0.038 W  across +0.016 W  normal 0.384 W  yaw moment +22.5 + torsion -16.2 mN m
+    rear    along +0.050 W  across -0.018 W  normal 0.459 W  yaw moment +8.9 + torsion -3.5 mN m
+    wing R  along -0.015 W  across +0.003 W  normal 0.157 W  yaw moment -8.5 + torsion +0.1 mN m
+    net yaw moment +3.2 mN m
+general_puffer_5090_v7_s1_80M d0      speed 1.24 m/s  steer +4.6 deg  reward/step +0.547
+    front   along -0.034 W  across +0.006 W  normal 0.368 W  yaw moment +7.5 + torsion -4.3 mN m
+    rear    along +0.049 W  across -0.007 W  normal 0.547 W  yaw moment +4.4 + torsion -4.6 mN m
+    wing R  along -0.005 W  across +0.000 W  normal 0.046 W  yaw moment -2.7 + torsion +0.0 mN m
+    net yaw moment +0.3 mN m
+general_puffer_5090_v7_s1_80M d0 hub  speed 0.86 m/s  steer -0.1 deg  reward/step +0.761
+    front   along -0.034 W  across +0.015 W  normal 0.389 W  yaw moment +19.1 + torsion -18.5 mN m
+    rear    along +0.043 W  across -0.014 W  normal 0.535 W  yaw moment +9.4 + torsion -3.6 mN m
+    wing R  along -0.009 W  across +0.001 W  normal 0.088 W  yaw moment -5.0 + torsion +0.0 mN m
+    net yaw moment +1.4 mN m
+general_rl_rate3 own     speed 0.94 m/s  steer +0.5 deg  reward/step +2.673
+    front   along -0.036 W  across +0.012 W  normal 0.386 W  yaw moment +16.2 + torsion -18.5 mN m
+    rear    along +0.050 W  across -0.014 W  normal 0.530 W  yaw moment +7.7 + torsion -0.3 mN m
+    wing R  along -0.009 W  across +0.001 W  normal 0.093 W  yaw moment -5.1 + torsion +0.1 mN m
+    net yaw moment +0.1 mN m
+general_rl_rate3 d0      speed 0.81 m/s  steer -1.8 deg  reward/step +2.746
+    front   along -0.034 W  across +0.010 W  normal 0.367 W  yaw moment +13.3 + torsion -18.2 mN m
+    rear    along +0.042 W  across -0.013 W  normal 0.493 W  yaw moment +7.4 + torsion -1.2 mN m
+    wing R  along -0.013 W  across +0.002 W  normal 0.133 W  yaw moment -7.5 + torsion +0.1 mN m
+    net yaw moment -6.1 mN m
+general_rl_rate3 d0 hub  speed 0.86 m/s  steer -1.1 deg  reward/step +2.837
+    front   along -0.035 W  across +0.016 W  normal 0.375 W  yaw moment +21.3 + torsion -18.1 mN m
+    rear    along +0.046 W  across -0.014 W  normal 0.500 W  yaw moment +7.8 + torsion -0.7 mN m
+    wing R  along -0.012 W  across +0.001 W  normal 0.125 W  yaw moment -6.9 + torsion +0.1 mN m
+    net yaw moment +3.4 mN m

@@ -1,0 +1,39 @@
+{"step":"pip_phase3","rc":0,"wall_s":0.595141}
+{"step":"export_s1","rc":0,"wall_s":15.5557}
+Module aow_sim.gpu.rebase 8bb5b36 load on device 'cuda:0' took 0.37 ms  (cached)
+Module aow_sim.gpu.env c45b96b load on device 'cuda:0' took 0.32 ms  (cached)
+{"saved": "graphs/aow_bike_4096_s1", "nworld": 4096, "device": "cuda:0", "mb": 256.5}
+{"step":"export_s2","rc":0,"wall_s":15.2586}
+Module aow_sim.gpu.rebase 8bb5b36 load on device 'cuda:0' took 0.34 ms  (cached)
+Module aow_sim.gpu.env c45b96b load on device 'cuda:0' took 0.31 ms  (cached)
+{"saved": "graphs/aow_bike_4096_s2", "nworld": 4096, "device": "cuda:0", "mb": 256.5}
+{"step":"export_s3","rc":0,"wall_s":15.398}
+Module aow_sim.gpu.rebase 8bb5b36 load on device 'cuda:0' took 0.39 ms  (cached)
+Module aow_sim.gpu.env c45b96b load on device 'cuda:0' took 0.31 ms  (cached)
+{"saved": "graphs/aow_bike_4096_s3", "nworld": 4096, "device": "cuda:0", "mb": 256.5}
+{"step":"export_s4","rc":0,"wall_s":16.0567}
+Module aow_sim.gpu.rebase 8bb5b36 load on device 'cuda:0' took 0.38 ms  (cached)
+Module aow_sim.gpu.env c45b96b load on device 'cuda:0' took 0.32 ms  (cached)
+{"saved": "graphs/aow_bike_4096_s4", "nworld": 4096, "device": "cuda:0", "mb": 234.6}
+{"step":"build","rc":0,"wall_s":3.95658}
+Compiling ocean/aow_bike/aow_bike.cu -> puffer...
+Built: ./puffer
+built /root/puffer/puffer for aow_bike (4096 worlds, obs 24, graph /root/aow/graphs/aow_bike_4096_s1)
+{"step":"check_v3s0","rc":0,"wall_s":28.0719}
+     /root/.cache/warp/1.20.0
+moves/archive/general_rl_v3_s0.npz: obs 17 for a graph of obs 24 / act 4; flying zero actions instead
+{"stem": "graphs/aow_bike_4096_s1", "actions": "zeros", "nworld": 4096, "steps": 300, "device": "NVIDIA GeForce RTX 5090", "falls": 1672, "episode_ends": 3987, "reward_per_step": 0.6917, "ended_len_mean": 155.7, "ended_return_mean": -7.94, "ended_track_mean": 0.0, "ended_difficulty_mean": 0.0, "max_steps": 750}
+{"step":"check_random","rc":0,"wall_s":11.4003}
+   Kernel cache:
+     /root/.cache/warp/1.20.0
+{"stem": "graphs/aow_bike_4096_s1", "actions": "random", "nworld": 4096, "steps": 100, "device": "NVIDIA GeForce RTX 5090", "falls": 0, "episode_ends": 0, "reward_per_step": -1.0717, "ended_len_mean": null, "ended_return_mean": null, "ended_track_mean": null, "ended_difficulty_mean": null, "max_steps": 750}
+{"step":"check_contacts","rc":0,"wall_s":11.2624}
+  fitted (bike_params)             rear : C fall/rebound  160.4/ 80.4 deg/s, Warp  161.1/ 81.7; rebound/fall C 0.501 Warp 0.507; max |diff| 8.9 deg/s
+  shipped [0.005, 1.0] everywhere  front: C fall/rebound  139.3/ 17.4 deg/s, Warp  139.0/ 15.6; rebound/fall C 0.125 Warp 0.113; max |diff| 2.6 deg/s
+  shipped [0.005, 1.0] everywhere  rear : C fall/rebound  160.5/ 21.5 deg/s, Warp  162.0/ 20.2; rebound/fall C 0.134 Warp 0.125; max |diff| 1.6 deg/s
+MPS on
+{"step":"train_s4","rc":0,"wall_s":5084.54}
+{"step":"train_s3","rc":0,"wall_s":5526.69}
+{"step":"train_s2","rc":0,"wall_s":5580.44}
+{"step":"train_s1","rc":0,"wall_s":5581.57}
+{"step":"warp_cache","rc":0,"wall_s":2.27773}

@@ -1,0 +1,77 @@
+general_puffer_5090_v7_s1_80M C   own    start R: v_lon 0.88  reward/step +2.450  diff +0.84  steps 400
+general_puffer_5090_v7_s1_80M C   own    start L: v_lon 0.90  reward/step +2.807  diff -1.00  steps 400
+Warp 1.18.0 initialized:
+   CUDA not enabled in this build
+   Devices:
+     "cpu"      : "arm"
+   Kernel cache:
+     /Users/efun/Library/Caches/warp/1.18.0
+Module aow_sim.gpu.commands c8bdce8 load on device 'cpu' took 13.05 ms  (cached)
+Module aow_sim.gpu.reset c915540 load on device 'cpu' took 0.88 ms  (cached)
+Module aow_sim.gpu.crank 5bed577 load on device 'cpu' took 0.70 ms  (cached)
+Module mujoco_warp._src.smooth 5a7824c load on device 'cpu' took 0.94 ms  (cached)
+Module _nxn_broadphase__locals__kernel_5ea22428 e8b65c2 load on device 'cpu' took 0.56 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_d5edc697 19b530b load on device 'cpu' took 0.92 ms  (cached)
+Module _primitive_narrowphase__locals__primitive_narrowphase_c60ca8d0 7183758 load on device 'cpu' took 1.27 ms  (cached)
+Module mujoco_warp._src.constraint 90a64f5 load on device 'cpu' took 0.66 ms  (cached)
+Module _equality_connect__locals__kernel_3ba795a2 48da238 load on device 'cpu' took 0.56 ms  (cached)
+Module _equality_joint__locals__kernel_66ba6c83 f4798ab load on device 'cpu' took 0.57 ms  (cached)
+Module _equality_tendon__locals__kernel_d03f3a93 1a06fa5 load on device 'cpu' took 0.77 ms  (cached)
+Module _friction_dof__locals__kernel_eadd710f ffecde8 load on device 'cpu' took 0.30 ms  (cached)
+Module _friction_tendon__locals__kernel_8ac2823e b2e692c load on device 'cpu' took 0.24 ms  (cached)
+Module _limit_slide_hinge__locals__kernel_cbfc119c 92f4a0e load on device 'cpu' took 0.52 ms  (cached)
+Module _limit_tendon__locals__kernel_36d520cc 7010e0c load on device 'cpu' took 0.53 ms  (cached)
+Module _efc_contact_init__locals__kernel_48b1da0a f0bc1a0 load on device 'cpu' took 0.21 ms  (cached)
+Module _efc_contact_jac_dense__locals__kernel_cde1aa89 90af167 load on device 'cpu' took 0.43 ms  (cached)
+Module _efc_contact_update__locals__kernel_cf1f607c 3637bfa load on device 'cpu' took 0.23 ms  (cached)
+Module mujoco_warp._src.sensor 8b0053e load on device 'cpu' took 0.69 ms  (cached)
+Module mujoco_warp._src.history af49717 load on device 'cpu' took 0.53 ms  (cached)
+Module mujoco_warp._src.forward b904ce8 load on device 'cpu' took 0.41 ms  (cached)
+Module mujoco_warp._src.passive e5677c9 load on device 'cpu' took 0.33 ms  (cached)
+Module _qfrc_smooth__locals__kernel_8b823980 59d943b load on device 'cpu' took 0.52 ms  (cached)
+Module mujoco_warp._src.support 79faa31 load on device 'cpu' took 0.25 ms  (cached)
+Module _tile_cholesky_factorize_solve_block__locals__kernel_025eec1b fff6f21 load on device 'cpu' took 0.43 ms  (cached)
+Module _solve_init_dof__locals__kernel_1d7ecfa4 b626280 load on device 'cpu' took 0.42 ms  (cached)
+Module mujoco_warp._src.solver e441f3d load on device 'cpu' took 0.71 ms  (cached)
+Module _solve_init_jaref_kernel__locals__kernel_98a87c50 a9c8279 load on device 'cpu' took 0.60 ms  (cached)
+Module mul_m_kernel__locals___mul_m_d74bd8d9 ec4adf4 load on device 'cpu' took 0.41 ms  (cached)
+Module _update_constraint_efc__locals__kernel_4b172e8b 1b383ee load on device 'cpu' took 0.33 ms  (cached)
+Module _update_constraint_init_qfrc_constraint_dense__locals__kernel_c29c2cfc 711ed07 load on device 'cpu' took 0.37 ms  (cached)
+Module _update_gradient_zero_grad_dot__locals__kernel_93442399 d6cac50 load on device 'cpu' took 0.32 ms  (cached)
+Module _update_gradient_grad__locals__kernel_378e7517 71dbe85 load on device 'cpu' took 0.18 ms  (cached)
+Module _update_gradient_JTDAJ_dense_tiled__locals__kernel_3370a93e 10343d1 load on device 'cpu' took 0.27 ms  (cached)
+Module _update_gradient_cholesky__locals__kernel_28b4b5ea 7550117 load on device 'cpu' took 0.41 ms  (cached)
+Module _linesearch_iterative_kernel__locals__kernel_d8c09560 d66e960 load on device 'cpu' took 0.61 ms  (cached)
+Module _contact_sort__locals__contact_sort_a8cab105 bcc8331 load on device 'cpu' took 0.70 ms  (cached)
+Module aow_sim.gpu.ahrs 6108003 load on device 'cpu' took 0.55 ms  (cached)
+Module aow_sim.gpu.obs_reward 907f15e load on device 'cpu' took 0.72 ms  (cached)
+Module aow_sim.gpu.action 39948e4 load on device 'cpu' took 0.60 ms  (cached)
+Module aow_sim.gpu.drivetrain 7d6d0fb load on device 'cpu' took 0.66 ms  (cached)
+Module aow_sim.gpu.gearbox 44e34a7 load on device 'cpu' took 0.50 ms  (cached)
+Module mujoco_warp._src.derivative 65e089c load on device 'cpu' took 0.82 ms  (cached)
+Module _next_time_builder__locals___next_time_f604e0b3 324f4ea load on device 'cpu' took 0.44 ms  (cached)
+Module aow_sim.gpu.odometry c910d2a load on device 'cpu' took 2.05 ms  (cached)
+Module aow_sim.gpu.rebase d182621 load on device 'cpu' took 1.54 ms  (cached)
+Module aow_sim.gpu.env faf6b94 load on device 'cpu' took 0.80 ms  (cached)
+general_puffer_5090_v7_s1_80M GPU own    world 0: v_lon 0.88  reward/step +2.567  diff +0.86  
+general_puffer_5090_v7_s1_80M GPU own    world 1: v_lon 0.88  reward/step +2.681  diff -1.00  
+general_puffer_5090_v7_s1_80M GPU own    world 2: v_lon 0.90  reward/step +2.235  diff +0.82  
+general_puffer_5090_v7_s1_80M GPU own    world 3: v_lon 0.91  reward/step +2.288  diff +0.82  
+general_puffer_5090_v7_s1_80M C   diff 0 start R: v_lon 1.24  reward/step +0.547  diff +0.00  steps 400
+general_puffer_5090_v7_s1_80M C   diff 0 start L: v_lon 1.39  reward/step +1.549  diff +0.00  steps 400
+general_puffer_5090_v7_s1_80M GPU diff 0 world 0: v_lon 1.21  reward/step +0.603  diff +0.00  
+general_puffer_5090_v7_s1_80M GPU diff 0 world 1: v_lon 1.39  reward/step +1.557  diff +0.00  
+general_puffer_5090_v7_s1_80M GPU diff 0 world 2: v_lon 1.24  reward/step +0.667  diff +0.00  
+general_puffer_5090_v7_s1_80M GPU diff 0 world 3: v_lon 1.22  reward/step +0.548  diff +0.00  
+general_puffer_5090_v7_s4_80M C   own    start R: v_lon 0.90  reward/step +2.792  diff -1.00  steps 400
+general_puffer_5090_v7_s4_80M C   own    start L: v_lon 0.88  reward/step +2.723  diff -1.00  steps 400
+general_puffer_5090_v7_s4_80M GPU own    world 0: v_lon 0.90  reward/step +2.774  diff -1.00  
+general_puffer_5090_v7_s4_80M GPU own    world 1: v_lon 0.91  reward/step +2.757  diff -1.00  
+general_puffer_5090_v7_s4_80M GPU own    world 2: v_lon 0.90  reward/step +2.844  diff -1.00  
+general_puffer_5090_v7_s4_80M GPU own    world 3: v_lon 0.90  reward/step +2.785  diff -1.00  
+general_puffer_5090_v7_s4_80M C   diff 0 start R: v_lon 1.40  reward/step +1.509  diff +0.00  steps 400
+general_puffer_5090_v7_s4_80M C   diff 0 start L: v_lon 1.36  reward/step +1.541  diff +0.00  steps 400
+general_puffer_5090_v7_s4_80M GPU diff 0 world 0: v_lon 1.40  reward/step +1.572  diff +0.00  
+general_puffer_5090_v7_s4_80M GPU diff 0 world 1: v_lon 1.40  reward/step +1.491  diff +0.00  
+general_puffer_5090_v7_s4_80M GPU diff 0 world 2: v_lon -0.43  reward/step +1.620  diff +0.00  (ended/reset)
+general_puffer_5090_v7_s4_80M GPU diff 0 world 3: v_lon 1.40  reward/step +1.537  diff +0.00  

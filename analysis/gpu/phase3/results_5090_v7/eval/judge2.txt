@@ -1,0 +1,391 @@
+general_rl_rate3     rand=0 surv 1.000 track 0.728 geo 0.694 vel 0.095 head 54.8 drift 0.128 fwd 1.00 rev 1.08 asym 0.13 wing 111
+     (0.0, 0.0, 0.0) track 0.97 fell False
+     (0.0, 0.0, 90.0) track 0.84 fell False
+     (0.0, 0.0, 180.0) track 0.46 fell False
+     (0.8, 0.0, 0.0) track 0.95 fell False
+     (0.8, 0.0, 90.0) track 0.85 fell False
+     (0.8, 0.0, 180.0) track 0.45 fell False
+     (1.2, 0.0, 0.0) track 0.93 fell False
+     (-0.5, 0.0, 0.0) track 0.97 fell False
+     (-0.5, 0.0, 90.0) track 0.85 fell False
+     (0.0, 0.4, 0.0) track 0.48 fell False
+     (0.6, 0.0, 45.0) track 0.91 fell False
+     (0.6, 0.4, 180.0) track 0.43 fell False
+     (0.0, 0.0, 170.0) track 0.48 fell False
+     (0.0, 0.0, -170.0) track 0.48 fell False
+     (0.0, 0.0, -90.0) track 0.83 fell False
+     (0.8, 0.0, -90.0) track 0.87 fell False
+     (-0.5, 0.0, -90.0) track 0.85 fell False
+     (0.0, -0.4, 0.0) track 0.63 fell False
+     (0.6, 0.0, -45.0) track 0.9 fell False
+     (0.6, -0.4, 180.0) track 0.44 fell False
+general_rl_rate3     rand=1 surv 0.983 track 0.720 geo 0.686 vel 0.099 head 51.3 drift 0.150 fwd 0.96 rev 1.08 asym 0.16 wing 110
+general_puffer_5090_v7_s1_52M rand=0 surv 0.950 track 0.721 geo 0.701 vel 0.185 head 2.5 drift 0.188 fwd 0.93 rev 1.36 asym 0.18 wing 108
+     (0.0, 0.0, 0.0) track 0.94 fell False
+     (0.0, 0.0, 90.0) track 0.79 fell False
+     (0.0, 0.0, 180.0) track 0.74 fell False
+     (0.8, 0.0, 0.0) track 0.93 fell False
+     (0.8, 0.0, 90.0) track 0.84 fell False
+     (0.8, 0.0, 180.0) track 0.47 fell False
+     (1.2, 0.0, 0.0) track 0.69 fell False
+     (-0.5, 0.0, 0.0) track 0.84 fell False
+     (-0.5, 0.0, 90.0) track 0.74 fell False
+     (0.0, 0.4, 0.0) track 0.55 fell False
+     (0.6, 0.0, 45.0) track 0.82 fell False
+     (0.6, 0.4, 180.0) track 0.42 fell True
+     (0.0, 0.0, 170.0) track 0.76 fell False
+     (0.0, 0.0, -170.0) track 0.73 fell False
+     (0.0, 0.0, -90.0) track 0.82 fell False
+     (0.8, 0.0, -90.0) track 0.84 fell False
+     (-0.5, 0.0, -90.0) track 0.77 fell False
+     (0.0, -0.4, 0.0) track 0.59 fell False
+     (0.6, 0.0, -45.0) track 0.76 fell False
+     (0.6, -0.4, 180.0) track 0.38 fell False
+general_puffer_5090_v7_s1_52M rand=1 surv 1.000 track 0.711 geo 0.689 vel 0.190 head 3.4 drift 0.203 fwd 0.93 rev 1.35 asym 0.22 wing 108
+general_puffer_5090_v7_s1_72M rand=0 surv 0.950 track 0.701 geo 0.661 vel 0.174 head 5.0 drift 0.105 fwd 0.92 rev 1.39 asym 0.28 wing 108
+     (0.0, 0.0, 0.0) track 0.97 fell False
+     (0.0, 0.0, 90.0) track 0.85 fell False
+     (0.0, 0.0, 180.0) track 0.76 fell False
+     (0.8, 0.0, 0.0) track 0.91 fell False
+     (0.8, 0.0, 90.0) track 0.81 fell False
+     (0.8, 0.0, 180.0) track 0.27 fell False
+     (1.2, 0.0, 0.0) track 0.72 fell False
+     (-0.5, 0.0, 0.0) track 0.84 fell False
+     (-0.5, 0.0, 90.0) track 0.72 fell False
+     (0.0, 0.4, 0.0) track 0.48 fell False
+     (0.6, 0.0, 45.0) track 0.81 fell False
+     (0.6, 0.4, 180.0) track 0.43 fell True
+     (0.0, 0.0, 170.0) track 0.75 fell False
+     (0.0, 0.0, -170.0) track 0.75 fell False
+     (0.0, 0.0, -90.0) track 0.84 fell False
+     (0.8, 0.0, -90.0) track 0.81 fell False
+     (-0.5, 0.0, -90.0) track 0.75 fell False
+     (0.0, -0.4, 0.0) track 0.57 fell False
+     (0.6, 0.0, -45.0) track 0.75 fell False
+     (0.6, -0.4, 180.0) track 0.23 fell False
+general_puffer_5090_v7_s1_72M rand=1 surv 0.900 track 0.696 geo 0.652 vel 0.193 head 4.9 drift 0.136 fwd 0.92 rev 1.39 asym 0.27 wing 108
+general_puffer_5090_v7_s1_80M rand=0 surv 0.950 track 0.711 geo 0.640 vel 0.180 head 12.9 drift 0.060 fwd 0.89 rev 1.41 asym 0.40 wing 109
+     (0.0, 0.0, 0.0) track 0.99 fell False
+     (0.0, 0.0, 90.0) track 0.85 fell False
+     (0.0, 0.0, 180.0) track 0.8 fell False
+     (0.8, 0.0, 0.0) track 0.88 fell False
+     (0.8, 0.0, 90.0) track 0.82 fell False
+     (0.8, 0.0, 180.0) track 0.41 fell False
+     (1.2, 0.0, 0.0) track 0.72 fell False
+     (-0.5, 0.0, 0.0) track 0.85 fell False
+     (-0.5, 0.0, 90.0) track 0.77 fell False
+     (0.0, 0.4, 0.0) track 0.51 fell False
+     (0.6, 0.0, 45.0) track 0.81 fell False
+     (0.6, 0.4, 180.0) track 0.43 fell True
+     (0.0, 0.0, 170.0) track 0.81 fell False
+     (0.0, 0.0, -170.0) track 0.75 fell False
+     (0.0, 0.0, -90.0) track 0.85 fell False
+     (0.8, 0.0, -90.0) track 0.77 fell False
+     (-0.5, 0.0, -90.0) track 0.79 fell False
+     (0.0, -0.4, 0.0) track 0.55 fell False
+     (0.6, 0.0, -45.0) track 0.79 fell False
+     (0.6, -0.4, 180.0) track 0.06 fell False
+general_puffer_5090_v7_s1_80M rand=1 surv 0.950 track 0.703 geo 0.638 vel 0.171 head 12.9 drift 0.038 fwd 0.89 rev 1.39 asym 0.34 wing 109
+general_puffer_5090_v7_s2_52M rand=0 surv 1.000 track 0.738 geo 0.726 vel 0.187 head 3.3 drift 0.315 fwd 0.93 rev 1.35 asym 0.13 wing 106
+     (0.0, 0.0, 0.0) track 0.94 fell False
+     (0.0, 0.0, 90.0) track 0.81 fell False
+     (0.0, 0.0, 180.0) track 0.68 fell False
+     (0.8, 0.0, 0.0) track 0.93 fell False
+     (0.8, 0.0, 90.0) track 0.8 fell False
+     (0.8, 0.0, 180.0) track 0.67 fell False
+     (1.2, 0.0, 0.0) track 0.71 fell False
+     (-0.5, 0.0, 0.0) track 0.82 fell False
+     (-0.5, 0.0, 90.0) track 0.73 fell False
+     (0.0, 0.4, 0.0) track 0.65 fell False
+     (0.6, 0.0, 45.0) track 0.8 fell False
+     (0.6, 0.4, 180.0) track 0.41 fell False
+     (0.0, 0.0, 170.0) track 0.67 fell False
+     (0.0, 0.0, -170.0) track 0.67 fell False
+     (0.0, 0.0, -90.0) track 0.83 fell False
+     (0.8, 0.0, -90.0) track 0.84 fell False
+     (-0.5, 0.0, -90.0) track 0.77 fell False
+     (0.0, -0.4, 0.0) track 0.62 fell False
+     (0.6, 0.0, -45.0) track 0.85 fell False
+     (0.6, -0.4, 180.0) track 0.56 fell False
+general_puffer_5090_v7_s2_52M rand=1 surv 0.992 track 0.731 geo 0.718 vel 0.186 head 3.4 drift 0.328 fwd 0.93 rev 1.34 asym 0.15 wing 107
+general_puffer_5090_v7_s2_72M rand=0 surv 0.950 track 0.740 geo 0.730 vel 0.173 head 3.9 drift 0.091 fwd 0.92 rev 1.35 asym 0.19 wing 107
+     (0.0, 0.0, 0.0) track 0.97 fell False
+     (0.0, 0.0, 90.0) track 0.81 fell False
+     (0.0, 0.0, 180.0) track 0.71 fell False
+     (0.8, 0.0, 0.0) track 0.92 fell False
+     (0.8, 0.0, 90.0) track 0.81 fell False
+     (0.8, 0.0, 180.0) track 0.7 fell False
+     (1.2, 0.0, 0.0) track 0.7 fell False
+     (-0.5, 0.0, 0.0) track 0.87 fell False
+     (-0.5, 0.0, 90.0) track 0.68 fell False
+     (0.0, 0.4, 0.0) track 0.57 fell True
+     (0.6, 0.0, 45.0) track 0.81 fell False
+     (0.6, 0.4, 180.0) track 0.46 fell False
+     (0.0, 0.0, 170.0) track 0.71 fell False
+     (0.0, 0.0, -170.0) track 0.72 fell False
+     (0.0, 0.0, -90.0) track 0.83 fell False
+     (0.8, 0.0, -90.0) track 0.84 fell False
+     (-0.5, 0.0, -90.0) track 0.68 fell False
+     (0.0, -0.4, 0.0) track 0.6 fell False
+     (0.6, 0.0, -45.0) track 0.83 fell False
+     (0.6, -0.4, 180.0) track 0.59 fell False
+general_puffer_5090_v7_s2_72M rand=1 surv 0.958 track 0.729 geo 0.713 vel 0.173 head 4.1 drift 0.112 fwd 0.93 rev 1.35 asym 0.18 wing 108
+general_puffer_5090_v7_s2_80M rand=0 surv 1.000 track 0.728 geo 0.717 vel 0.218 head 4.4 drift 0.083 fwd 0.93 rev 1.33 asym 0.15 wing 107
+     (0.0, 0.0, 0.0) track 0.93 fell False
+     (0.0, 0.0, 90.0) track 0.8 fell False
+     (0.0, 0.0, 180.0) track 0.61 fell False
+     (0.8, 0.0, 0.0) track 0.92 fell False
+     (0.8, 0.0, 90.0) track 0.79 fell False
+     (0.8, 0.0, 180.0) track 0.68 fell False
+     (1.2, 0.0, 0.0) track 0.69 fell False
+     (-0.5, 0.0, 0.0) track 0.83 fell False
+     (-0.5, 0.0, 90.0) track 0.73 fell False
+     (0.0, 0.4, 0.0) track 0.56 fell False
+     (0.6, 0.0, 45.0) track 0.78 fell False
+     (0.6, 0.4, 180.0) track 0.46 fell False
+     (0.0, 0.0, 170.0) track 0.7 fell False
+     (0.0, 0.0, -170.0) track 0.67 fell False
+     (0.0, 0.0, -90.0) track 0.83 fell False
+     (0.8, 0.0, -90.0) track 0.84 fell False
+     (-0.5, 0.0, -90.0) track 0.73 fell False
+     (0.0, -0.4, 0.0) track 0.6 fell False
+     (0.6, 0.0, -45.0) track 0.8 fell False
+     (0.6, -0.4, 180.0) track 0.58 fell False
+general_puffer_5090_v7_s2_80M rand=1 surv 0.967 track 0.725 geo 0.714 vel 0.182 head 4.4 drift 0.082 fwd 0.93 rev 1.33 asym 0.16 wing 107
+  print(f"{k[0]:20s} {k[1]:8s} {k[2]:+d} n={len(v)} up {a('up'):.2f} stay {a('stay'):.2f} falls {a('falls'):.2f} overload {a('over'):.2f} t_up {np.nanmedian([x['t_up'] if x['up'] else np.nan for x in v]):.2f} rev/s {a('rev'):.2f} T {a('T'):.0f} down {a('down'):.3f}")
+
+     (0.0, 0.0, 0.0) track 0.93 fell False
+     (0.0, 0.0, 90.0) track 0.84 fell False
+     (0.0, 0.0, 180.0) track 0.69 fell False
+     (0.8, 0.0, 0.0) track 0.94 fell False
+     (0.8, 0.0, 90.0) track 0.85 fell False
+     (0.8, 0.0, 180.0) track 0.34 fell False
+     (1.2, 0.0, 0.0) track 0.65 fell False
+     (-0.5, 0.0, 0.0) track 0.78 fell False
+     (-0.5, 0.0, 90.0) track 0.72 fell False
+     (0.0, 0.4, 0.0) track 0.62 fell False
+     (0.6, 0.0, 45.0) track 0.85 fell False
+     (0.6, 0.4, 180.0) track 0.41 fell False
+     (0.0, 0.0, 170.0) track 0.7 fell False
+     (0.0, 0.0, -170.0) track 0.7 fell False
+     (0.0, 0.0, -90.0) track 0.78 fell False
+     (0.8, 0.0, -90.0) track 0.84 fell False
+     (-0.5, 0.0, -90.0) track 0.69 fell False
+     (0.0, -0.4, 0.0) track 0.64 fell False
+     (0.6, 0.0, -45.0) track 0.82 fell False
+     (0.6, -0.4, 180.0) track 0.24 fell False
+general_puffer_5090_v7_s3_52M rand=1 surv 0.950 track 0.694 geo 0.641 vel 0.184 head 6.7 drift 0.196 fwd 0.92 rev 1.31 asym 0.24 wing 107
+general_puffer_5090_v7_s3_72M rand=0 surv 1.000 track 0.712 geo 0.692 vel 0.180 head 2.5 drift 0.071 fwd 0.87 rev 1.30 asym 0.12 wing 108
+     (0.0, 0.0, 0.0) track 0.94 fell False
+     (0.0, 0.0, 90.0) track 0.85 fell False
+     (0.0, 0.0, 180.0) track 0.67 fell False
+     (0.8, 0.0, 0.0) track 0.94 fell False
+     (0.8, 0.0, 90.0) track 0.83 fell False
+     (0.8, 0.0, 180.0) track 0.42 fell False
+     (1.2, 0.0, 0.0) track 0.71 fell False
+     (-0.5, 0.0, 0.0) track 0.82 fell False
+     (-0.5, 0.0, 90.0) track 0.75 fell False
+     (0.0, 0.4, 0.0) track 0.64 fell False
+     (0.6, 0.0, 45.0) track 0.8 fell False
+     (0.6, 0.4, 180.0) track 0.53 fell False
+     (0.0, 0.0, 170.0) track 0.62 fell False
+     (0.0, 0.0, -170.0) track 0.53 fell False
+     (0.0, 0.0, -90.0) track 0.81 fell False
+     (0.8, 0.0, -90.0) track 0.81 fell False
+     (-0.5, 0.0, -90.0) track 0.8 fell False
+     (0.0, -0.4, 0.0) track 0.63 fell False
+     (0.6, 0.0, -45.0) track 0.78 fell False
+     (0.6, -0.4, 180.0) track 0.36 fell False
+general_puffer_5090_v7_s3_72M rand=1 surv 0.892 track 0.691 geo 0.657 vel 0.177 head 4.1 drift 0.098 fwd 0.88 rev 1.31 asym 0.21 wing 107
+general_puffer_5090_v7_s3_80M rand=0 surv 1.000 track 0.686 geo 0.635 vel 0.199 head 17.2 drift 0.224 fwd 0.87 rev 1.40 asym 0.20 wing 107
+     (0.0, 0.0, 0.0) track 0.94 fell False
+     (0.0, 0.0, 90.0) track 0.83 fell False
+     (0.0, 0.0, 180.0) track 0.7 fell False
+     (0.8, 0.0, 0.0) track 0.91 fell False
+     (0.8, 0.0, 90.0) track 0.81 fell False
+     (0.8, 0.0, 180.0) track 0.31 fell False
+     (1.2, 0.0, 0.0) track 0.72 fell False
+     (-0.5, 0.0, 0.0) track 0.85 fell False
+     (-0.5, 0.0, 90.0) track 0.75 fell False
+     (0.0, 0.4, 0.0) track 0.6 fell False
+     (0.6, 0.0, 45.0) track 0.79 fell False
+     (0.6, 0.4, 180.0) track 0.45 fell False
+     (0.0, 0.0, 170.0) track 0.66 fell False
+     (0.0, 0.0, -170.0) track 0.62 fell False
+     (0.0, 0.0, -90.0) track 0.81 fell False
+     (0.8, 0.0, -90.0) track 0.73 fell False
+     (-0.5, 0.0, -90.0) track 0.77 fell False
+     (0.0, -0.4, 0.0) track 0.63 fell False
+     (0.6, 0.0, -45.0) track 0.75 fell False
+     (0.6, -0.4, 180.0) track 0.11 fell False
+general_puffer_5090_v7_s3_80M rand=1 surv 0.992 track 0.685 geo 0.615 vel 0.204 head 16.5 drift 0.171 fwd 0.88 rev 1.40 asym 0.25 wing 107
+general_puffer_5090_v7_s4_52M rand=0 surv 1.000 track 0.695 geo 0.669 vel 0.189 head 25.0 drift 0.548 fwd 0.92 rev 1.34 asym 0.14 wing 109
+     (0.0, 0.0, 0.0) track 0.94 fell False
+     (0.0, 0.0, 90.0) track 0.86 fell False
+     (0.0, 0.0, 180.0) track 0.6 fell False
+     (0.8, 0.0, 0.0) track 0.92 fell False
+     (0.8, 0.0, 90.0) track 0.84 fell False
+     (0.8, 0.0, 180.0) track 0.41 fell False
+     (1.2, 0.0, 0.0) track 0.67 fell False
+     (-0.5, 0.0, 0.0) track 0.87 fell False
+     (-0.5, 0.0, 90.0) track 0.65 fell False
+     (0.0, 0.4, 0.0) track 0.58 fell False
+     (0.6, 0.0, 45.0) track 0.79 fell False
+     (0.6, 0.4, 180.0) track 0.41 fell False
+     (0.0, 0.0, 170.0) track 0.74 fell False
+     (0.0, 0.0, -170.0) track 0.71 fell False
+     (0.0, 0.0, -90.0) track 0.82 fell False
+     (0.8, 0.0, -90.0) track 0.82 fell False
+     (-0.5, 0.0, -90.0) track 0.63 fell False
+     (0.0, -0.4, 0.0) track 0.59 fell False
+     (0.6, 0.0, -45.0) track 0.74 fell False
+     (0.6, -0.4, 180.0) track 0.3 fell False
+general_puffer_5090_v7_s4_52M rand=1 surv 1.000 track 0.690 geo 0.661 vel 0.194 head 25.2 drift 0.566 fwd 0.92 rev 1.34 asym 0.12 wing 109
+general_puffer_5090_v7_s4_72M rand=0 surv 0.850 track 0.694 geo 0.666 vel 0.163 head 26.0 drift 0.072 fwd 0.91 rev 1.35 asym 0.28 wing 107
+     (0.0, 0.0, 0.0) track 0.99 fell False
+     (0.0, 0.0, 90.0) track 0.87 fell False
+     (0.0, 0.0, 180.0) track 0.68 fell False
+     (0.8, 0.0, 0.0) track 0.93 fell False
+     (0.8, 0.0, 90.0) track 0.83 fell False
+     (0.8, 0.0, 180.0) track 0.45 fell False
+     (1.2, 0.0, 0.0) track 0.72 fell False
+     (-0.5, 0.0, 0.0) track 0.87 fell False
+     (-0.5, 0.0, 90.0) track 0.61 fell False
+     (0.0, 0.4, 0.0) track 0.58 fell False
+     (0.6, 0.0, 45.0) track 0.78 fell False
+     (0.6, 0.4, 180.0) track 0.4 fell False
+     (0.0, 0.0, 170.0) track 0.59 fell True
+     (0.0, 0.0, -170.0) track 0.7 fell False
+     (0.0, 0.0, -90.0) track 0.79 fell True
+     (0.8, 0.0, -90.0) track 0.83 fell False
+     (-0.5, 0.0, -90.0) track 0.69 fell True
+     (0.0, -0.4, 0.0) track 0.53 fell False
+     (0.6, 0.0, -45.0) track 0.77 fell False
+     (0.6, -0.4, 180.0) track 0.28 fell False
+general_puffer_5090_v7_s4_72M rand=1 surv 0.975 track 0.687 geo 0.658 vel 0.169 head 25.6 drift 0.063 fwd 0.91 rev 1.36 asym 0.17 wing 108
+general_puffer_5090_v7_s4_80M rand=0 surv 1.000 track 0.676 geo 0.645 vel 0.182 head 26.9 drift 0.024 fwd 0.94 rev 1.40 asym 0.28 wing 109
+     (0.0, 0.0, 0.0) track 0.98 fell False
+     (0.0, 0.0, 90.0) track 0.84 fell False
+     (0.0, 0.0, 180.0) track 0.64 fell False
+     (0.8, 0.0, 0.0) track 0.88 fell False
+     (0.8, 0.0, 90.0) track 0.84 fell False
+     (0.8, 0.0, 180.0) track 0.44 fell False
+     (1.2, 0.0, 0.0) track 0.69 fell False
+     (-0.5, 0.0, 0.0) track 0.71 fell False
+     (-0.5, 0.0, 90.0) track 0.63 fell False
+     (0.0, 0.4, 0.0) track 0.62 fell False
+     (0.6, 0.0, 45.0) track 0.79 fell False
+     (0.6, 0.4, 180.0) track 0.4 fell False
+     (0.0, 0.0, 170.0) track 0.7 fell False
+     (0.0, 0.0, -170.0) track 0.66 fell False
+     (0.0, 0.0, -90.0) track 0.85 fell False
+     (0.8, 0.0, -90.0) track 0.79 fell False
+     (-0.5, 0.0, -90.0) track 0.59 fell False
+     (0.0, -0.4, 0.0) track 0.42 fell False
+     (0.6, 0.0, -45.0) track 0.78 fell False
+     (0.6, -0.4, 180.0) track 0.24 fell False
+general_puffer_5090_v7_s4_80M rand=1 surv 0.992 track 0.664 geo 0.635 vel 0.183 head 27.6 drift 0.055 fwd 0.94 rev 1.42 asym 0.23 wing 109
+general_rl_rate3     rest     +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.44 rev/s 0.20 T 8 down 0.120
+general_rl_rate3     rest     -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.10 rev/s 0.14 T 8 down 0.117
+general_rl_rate3     falling  +1 n=20 up 1.00 stay 1.00 falls 0.00 overload 0.00 t_up 1.21 rev/s 0.22 T 8 down 0.091
+general_rl_rate3     falling  -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.04 rev/s 0.13 T 8 down 0.119
+general_rl_rate3     propped  +1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.01 T 8 down 0.000
+general_rl_rate3     propped  -1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.01 T 8 down 0.000
+general_puffer_5090_v7_s1_52M rest     +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.02 rev/s 0.12 T 8 down 0.115
+general_puffer_5090_v7_s1_52M rest     -1 n=20 up 0.90 stay 0.90 falls 0.00 overload 0.05 t_up 1.53 rev/s 0.46 T 8 down 0.111
+general_puffer_5090_v7_s1_52M falling  +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.18 rev/s 0.15 T 8 down 0.118
+general_puffer_5090_v7_s1_52M falling  -1 n=20 up 0.90 stay 0.90 falls 0.00 overload 0.05 t_up 1.28 rev/s 0.34 T 8 down 0.118
+general_puffer_5090_v7_s1_52M propped  +1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.01 T 8 down 0.000
+general_puffer_5090_v7_s1_52M propped  -1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.26 T 8 down 0.000
+general_puffer_5090_v7_s1_72M rest     +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.22 rev/s 0.12 T 8 down 0.114
+general_puffer_5090_v7_s1_72M rest     -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.14 rev/s 0.36 T 8 down 0.111
+general_puffer_5090_v7_s1_72M falling  +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.10 rev/s 0.13 T 8 down 0.125
+general_puffer_5090_v7_s1_72M falling  -1 n=20 up 0.95 stay 0.95 falls 0.05 overload 0.05 t_up 1.14 rev/s 0.39 T 8 down 0.127
+general_puffer_5090_v7_s1_72M propped  +1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.00 T 8 down 0.000
+general_puffer_5090_v7_s1_72M propped  -1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.17 T 8 down 0.000
+general_puffer_5090_v7_s1_80M rest     +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.22 rev/s 0.12 T 8 down 0.115
+general_puffer_5090_v7_s1_80M rest     -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.32 rev/s 0.15 T 8 down 0.111
+general_puffer_5090_v7_s1_80M falling  +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.18 rev/s 0.12 T 8 down 0.120
+general_puffer_5090_v7_s1_80M falling  -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.02 rev/s 0.14 T 8 down 0.128
+general_puffer_5090_v7_s1_80M propped  +1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.00 T 8 down 0.000
+general_puffer_5090_v7_s1_80M propped  -1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.00 T 8 down 0.000
+general_puffer_5090_v7_s2_52M rest     +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.66 rev/s 0.40 T 8 down 0.110
+general_puffer_5090_v7_s2_52M rest     -1 n=20 up 0.90 stay 0.90 falls 0.00 overload 0.00 t_up 1.15 rev/s 0.11 T 8 down 0.162
+general_puffer_5090_v7_s2_52M falling  +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.82 rev/s 0.35 T 8 down 0.114
+general_puffer_5090_v7_s2_52M falling  -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.00 t_up 1.14 rev/s 0.13 T 8 down 0.120
+general_puffer_5090_v7_s2_52M propped  +1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.26 T 8 down 0.000
+general_puffer_5090_v7_s2_52M propped  -1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.09 T 8 down 0.000
+general_puffer_5090_v7_s2_72M rest     +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.10 rev/s 0.22 T 8 down 0.111
+general_puffer_5090_v7_s2_72M rest     -1 n=20 up 0.90 stay 0.90 falls 0.00 overload 0.00 t_up 1.55 rev/s 0.18 T 8 down 0.162
+general_puffer_5090_v7_s2_72M falling  +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.64 rev/s 0.18 T 8 down 0.124
+general_puffer_5090_v7_s2_72M falling  -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.00 t_up 1.94 rev/s 0.23 T 8 down 0.119
+general_puffer_5090_v7_s2_72M propped  +1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.14 T 8 down 0.000
+general_puffer_5090_v7_s2_72M propped  -1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.12 T 8 down 0.000
+general_puffer_5090_v7_s2_80M rest     +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.16 rev/s 0.23 T 8 down 0.111
+general_puffer_5090_v7_s2_80M rest     -1 n=20 up 0.90 stay 0.90 falls 0.00 overload 0.00 t_up 2.49 rev/s 0.41 T 8 down 0.114
+general_puffer_5090_v7_s2_80M falling  +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.30 rev/s 0.26 T 8 down 0.121
+general_puffer_5090_v7_s2_80M falling  -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.00 t_up 1.92 rev/s 0.36 T 8 down 0.118
+general_puffer_5090_v7_s2_80M propped  +1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.17 T 8 down 0.000
+general_puffer_5090_v7_s2_80M propped  -1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.40 T 8 down 0.000
+general_puffer_5090_v7_s3_52M rest     +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.04 rev/s 0.19 T 8 down 0.110
+general_puffer_5090_v7_s3_52M rest     -1 n=20 up 0.85 stay 0.85 falls 0.00 overload 0.05 t_up 2.22 rev/s 0.42 T 8 down 0.111
+general_puffer_5090_v7_s3_52M falling  +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.28 rev/s 0.23 T 8 down 0.118
+general_puffer_5090_v7_s3_52M falling  -1 n=20 up 0.85 stay 0.85 falls 0.00 overload 0.05 t_up 2.48 rev/s 0.42 T 8 down 0.119
+general_puffer_5090_v7_s3_52M propped  +1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.09 T 8 down 0.000
+general_puffer_5090_v7_s3_52M propped  -1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.39 T 8 down 0.000
+general_puffer_5090_v7_s3_72M rest     +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 0.98 rev/s 0.12 T 8 down 0.110
+general_puffer_5090_v7_s3_72M rest     -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.64 rev/s 0.19 T 8 down 0.116
+general_puffer_5090_v7_s3_72M falling  +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.26 rev/s 0.17 T 8 down 0.119
+general_puffer_5090_v7_s3_72M falling  -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 2.00 rev/s 0.21 T 8 down 0.127
+general_puffer_5090_v7_s3_72M propped  +1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.04 T 8 down 0.000
+general_puffer_5090_v7_s3_72M propped  -1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.07 T 8 down 0.000
+general_puffer_5090_v7_s3_80M rest     +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.22 rev/s 0.16 T 8 down 0.115
+general_puffer_5090_v7_s3_80M rest     -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.34 rev/s 0.15 T 8 down 0.118
+general_puffer_5090_v7_s3_80M falling  +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.34 rev/s 0.19 T 8 down 0.120
+general_puffer_5090_v7_s3_80M falling  -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.30 rev/s 0.18 T 8 down 0.119
+general_puffer_5090_v7_s3_80M propped  +1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.01 T 8 down 0.000
+general_puffer_5090_v7_s3_80M propped  -1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.14 T 8 down 0.000
+general_puffer_5090_v7_s4_52M rest     +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.16 rev/s 0.12 T 8 down 0.113
+general_puffer_5090_v7_s4_52M rest     -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.22 rev/s 0.12 T 8 down 0.113
+general_puffer_5090_v7_s4_52M falling  +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.14 rev/s 0.13 T 8 down 0.118
+general_puffer_5090_v7_s4_52M falling  -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.22 rev/s 0.12 T 8 down 0.117
+general_puffer_5090_v7_s4_52M propped  +1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.00 T 8 down 0.000
+general_puffer_5090_v7_s4_52M propped  -1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.00 T 8 down 0.000
+general_puffer_5090_v7_s4_72M rest     +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 0.94 rev/s 0.13 T 8 down 0.112
+general_puffer_5090_v7_s4_72M rest     -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.12 rev/s 0.12 T 8 down 0.113
+general_puffer_5090_v7_s4_72M falling  +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.02 rev/s 0.14 T 8 down 0.119
+general_puffer_5090_v7_s4_72M falling  -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.12 rev/s 0.12 T 8 down 0.117
+general_puffer_5090_v7_s4_72M propped  +1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.00 T 8 down 0.000
+general_puffer_5090_v7_s4_72M propped  -1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.00 T 8 down 0.000
+general_puffer_5090_v7_s4_80M rest     +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 0.98 rev/s 0.12 T 8 down 0.112
+general_puffer_5090_v7_s4_80M rest     -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 0.98 rev/s 0.12 T 8 down 0.113
+general_puffer_5090_v7_s4_80M falling  +1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.00 rev/s 0.12 T 8 down 0.116
+general_puffer_5090_v7_s4_80M falling  -1 n=20 up 0.95 stay 0.95 falls 0.00 overload 0.05 t_up 1.04 rev/s 0.12 T 8 down 0.118
+general_puffer_5090_v7_s4_80M propped  +1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.00 T 8 down 0.000
+general_puffer_5090_v7_s4_80M propped  -1 n=20 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.00 T 8 down 0.000
+general_rl_rate3     drive60  +1 n=12 up 0.50 stay 0.83 falls 0.75 overload 0.08 t_up 36.47 rev/s 0.22 T 57 down 0.017
+general_rl_rate3     drive60  -1 n=12 up 0.25 stay 0.92 falls 0.33 overload 0.08 t_up 11.20 rev/s 0.22 T 57 down 0.012
+general_puffer_5090_v7_s1_52M drive60  +1 n=12 up 0.17 stay 1.00 falls 0.17 overload 0.00 t_up 48.96 rev/s 0.25 T 60 down 0.003
+general_puffer_5090_v7_s1_52M drive60  -1 n=12 up 0.08 stay 1.00 falls 0.08 overload 0.00 t_up 59.24 rev/s 0.32 T 60 down 0.006
+general_puffer_5090_v7_s1_72M drive60  +1 n=12 up 0.17 stay 1.00 falls 0.17 overload 0.00 t_up 15.88 rev/s 0.33 T 60 down 0.003
+general_puffer_5090_v7_s1_72M drive60  -1 n=12 up 0.17 stay 1.00 falls 0.17 overload 0.00 t_up 27.41 rev/s 0.32 T 60 down 0.003
+general_puffer_5090_v7_s1_80M drive60  +1 n=12 up 0.25 stay 1.00 falls 0.33 overload 0.00 t_up 46.98 rev/s 0.28 T 60 down 0.004
+general_puffer_5090_v7_s1_80M drive60  -1 n=12 up 0.33 stay 1.00 falls 0.33 overload 0.00 t_up 29.22 rev/s 0.32 T 60 down 0.020
+general_puffer_5090_v7_s2_52M drive60  +1 n=12 up 0.17 stay 0.92 falls 0.17 overload 0.00 t_up 12.78 rev/s 0.32 T 60 down 0.008
+general_puffer_5090_v7_s2_52M drive60  -1 n=12 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.26 T 60 down 0.000
+general_puffer_5090_v7_s2_72M drive60  +1 n=12 up 0.08 stay 1.00 falls 0.08 overload 0.00 t_up 39.44 rev/s 0.31 T 60 down 0.007
+general_puffer_5090_v7_s2_72M drive60  -1 n=12 up 0.08 stay 1.00 falls 0.08 overload 0.00 t_up 11.62 rev/s 0.29 T 60 down 0.001
+general_puffer_5090_v7_s2_80M drive60  +1 n=12 up 0.17 stay 1.00 falls 0.17 overload 0.00 t_up 26.82 rev/s 0.36 T 60 down 0.004
+general_puffer_5090_v7_s2_80M drive60  -1 n=12 up 0.00 stay 1.00 falls 0.00 overload 0.00 t_up nan rev/s 0.38 T 60 down 0.001
+general_puffer_5090_v7_s3_52M drive60  +1 n=12 up 0.08 stay 0.83 falls 0.17 overload 0.00 t_up 15.50 rev/s 0.33 T 60 down 0.003
+general_puffer_5090_v7_s3_52M drive60  -1 n=12 up 0.25 stay 0.83 falls 0.25 overload 0.00 t_up 15.30 rev/s 0.39 T 60 down 0.005
+general_puffer_5090_v7_s3_72M drive60  +1 n=12 up 0.17 stay 0.92 falls 0.17 overload 0.00 t_up 45.59 rev/s 0.37 T 60 down 0.005
+general_puffer_5090_v7_s3_72M drive60  -1 n=12 up 0.00 stay 0.83 falls 0.08 overload 0.00 t_up nan rev/s 0.32 T 60 down 0.003
+general_puffer_5090_v7_s3_80M drive60  +1 n=12 up 0.17 stay 0.92 falls 0.25 overload 0.00 t_up 39.53 rev/s 0.34 T 60 down 0.014
+general_puffer_5090_v7_s3_80M drive60  -1 n=12 up 0.17 stay 1.00 falls 0.25 overload 0.00 t_up 34.20 rev/s 0.33 T 60 down 0.007
+general_puffer_5090_v7_s4_52M drive60  +1 n=12 up 0.25 stay 1.00 falls 0.25 overload 0.00 t_up 22.78 rev/s 0.25 T 60 down 0.003
+general_puffer_5090_v7_s4_52M drive60  -1 n=12 up 0.08 stay 0.92 falls 0.08 overload 0.00 t_up 15.52 rev/s 0.28 T 60 down 0.006
+general_puffer_5090_v7_s4_72M drive60  +1 n=12 up 0.33 stay 1.00 falls 0.33 overload 0.00 t_up 36.68 rev/s 0.27 T 60 down 0.006
+general_puffer_5090_v7_s4_72M drive60  -1 n=12 up 0.00 stay 0.92 falls 0.00 overload 0.00 t_up nan rev/s 0.32 T 60 down 0.001
+general_puffer_5090_v7_s4_80M drive60  +1 n=12 up 0.25 stay 0.92 falls 0.25 overload 0.00 t_up 49.22 rev/s 0.27 T 60 down 0.006
+general_puffer_5090_v7_s4_80M drive60  -1 n=12 up 0.33 stay 0.92 falls 0.58 overload 0.00 t_up 2.49 rev/s 0.30 T 60 down 0.011
