@@ -129,7 +129,7 @@ One thing at a time, on a bike the sim already matches.
 |---|---|---|
 | **A** | the model: `config/variants/no_diff.yaml` (M077) and `no_diff_m288.yaml`, and a `build_model` branch that builds the rear as one wheel joint with a tire and one drive | built 12-09 |
 | **B** | the level 0 and 1 scripts (and 0.5 if it fits): lean growth and coast with no controller; the PD gain band against speed. The stock no-diff layout is the reference | built 12-10; 0.5 dropped |
-| **C** | the design sweep with B's scripts: both tires, wheelbase, rake, CoM. Level 2 on the survivors. (The two drives: they don't touch balance; a speed and torque choice) | started 12-10: sweep 1 done |
+| **C** | the design sweep with B's scripts: both tires, wheelbase, rake, CoM. Level 2 on the survivors. (The two drives: they don't touch balance; a speed and torque choice) | started 12-10: sweep 1 and the turn tests done |
 | D (later) | training on the variant: a one-servo `drivetrain_model` on CPU and GPU, and a `bike:` key in the RL config, recorded in the export. Exports as `general_puffer_nodiff_*`, apart from the October probe's `general_rl_nodiff_2` | |
 | E (later) | hardware: the poured tire measured and fitted back into A's model; ridden on the Pi bike with `--zero-diff` until the new controller exists | |
 
@@ -370,16 +370,59 @@ deg, but the bike should still work at large steer angles: the plant can do
 moves there that RL balance training rarely finds (user). With rake θ,
 steering δ cambers the front wheel by about asin(sin θ sin δ) against the
 floor: 10 deg at δ = 30, 14 deg at 45, and the full rake, 20 deg, at 90.
-Staying on the tread at 90 needs a crown radius ≤ (tread half-width) /
-sin θ, about 35 mm on today's 24 mm front, or a wider tread for a flatter
-crown. Small crowns are what made balance worse here, so the front is a
-trade-off between that contact and straight-line balance.
+(The front is never "off the tread" in the model: past the crown its 7 mm
+shoulders round down to the sidewall. What the camber does is move the
+contact from the crown onto the shoulder, which turned out to decide which
+turns can be held: see Turns below.)
+
+**Turns (12-10).** Straight lines favour the flattest, widest tyre without
+limit, so turns got their own level-1 tests. The command is the REAR
+WHEEL's speed (the only thing the drive sets) and a curvature, named by its
+kinematic steer angle. The controller is the straight-line PD about a
+turning operating point, with a steer and a lean feedforward and a slow
+trim that walks the lean target until the steer is where it was asked:
+
+```bash
+python analysis/design/turn.py --v 0.3 --steers 30,60     # one bike, a few circles
+python analysis/design/turn_page.py                       # plots/turn_runs.html: 3D replay + traces
+python analysis/design/lean_map.py                        # steady steer against lean, per bike
+python analysis/design/profile.py "0@80/?@4"              # draw a tyre profile
+python analysis/design/front_sweep.py                     # front width x profile, all scores
+```
+
+| | stock no_diff, kp 15 kd 0.1 ki 0.1 |
+|---|---|
+| tightest steady turn | 60 deg at 0.3 m/s (R 112 mm), 48-50 at 0.6; chaotic at the edge (a 1e-9 rad/s nudge decides 50 at 0.6) |
+| without the trim | the PD balances but settles near 0 steer: the point-mass lean is 1-4 deg short |
+| first gains (kp 30 kd 0.5) | the steer loop rang at 20-25 Hz and lifted the front off the floor on 30 % of steps; no mesh or contact change helped |
+| tight turns | a ~2.2 Hz wobble (steer sd ~3.7 deg): the closed loop near its edge; not the tyre edge, sliding, bouncing, the servo's compliance or a lean pendulum, each ruled out by test |
+
+- **The turn gap.** Holding a lean target and reading the steady steer
+  (`lean_map.py`), every rake (10-30) and wheelbase (160-240) jumps at about
+  2.5 deg of lean: at 0.3 m/s from ~4 deg of steer to 34-59, so no steady
+  turn exists in between. Geometry only moves where the upper branch starts.
+- **The gap is the edge of the front's tread.** The jump comes exactly as
+  the contact leaves the 80 mm crown for the 7 mm shoulder (5.48 mm off
+  centre, ~4 deg of camber): on the crown a degree of camber moves the
+  contact 1.4 mm, on the shoulder 0.12. Not the facets: a 65-point shoulder
+  jumps at the same lean.
+- **A tyre is now its radius of curvature against camber**
+  (`geometry.curvature_profile`, knots `camber@rho`; `profile:` on
+  `bike.front_wheel` / `bike.rear_tire`, or `front_profile=` / `rear_profile=`
+  in `plant.LEVERS`; a `?` camber is solved for the width). The stock splice
+  is `0@80/3.927@80/3.927@7`, exactly.
+- **Width, 24-50 mm (`front_sweep_width.png`):** not bigger-is-better. An
+  80 -> 4 mm taper closes the 0.3 m/s gap with width (36 deg at 24 mm, 12 at
+  36, 7 at 42, flat after); the straight-line band rises from 30 to 36-38 %.
+  The stock shape made wider keeps its gap and loses tight turns (its 80 mm
+  crown is still under the contact at large steer). A 40 mm crown holds 60
+  deg at every width but balances on 20-23 % and won't run straight at 0.3.
 
 **Next (sweep 2):**
 - **A combined grid:** a flat or big-crown rear at several widths, against
-  front crowns and widths sized to the rake.
+  front profiles (an 80 -> 4 taper, 36-42 mm) from the turn tests.
 - **A standing margin:** the largest roll kick survived at rest.
-- **The front contact's position across the steer range** (0, 45, 90 deg).
+- **The front's mass at width**, held at 60 g so far, and a fork to fit it.
 
 **Caveats.**
 - **The tyre contact is MuJoCo's:** a crowned mesh on a plane, with the
@@ -392,8 +435,8 @@ trade-off between that contact and straight-line balance.
   80 (bike_params, `crown_radius: model`) so the contact point doesn't jump
   across the flat from step to step. A real flat may balance a little
   differently from the model; the crown is a deliberate trade.
-- **Straight lines only.** Levels 0 and 1 roll straight at a constant
-  speed, so they favour the flattest, widest tyres without limit. Turning,
-  and contact at large steer angles, need their own test before a tyre is
-  chosen.
+- **Sweep 1 is straight lines only,** which favours the flattest, widest
+  tyres without limit; the turn tests above are the counterweight.
+- **The turn tests' controller is a probe,** a PD with a trim, not a
+  proposal; its gaps and wobble are this controller's on this bike.
 

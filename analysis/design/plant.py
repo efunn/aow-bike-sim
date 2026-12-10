@@ -44,6 +44,12 @@ LEVERS = {
     "front_r": "mm, bike.front_wheel.radius",
     "front_w": "mm, bike.front_wheel.width",
     "front_crown": "mm, bike.front_wheel.crown_radius (inf = flat)",
+    "front_shoulder": "mm, bike.front_wheel.shoulder_radius (0 = none: the crown's arc runs to the sidewall)",
+    "front_profile": "camber@rho knots, deg@mm, '/'-separated, e.g. 0@80/4@80/4@7: "
+                     "bike.front_wheel.profile (geometry.curvature_profile; the width is derived). "
+                     "One camber may be ?, solved so the tyre keeps its `width` (front_w, if given "
+                     "first): 0@80/?@7 tapers 80 -> 7 mm over whatever camber makes 24 mm",
+    "rear_profile": "as front_profile, for bike.rear_tire.profile",
     "rear_r": "mm, bike.rear_tire.radius (and omni_wheel.outer_radius, which the drive reads)",
     "rear_w": "mm, bike.rear_tire.width",
     "rear_crown": "mm, bike.rear_tire.crown_radius (inf = flat)",
@@ -59,6 +65,11 @@ def _apply(params: dict, k: str, v: float) -> dict:
         b["wheelbase"] = v
     elif k == "rake":
         b["rake_deg"] = v
+    elif k in ("front_profile", "rear_profile"):
+        part = "front_wheel" if k.startswith("front") else "rear_tire"
+        b[part] = {**b[part], "profile": solve_profile(b[part], v)}
+    elif k == "front_shoulder":
+        b["front_wheel"] = {**b["front_wheel"], "shoulder_radius": v / 1000.0 if v else None}
     elif k in ("front_r", "front_w", "front_crown", "rear_r", "rear_w", "rear_crown"):
         part = "front_wheel" if k.startswith("front") else "rear_tire"
         field = {"r": "radius", "w": "width", "crown": "crown_radius"}[k.split("_", 1)[1]]
@@ -110,6 +121,56 @@ class Bike:
         return m
 
 
+def parse_profile(text: str) -> list:
+    """`0@80/4@80/4@7` -> [[0, 0.080], [4, 0.080], [4, 0.007]]: camber deg @
+    radius of curvature mm, the knots of `geometry.curvature_profile`. A
+    camber of `?` comes back None, for `solve_profile`."""
+    out = []
+    for kn in text.split("/"):
+        g, _, rho = kn.partition("@")
+        out.append([None if g.strip() == "?" else float(g), float(rho) / 1000.0])
+    return out
+
+
+def solve_profile(tyre: dict, knots: list) -> list:
+    """Fill the one `?` camber so the profile's derived width is the tyre's
+    `width` (bisection between its neighbours' cambers). Knots without a `?`
+    pass through."""
+    from aow_sim.geometry import curvature_profile
+    free = [i for i, (g, _) in enumerate(knots) if g is None]
+    if not free:
+        return knots
+    if len(free) > 1:
+        raise SystemExit("profile: at most one ? camber")
+    i = free[0]
+    lo = knots[i - 1][0] if i > 0 else 0.0
+    hi = knots[i + 1][0] if i + 1 < len(knots) else 90.0
+
+    def width(g):
+        k = [list(x) for x in knots]
+        k[i][0] = g
+        try:
+            z, _ = curvature_profile(tyre["radius"], k)
+        except ValueError:          # curls past the axle: wider than any tyre
+            return np.inf
+        return 2 * z.max()
+
+    target = tyre["width"]
+    a, b = width(lo), width(hi)
+    if not min(a, b) <= target <= max(a, b):
+        raise SystemExit(f"profile: no camber for ? in [{lo:g}, {hi:g}] deg gives "
+                         f"{1e3 * target:.1f} mm (from {1e3 * a:.1f} to {1e3 * b:.1f})")
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if (width(mid) - target) * (a - target) > 0:
+            lo, a = mid, width(mid)
+        else:
+            hi = mid
+    out = [list(x) for x in knots]
+    out[i][0] = round(0.5 * (lo + hi), 4)
+    return out
+
+
 def load_bike(spec: str) -> Bike:
     """`path[:key=value,...]` -> Bike, path relative to the repo, keys from
     LEVERS."""
@@ -120,7 +181,7 @@ def load_bike(spec: str) -> Bike:
         if k not in LEVERS:
             raise SystemExit(f"{spec}: unknown override {k!r} "
                              f"(have {', '.join(LEVERS)})")
-        params = _apply(params, k, float(v))
+        params = _apply(params, k, parse_profile(v) if k.endswith("_profile") else float(v))
     label = Path(path).stem + (f" ({over})" if over else "")
     return Bike(label, params)
 
