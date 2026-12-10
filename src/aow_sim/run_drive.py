@@ -898,8 +898,8 @@ def main() -> None:
         # A variant (config/variants/) is a different drive: fly ITS overlay,
         # not the startup policy's record of the bike it trained on.
         own = None
-        if args.params and "variant_of" in (yaml.safe_load(
-                Path(args.params).read_text()) or {}):
+        from .params import is_variant
+        if args.params and is_variant(args.params):
             own = params.get(drivetrain_model.KEY)
             if own is not None and args.drivetrain is None:
                 args.drivetrain = True

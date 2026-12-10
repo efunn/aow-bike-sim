@@ -101,3 +101,53 @@ def test_replace_needs_a_block_to_replace(tmp_path: Path):
                  "bike:\n  frame_partz: !replace\n    a: {mass: 0.1}\n")
     with pytest.raises(KeyError, match="frame_partz"):
         load_params(f)
+
+
+def test_drop_removes_a_base_key(tmp_path: Path):
+    """`!drop` takes a part the variant's bike does not have out of the base
+    (the no-diff bike's second drive servo); everything else is inherited."""
+    f = tmp_path / "drop.yaml"
+    f.write_text(f"variant_of: {DEFAULT_PARAMS}\n"
+                 "bike:\n  frame_parts:\n    servo_drive_right: !drop ~\n")
+    p, base = load_params(f), load_params()
+    assert "servo_drive_right" not in p["bike"]["frame_parts"]
+    assert set(base["bike"]["frame_parts"]) - set(p["bike"]["frame_parts"]) \
+        == {"servo_drive_right"}
+
+
+def test_drop_needs_a_key_to_drop(tmp_path: Path):
+    f = tmp_path / "typo.yaml"
+    f.write_text(f"variant_of: {DEFAULT_PARAMS}\n"
+                 "bike:\n  frame_parts:\n    servo_drive_rigth: !drop ~\n")
+    with pytest.raises(KeyError, match="servo_drive_rigth"):
+        load_params(f)
+
+
+def test_no_diff_bike():
+    """docs/plans/no-diff-bike.md: one XL330 on a plain rear tyre. The tyre's
+    radius is the rear radius every reader takes (omni_wheel.outer_radius),
+    the tyre is on input A alone, and the second drive's parts are gone."""
+    d = DEFAULT_PARAMS.parent / "variants"
+    m077, m288 = load_params(d / "no_diff.yaml"), load_params(d / "no_diff_m288.yaml")
+    for p in (m077, m288):
+        t = p["bike"]["rear_tire"]
+        assert p["omni_wheel"]["outer_radius"] == t["radius"]
+        assert (p["drivetrain"]["mix_hub_a"], p["drivetrain"]["mix_hub_b"]) == (1.0, 0.0)
+        parts = p["bike"]["frame_parts"]
+        assert not {"servo_drive_right", "drive_pulley_right", "drive_belt_right"} & set(parts)
+        assert parts["servo_drive_left"]["servo"] == p["drivetrain"]["drive_servo"]
+        assert "rear_tire" in p["sim"]["contact_parts"]
+        assert not p["drivetrain_model"]["roller_slop"]["enabled"]
+    assert drive_servo(m077)["stall_torque"] == 0.228
+    assert drive_servo(m288)["stall_torque"] == 0.60
+    # The base bike has no tyre, and its rear radius is the omni wheel's.
+    assert "rear_tire" not in load_params()["bike"]
+
+
+@pytest.mark.parametrize("path", VARIANTS, ids=lambda p: p.stem)
+def test_is_variant_reads_the_tags(path):
+    """run_drive asks this of `--params`; a plain safe_load refused `!drop`
+    (and `!replace`) and teleop died before the viewer opened (12-09)."""
+    from aow_sim.params import is_variant
+    assert is_variant(path)
+    assert not is_variant(DEFAULT_PARAMS)

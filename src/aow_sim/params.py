@@ -357,8 +357,22 @@ def load_params(path: str | Path | None = None,
     The onboard file is merged in at control.onboard and, unless
     `studies=False`, every config/studies/*.yaml at its own paths. False is
     the bike alone: what the default model must build from."""
-    return derive_servo_gains(scale_printed_masses(resolve_righting_module(
-        derive_righting(_normalize(load_raw_params(path, studies))), blade)))
+    return derive_rear_tire(derive_servo_gains(scale_printed_masses(
+        resolve_righting_module(derive_righting(_normalize(
+            load_raw_params(path, studies))), blade))))
+
+
+def derive_rear_tire(p: dict) -> dict:
+    """A bike with `bike.rear_tire` (the no-diff bike, a variant) rides on
+    it, not on the omni wheel: its radius becomes `omni_wheel.outer_radius`,
+    which every reader of the rear radius takes (the chassis height, odometry,
+    the righting poses). The omni wheel's other keys are then unused. A sweep
+    that edits the tyre's radius in memory calls this again. Absent: identity,
+    so the built bike's digest does not move."""
+    tire = (p.get("bike") or {}).get("rear_tire")
+    if tire:
+        p["omni_wheel"]["outer_radius"] = float(tire["radius"])
+    return p
 
 
 def with_wheel_play(params: dict, spec) -> dict:
@@ -431,7 +445,11 @@ def with_floor(params: dict, spec) -> dict:
 # (any key under `servos`), and the key that picks the drive servo, absent
 # from bike_params.yaml so its digest stays where it was (drive_servo()).
 VARIANT_NEW_PARENTS = (("servos",),)
-VARIANT_NEW_KEYS = (("drivetrain", "drive_servo"),)
+# bike.rear_tire: a plain tyre in place of the omni wheel (no-diff-bike.md),
+# with its own contact; derive_rear_tire carries its radius to the readers of
+# omni_wheel.outer_radius.
+VARIANT_NEW_KEYS = (("drivetrain", "drive_servo"), ("bike", "rear_tire"),
+                    ("sim", "contact_parts", "rear_tire"))
 
 
 class _Replace(dict):
@@ -441,12 +459,19 @@ class _Replace(dict):
     not replaced is still inherited."""
 
 
+class _Drop:
+    """A variant key tagged `!drop` (any value, `~` by convention): the base's
+    key is removed, and must exist. For a part the variant's bike does not
+    have (the no-diff bike's second drive servo, pulley and belt)."""
+
+
 class _VariantLoader(_Loader):
     pass
 
 
 _VariantLoader.add_constructor(
     "!replace", lambda loader, node: _Replace(loader.construct_mapping(node, deep=True)))
+_VariantLoader.add_constructor("!drop", lambda loader, node: _Drop())
 
 
 def _plain(node):
@@ -468,13 +493,26 @@ def _merge_variant(base: dict, extra: dict, where: str, at: tuple = ()) -> dict:
                 and path not in VARIANT_NEW_KEYS:
             raise KeyError(f"{where}: {'.'.join(path)} is not in its base; "
                            "a variant changes keys, it does not add them")
-        if isinstance(v, _Replace):
+        if isinstance(v, _Drop):
+            if k not in base:
+                raise KeyError(f"{where}: {'.'.join(path)} is tagged !drop but "
+                               "is not in its base")
+            del base[k]
+        elif isinstance(v, _Replace):
             base[k] = _plain(v)
         elif isinstance(v, dict) and isinstance(base.get(k), dict):
             _merge_variant(base[k], v, where, path)
         else:
             base[k] = v
     return base
+
+
+def is_variant(path) -> bool:
+    """Whether the bike file at `path` is a variant (a top-level
+    `variant_of:`). Read with the variant tags (`!replace`, `!drop`), which a
+    plain yaml.safe_load refuses."""
+    p = yaml.load(Path(path).read_text(), Loader=_VariantLoader) or {}
+    return "variant_of" in p
 
 
 def _read_bike(path: Path) -> dict:

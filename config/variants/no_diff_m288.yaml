@@ -1,0 +1,28 @@
+# no_diff.yaml with an XL330-M288 drive: the mini's 32T/21T pair, 32T on the
+# servo, a step-up. docs/plans/no-diff-bike.md.
+# Wheel no-load 12.88 x 1.524 = 19.6 rad/s, 1.00 m/s on a 51.2 mm tyre;
+# 0.39 N m at the wheel (the M077 at 21:32: 1.60 m/s, 0.35 N m).
+variant_of: no_diff.yaml
+
+drivetrain:
+  drive_servo: xl330_m288
+  belt_ratio: {value: 1.5238, source: tooth-count}   # 32/21
+
+bike:
+  frame_parts:
+    servo_drive_left: {servo: xl330_m288}
+    drive_pulley_left:
+      mass: {value: 0.004, source: GUESS}   # 32T 3M, as the mini's
+
+drivetrain_model:
+  servo:
+    # The M288's factory defaults (e-Manual control table).
+    velocity_p_gain: 180
+    velocity_i_gain: 1600
+    velocity_limit_rad_s: {value: 12.88, source: design}
+    # The 15.3 ms time constant: 0.0153 x 0.60 / 12.88.
+    rotor_inertia: {value: 7.1e-4, source: GUESS}
+    coulomb_friction: {value: 0.056, source: GUESS}   # 9.4 % of stall
+
+actuators:
+  drive_kv: 0.020061   # 0.60 / 12.88 / 1.5238^2

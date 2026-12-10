@@ -1,0 +1,96 @@
+# The no-diff bike, stage A: ONE XL330-M077 drive and a plain rear tyre.
+# docs/plans/no-diff-bike.md. Only what differs from bike_params.yaml; every
+# key here must already exist there (params._merge_variant), except a new
+# servo block, drivetrain.drive_servo, bike.rear_tire and
+# sim.contact_parts.rear_tire. `!drop` removes a base part.
+#
+#   mjpython -m aow_sim.run_drive --teleop --zero-diff --params config/variants/no_diff.yaml
+#   mjpython -m aow_sim.run_drive --teleop --zero-diff --params config/variants/no_diff_m288.yaml
+#
+# THE CHEAP PROTOTYPE. The model keeps both input shafts and drive actuators,
+# so the 4-action layout, the drive controller and teleop run unchanged: the
+# tyre turns with input A alone (mix_hub_a 1, mix_hub_b 0) and B is a dead
+# shaft. Fly with the differential held at 0 (--zero-diff), and A carries
+# the common drive. Everything else (frame, steer, wings, payload, the
+# front wheel) is the built bike's for now: stage C moves it.
+#
+# The tyre starts as the omni wheel's envelope (radius, width) with the front
+# tyre's profile and contact, so the first comparison changes the rear's
+# mechanism and not its size. Its values are `design`: the sim chooses them
+# and the poured tyre is made to match.
+variant_of: ../bike_params.yaml
+
+servos:
+  xl330_m077:   # the drive (values at 6.0 V; as config/variants/mini_m077.yaml)
+    stall_torque: {value: 0.228, source: datasheet}
+    stall_current: {value: 1.74, source: datasheet}
+    no_load_rpm: {value: 456.0, source: datasheet}
+    mass: {value: 0.018, source: datasheet}
+    box_size: [0.026, 0.020, 0.034]
+  xl330_m288:   # the other drive option, no_diff_m288.yaml (values at 6.0 V)
+    stall_torque: {value: 0.60, source: datasheet}
+    stall_current: {value: 1.74, source: datasheet}
+    no_load_rpm: {value: 123.0, source: datasheet}
+    mass: {value: 0.018, source: datasheet}
+    box_size: [0.026, 0.020, 0.034]
+
+drivetrain:
+  drive_servo: xl330_m077
+  # 21T on the servo, 32T into the wheel (3M), the mini's pair: a reduction.
+  # Wheel no-load 47.75 x 0.656 = 31.3 rad/s, 1.60 m/s on a 51.2 mm tyre;
+  # 0.35 N m at the wheel (the built bike's two XC430s: 1.07 N m common).
+  belt_ratio: {value: 0.65625, source: tooth-count}   # 21/32
+  # The tyre is on input A alone; B turns nothing (build_model._add_rear_tire).
+  # mix_ring_* stay the base's (1, 0), so the detent's coordinate is 0.
+  mix_hub_a: {value: 1.0, source: design}
+  mix_hub_b: {value: 0.0, source: design}
+
+bike:
+  rear_tire:
+    radius: {value: 0.0512, source: design}       # the omni wheel's outer_radius
+    width: {value: 0.033, source: design}         # the omni wheel's
+    shoulder_radius: {value: 0.007, source: design}   # the front tyre's
+    crown_radius: {value: 0.080, source: design}      # the front tyre's (a model value there)
+    # Tyre, rim and hub. The omni wheel was ~115 g (hub 75.6 + ring 4.6 +
+    # 8 roller pairs 35.0); the front wheel ~60 g.
+    mass: {value: 0.060, source: GUESS}
+  frame_parts:
+    servo_drive_left: {servo: xl330_m077}   # the one drive, in drive A's place
+    servo_drive_right: !drop ~
+    drive_pulley_left:
+      mass: {value: 0.004, source: GUESS}   # 21T 3M, as the mini's
+    drive_belt_left:
+      mass: {value: 0.004, source: GUESS}   # 6 mm 3M, as the mini's
+    drive_pulley_right: !drop ~
+    drive_belt_right: !drop ~
+
+sim:
+  contact_parts:
+    rear_tire:
+      # The front tyre's measured contact as the starting design: 0.049 mm
+      # sink at its 4.2 N (bike_params.yaml's contact_parts note).
+      solref: {value: [-44321.0, -249.0], source: design}
+
+drivetrain_model:
+  servo:
+    # The M077's factory defaults (e-Manual); at the XC430's 100 / 1920 it
+    # chatters (mini-bike.md, stage A).
+    velocity_p_gain: 40
+    velocity_i_gain: 400
+    kp_per_unit: {value: 4.0e-4, source: GUESS}   # the XC430's fit
+    ki_per_unit: {value: 1.45e-3, source: GUESS}  # the XC430's fit
+    # 456 rpm / 0.229 = 1991 register units; within the XL330's range.
+    velocity_limit_rad_s: {value: 47.75, source: design}
+    # The XC430's 15.3 ms mechanical time constant, 0.0153 x 0.228 / 47.75.
+    rotor_inertia: {value: 7.3e-5, source: GUESS}
+    coulomb_friction: {value: 0.021, source: GUESS}   # 9.4 % of stall
+  # The detent stays ON and does nothing: its coordinate, ring - hub on the
+  # inputs (mix_ring_a - mix_hub_a = 0, mix_ring_b - mix_hub_b = 0), is 0, so
+  # it applies no force. Kept because the v7 policies observe its phase
+  # (obs_detent), which an env refuses to build without the part; the phase
+  # then reads constant, as it does on the built bike with the diff at 0.
+  roller_slop:
+    enabled: false   # the differential's rollers: none here
+
+actuators:
+  drive_kv: 0.011087   # the ideal plant's droop: 0.228 / 47.75 / 0.65625^2

@@ -212,7 +212,8 @@ def _contact_friction(sim: dict) -> list[float]:
 #       contact_parts:
 #         front_tire:  {solref: [0.002, 1.0], friction_sliding: 1.3}
 #         righting:    {solref: [0.001, 1.0]}
-CONTACT_PARTS = ("roller", "front_tire", "righting")
+# rear_tire: the no-diff bike's plain rear tyre (a variant; no-diff-bike.md).
+CONTACT_PARTS = ("roller", "front_tire", "righting", "rear_tire")
 
 
 def _part_contact(sim: dict, part: str) -> dict:
@@ -493,7 +494,8 @@ def _add_hub_drawing(hub, ow: dict, n: int, cant: float) -> None:
                      mass=0.0, contype=0, conaffinity=0, rgba=HUB_BLACK)
 
 
-def _add_tire_quarters(spec: mujoco.MjSpec, front, fw: dict, segments: int) -> None:
+def _add_tire_quarters(spec: mujoco.MjSpec, front, fw: dict, segments: int,
+                       name: str = "front_tire") -> None:
     """The front wheel's spoke cover: a disc of SPOKE_COVER_FRAC x the tyre's
     radius, drawn as four quarters, blue and orange alternating like a
     centre-of-gravity mark, so the spin reads in teleop. Outside it the
@@ -518,12 +520,12 @@ def _add_tire_quarters(spec: mujoco.MjSpec, front, fw: dict, segments: int) -> N
     for k in range(4):
         idx = [(k * q + j) % seg for j in range(q + 1)]
         pts = [np.column_stack([ring[idx], np.full(len(idx), z)]) for z in (-h, h)]
-        mesh = spec.add_mesh(name=f"front_tire_q{k}")
+        mesh = spec.add_mesh(name=f"{name}_q{k}")
         mesh.uservert = np.vstack([*pts, [[0, 0, -h], [0, 0, h]]]).flatten()
         front.add_geom(
-            name=f"front_tire_q{k}",
+            name=f"{name}_q{k}",
             type=mujoco.mjtGeom.mjGEOM_MESH,
-            meshname=f"front_tire_q{k}",
+            meshname=f"{name}_q{k}",
             quat=_Y_AXIS_QUAT,
             mass=0.0,
             contype=0,
@@ -537,7 +539,13 @@ def _add_aow(spec: mujoco.MjSpec, parent, p: dict) -> None:
 
     `parent` is the body carrying the rear axle (chassis or testbed stand);
     the rear axle is along +Y through the parent's frame origin.
+
+    With `bike.rear_tire` (the no-diff bike, a variant) the rear is a plain
+    tyre instead: `_add_rear_tire`.
     """
+    if p["bike"].get("rear_tire"):
+        _add_rear_tire(spec, parent, p)
+        return
     ow, dt, sim = p["omni_wheel"], p["drivetrain"], p["sim"]
     roller = ow["roller"]
 
@@ -549,15 +557,7 @@ def _add_aow(spec: mujoco.MjSpec, parent, p: dict) -> None:
         sim["mesh_segments"],
     ).flatten()
 
-    play = p.get("wheel_play") or {}
-    stays = parent
-    if (play.get("rear_stays") or {}).get("travel_mm"):
-        root, levers, axes = _stays_hinges(p)
-        stays = _play_body(parent, "rear_stays_play", play["rear_stays"], levers, axes, pos=root)
-    axle = _play_body(stays, "rear_axle_play", play.get("rear_axle"),
-                      ow["outer_radius"], {"yaw": (0, 0, 1), "camber": (1, 0, 0)})
-    axle = _slide_play_body(axle, "rear_axle_lateral_play", play.get("rear_axle_lateral"),
-                            (0, 1, 0))
+    axle = _add_rear_axle(parent, p, ow["outer_radius"])
     hub = axle.add_body(name="aow_hub")
     hub.add_joint(
         name="hub_spin",
@@ -639,10 +639,80 @@ def _add_aow(spec: mujoco.MjSpec, parent, p: dict) -> None:
         eq.data[:5] = [0.0, dt["k_roller"], 0.0, 0.0, 0.0]
         eq.solref = [0.005, 1.0]
 
+    _add_drive_inputs(spec, parent, p, ow["width"], ring=True)
+
+
+def _add_rear_axle(parent, p: dict, r_wheel: float):
+    """The rear axle's play bodies (`wheel_play`), innermost last."""
+    play = p.get("wheel_play") or {}
+    stays = parent
+    if (play.get("rear_stays") or {}).get("travel_mm"):
+        root, levers, axes = _stays_hinges(p)
+        stays = _play_body(parent, "rear_stays_play", play["rear_stays"], levers, axes, pos=root)
+    axle = _play_body(stays, "rear_axle_play", play.get("rear_axle"),
+                      r_wheel, {"yaw": (0, 0, 1), "camber": (1, 0, 0)})
+    return _slide_play_body(axle, "rear_axle_lateral_play", play.get("rear_axle_lateral"),
+                            (0, 1, 0))
+
+
+def _add_rear_tire(spec: mujoco.MjSpec, parent, p: dict) -> None:
+    """THE NO-DIFF BIKE'S REAR (docs/plans/no-diff-bike.md, stage A): a plain
+    tyre on one axle, `bike.rear_tire`, its profile the front's
+    (`geometry.crowned_wheel_vertices`) and its contact its own
+    (`sim.contact_parts.rear_tire`).
+
+    THE CHEAP PROTOTYPE KEEPS THE TWO DRIVES. The body is still `aow_hub` on
+    `hub_spin` and both input shafts and actuators are built as before, so
+    the 4-action layout, the drive controller, odometry and teleop run
+    unchanged. The variant sets `drivetrain.mix_hub_a` 1 / `mix_hub_b` 0: the
+    tyre turns with input A alone, and B is a dead shaft that turns nothing
+    (no ring, no rollers). Hold the differential at 0 (`--zero-diff`) and
+    `mix` gives both the same speed, so A carries the common drive. The
+    detent's coordinate, ga*a + gb*b with ga = mix_ring_a - mix_hub_a, is then
+    0 (the base's mix_ring 1 / 0), so the detent applies no force and its
+    observed phase stays constant. The rollers' slop must be off: no rollers."""
+    t, dt, sim = p["bike"]["rear_tire"], p["drivetrain"], p["sim"]
+    if abs(float(dt["mix_hub_b"])) > 0 or float(dt["mix_hub_a"]) != 1.0:
+        raise ValueError("bike.rear_tire: the tyre is on input A alone; set "
+                         "drivetrain.mix_hub_a 1 and mix_hub_b 0")
+    axle = _add_rear_axle(parent, p, t["radius"])
+    hub = axle.add_body(name="aow_hub")
+    hub.add_joint(
+        name="hub_spin",
+        type=mujoco.mjtJoint.mjJNT_HINGE,
+        axis=[0, 1, 0],
+        damping=dt["hub_joint_damping"],
+        frictionloss=dt["hub_joint_frictionloss"],
+    )
+    mesh = spec.add_mesh(name="rear_tire")
+    mesh.uservert = geometry.crowned_wheel_vertices(
+        t["radius"], t["width"], t["crown_radius"], sim["mesh_segments"],
+        shoulder_radius=t.get("shoulder_radius"),
+    ).flatten()
+    hub.add_geom(
+        name="rear_tire",
+        type=mujoco.mjtGeom.mjGEOM_MESH,
+        meshname="rear_tire",
+        quat=_Y_AXIS_QUAT,
+        mass=t["mass"],
+        contype=DYN_CONTYPE,
+        conaffinity=DYN_CONAFF,
+        **_part_contact(sim, "rear_tire"),
+        rgba=TIRE_BLACK,
+    )
+    _add_tire_quarters(spec, hub, t, sim["mesh_segments"], name="rear_tire")
+    _add_drive_inputs(spec, parent, p, t["width"], ring=False)
+
+
+def _add_drive_inputs(spec: mujoco.MjSpec, parent, p: dict, wheel_width: float,
+                      ring: bool) -> None:
+    """The two input shafts, the gearbox's kinematics (hub, and the ring when
+    there is one) as tendon equalities, the drive actuators and their sensors."""
+    dt = p["drivetrain"]
     # Input shafts = the two ring-gear shafts: coaxial with the rear axle, one
     # per side (XC430s attach here via belts). Lateral offset is a placeholder
     # until the mount/pulley design is final.
-    y_off = ow["width"] / 2 + dt["input_pulley_offset"]
+    y_off = wheel_width / 2 + dt["input_pulley_offset"]
     for tag, y in (("a", y_off), ("b", -y_off)):
         shaft = parent.add_body(name=f"input_{tag}", pos=[0, y, 0])
         shaft.add_joint(
@@ -670,10 +740,11 @@ def _add_aow(spec: mujoco.MjSpec, parent, p: dict) -> None:
         "gear_hub": [("hub_spin", 1.0),
                      ("input_a_spin", -dt["mix_hub_a"]),
                      ("input_b_spin", -dt["mix_hub_b"])],
-        "gear_ring": [("ring_spin", 1.0), ("hub_spin", 1.0),
-                      ("input_a_spin", -dt["mix_ring_a"]),
-                      ("input_b_spin", -dt["mix_ring_b"])],
     }
+    if ring:
+        mixes["gear_ring"] = [("ring_spin", 1.0), ("hub_spin", 1.0),
+                              ("input_a_spin", -dt["mix_ring_a"]),
+                              ("input_b_spin", -dt["mix_ring_b"])]
     for name, wraps in mixes.items():
         ten = spec.add_tendon(name=name)
         for joint, coef in wraps:
@@ -3099,7 +3170,7 @@ def tune_lighting(model: mujoco.MjModel) -> None:
 # the swing wings; and --hockey's ball. (The chainstays' drawn stubs are
 # hidden here for now, user 2026-11-04; --look full shows them.)
 # Every other bike geom is a mass shape or a drawing and is hidden.
-_BARE_KEEP = re.compile(r"^(floor.*|front_tire(_q\d+)?|roller_\d+_\w_q\d+|"
+_BARE_KEEP = re.compile(r"^(floor.*|(front|rear)_tire(_q\d+)?|roller_\d+_\w_q\d+|"
                         r"hub_drawn|hub_(lug|boss)_\d+|rollcage_(rear|front)|"
                         r"swing_wing_(left|right)(_toe)?|ball)$")
 
