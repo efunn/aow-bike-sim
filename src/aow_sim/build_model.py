@@ -2927,7 +2927,7 @@ def build_spec(
         # load-proportional in loops that call its pre_step; the rest keep this.
         # MuJoCo's default friction softness here, deliberately: see
         # gearbox_friction.SOLIMP.
-        frictionloss=float(p["servos"]["xc330_t181"]["friction_static_nm"])
+        frictionloss=float(p["servos"][steer_servo_name(p)]["friction_static_nm"])
         * float(bike["steering"]["gear_ratio"]),
     )
     # The headset's reaction, for the headset friction's load term
@@ -2987,8 +2987,9 @@ def build_spec(
 
     _add_aow(spec, chassis, p)
 
-    # Steering actuator: XC330 in extended position mode through the steering gear.
-    xc330 = p["servos"]["xc330_t181"]
+    # Steering actuator: XC330 (or `bike.steering.servo`) in extended position
+    # mode through the steering gear.
+    xc330 = p["servos"][steer_servo_name(p)]
     ratio = bike["steering"]["gear_ratio"]
     act = spec.add_actuator(name="steer")
     # Under `duty` the actuator is kp ONLY, so forcerange clips kp*err alone --
@@ -3291,6 +3292,12 @@ def build_args(model: mujoco.MjModel) -> dict:
     except KeyError:
         raise KeyError("this model was not made by build_model, so its build "
                        "arguments are unknown") from None
+
+
+def steer_servo_name(p: dict) -> str:
+    """The steer's servo block: `bike.steering.servo`, a variant's choice
+    (the no-diff bike's XL330), else the built bike's XC330-T181."""
+    return str(p["bike"]["steering"].get("servo", "xc330_t181"))
 
 
 def build_model(

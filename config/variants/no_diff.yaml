@@ -11,8 +11,14 @@
 # so the 4-action layout, the drive controller and teleop run unchanged: the
 # tyre turns with input A alone (mix_hub_a 1, mix_hub_b 0) and B is a dead
 # shaft. Fly with the differential held at 0 (--zero-diff), and A carries
-# the common drive. Everything else (frame, steer, wings, payload, the
-# front wheel) is the built bike's for now: stage C moves it.
+# the common drive. Everything else (frame, wings, payload, the front wheel)
+# is the built bike's for now: stage C moves it. Changed 12-10, before the
+# stage B reference: the steer is an XL330-M288 (`bike.steering.servo`), the
+# front axle has no friction, the drive's pulley and belt sit on the
+# centreline, the built bike's power board and its holder are gone (the
+# new bike has neither), the righting ballast is 0 g, and the electronics
+# are the mini's (mini.yaml: ESP32-S3, 2S Li-ion, IMU breakouts): the CoM is
+# then on the wheel plane.
 #
 # The tyre starts as the omni wheel's envelope (radius, width) with the front
 # tyre's profile and contact, so the first comparison changes the rear's
@@ -27,12 +33,23 @@ servos:
     no_load_rpm: {value: 456.0, source: datasheet}
     mass: {value: 0.018, source: datasheet}
     box_size: [0.026, 0.020, 0.034]
-  xl330_m288:   # the other drive option, no_diff_m288.yaml (values at 6.0 V)
+  xl330_m288:   # the steer, and the other drive option (no_diff_m288.yaml); values at 6.0 V
+    # The datasheet's rated stall. The XC330's own line, fitted to its
+    # performance graph, came out at 0.73 of its rating (bike_params.yaml), so
+    # this is likely high; nobody has fitted the XL330's.
     stall_torque: {value: 0.60, source: datasheet}
     stall_current: {value: 1.74, source: datasheet}
     no_load_rpm: {value: 123.0, source: datasheet}
     mass: {value: 0.018, source: datasheet}
     box_size: [0.026, 0.020, 0.034]
+    # Gearbox friction: the XC330's measured values, unmeasured here. The
+    # build reads friction_static_nm; gearbox_friction.py's load terms still
+    # read the XC330 block, which holds the same numbers.
+    friction_static_fraction: {value: 0.51, source: GUESS}
+    friction_static_nm: {value: 0.0051, source: GUESS}
+    friction_running_fraction: {value: 0.15, source: GUESS}
+    friction_running_nm: {value: 0.0057, source: GUESS}
+    friction_stick_speed: {value: 0.05, source: model}
 
 drivetrain:
   drive_servo: xl330_m077
@@ -46,6 +63,27 @@ drivetrain:
   mix_hub_b: {value: 0.0, source: design}
 
 bike:
+  steering:
+    servo: xl330_m288   # the steer is an XL330, as on the mini (was the XC330-T181)
+  front_wheel:
+    # The built bike's 0.015 N m is its fork faces rubbing the hub (the
+    # 10-28 axle nut); a new front wheel turns on bearings. 0 until measured.
+    axle_friction_nm: {value: 0.0, source: design}
+  payload:
+    # The mini's electronics (mini.yaml), each in the built part's place.
+    battery:   # the REN LONG 2S Li-ion, two ~18 x 50 mm cells side by side
+      mass: {value: 0.063, source: measured}   # user, 11-04 (mini.yaml)
+      box_size: [0.036, 0.050, 0.018]
+    pi:        # the ESP32-S3 board with the bus buffer, in the Pi's place
+      mass: {value: 0.006, source: GUESS}
+      box_size: [0.018, 0.004, 0.024]
+    u2d2:      # nothing: the buffer is on the MCU board; 1 g keeps the body
+      mass: {value: 0.001, source: GUESS}
+    power_board: !drop ~   # the built bike's, 16 g at y +27.4 mm: its standing roll bias
+  ahrs:
+    # IMU + magnetometer breakouts for the 19 g TM151 (mini.yaml). Its MASS
+    # only: the sensor model is still the TM151's.
+    mass: {value: 0.003, source: GUESS}
   rear_tire:
     radius: {value: 0.0512, source: design}       # the omni wheel's outer_radius
     width: {value: 0.033, source: design}         # the omni wheel's
@@ -55,12 +93,26 @@ bike:
     # 8 roller pairs 35.0); the front wheel ~60 g.
     mass: {value: 0.060, source: GUESS}
   frame_parts:
-    servo_drive_left: {servo: xl330_m077}   # the one drive, in drive A's place
+    servo_drive_left: {servo: xl330_m077}   # the one drive, in drive A's place (on the centreline)
     servo_drive_right: !drop ~
+    servo_steer: {servo: xl330_m288}        # the XC330's place and box
+    power_holder: !drop ~   # the power board's printed holder
+    pi_carrier:   # the Pi plate's place and shape: a mount for a thumb-sized board (mini.yaml)
+      mass: {value: 0.004, source: GUESS}
+    cables:       # the weighed 41 g less the two 8 g USB cables (mini.yaml)
+      mass: {value: 0.025, source: estimate}
+    # The pulley and belt moved from y +27.6 mm to the centreline (user,
+    # 12-10: "just center the drive servo for now"), the rest as the built
+    # bike's. Where the belt really runs beside a 33 mm tyre is stage C's.
     drive_pulley_left:
       mass: {value: 0.004, source: GUESS}   # 21T 3M, as the mini's
+      geoms:
+        - {type: cylinder, pos: [0.0853, 0.0, 0.0652], size: [0.0372, 0.0172], quat: [0.70711, -0.70711, 0.0, 0.0]}
     drive_belt_left:
       mass: {value: 0.004, source: GUESS}   # 6 mm 3M, as the mini's
+      geoms:
+        - {type: box, pos: [0.0244, 0.0, 0.0477], size: [0.1047, 0.009, 0.0015], quat: [0.90549, 0.0, -0.42437, 0.0], share: 0.5}
+        - {type: box, pos: [0.0525, 0.0, 0.011], size: [0.1047, 0.009, 0.0015], quat: [0.97719, 0.0, -0.21236, 0.0], share: 0.5}
     drive_pulley_right: !drop ~
     drive_belt_right: !drop ~
 
@@ -70,6 +122,14 @@ sim:
       # The front tyre's measured contact as the starting design: 0.049 mm
       # sink at its 4.2 N (bike_params.yaml's contact_parts note).
       solref: {value: [-44321.0, -249.0], source: design}
+
+righting:
+  module:
+    ballast:
+      # Not fitted (user, 12-10): 0 g builds no geom. It may come back as a
+      # balance lever; its position is already `at` [out, up from the rod,
+      # fore] mm, so a variant or a sweep can move it.
+      mass: {value: 0.0, source: design}
 
 drivetrain_model:
   servo:
@@ -94,3 +154,11 @@ drivetrain_model:
 
 actuators:
   drive_kv: 0.011087   # the ideal plant's droop: 0.228 / 47.75 / 0.65625^2
+  # The steer, XL330-M288, by the XC330's rules (bike_params.yaml's steer
+  # block): kp per unit, kv (the droop) and the armature scale with the
+  # stall torque. The firmware's P 900 and the 4 ms delay stay.
+  steer_kp_per_unit: {value: 1.918e-3, source: GUESS}  # 1.8732e-3 x 0.60/0.586: 1.73 at P 900
+  steer_kv: 0.04658                                    # 0.60 / 12.88 rad/s
+  # The XC330's measured armature at its mechanical time constant (8.1 ms,
+  # 4.03e-4 x 11.83 / 0.586), taken to the M288: 0.0081 x 0.60 / 12.88.
+  steer_armature: {value: 3.79e-4, source: GUESS}

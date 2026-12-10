@@ -449,7 +449,8 @@ VARIANT_NEW_PARENTS = (("servos",),)
 # with its own contact; derive_rear_tire carries its radius to the readers of
 # omni_wheel.outer_radius.
 VARIANT_NEW_KEYS = (("drivetrain", "drive_servo"), ("bike", "rear_tire"),
-                    ("sim", "contact_parts", "rear_tire"))
+                    ("sim", "contact_parts", "rear_tire"),
+                    ("bike", "steering", "servo"))
 
 
 class _Replace(dict):
