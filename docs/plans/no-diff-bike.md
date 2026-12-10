@@ -1,6 +1,6 @@
 # The no-diff bike
 
-> **Status: ACTIVE, stage A built (12-09), B next.** Opened 2026-12-09. A concept bike with
+> **Status: ACTIVE, stages A (12-09) and B (12-10) built, C started (12-10).** Opened 2026-12-09. A concept bike with
 > ONE rear drive servo and a plain rear wheel (a tire, no differential, no
 > rollers), simulated as its own variant overlay. Owns: how it is modelled,
 > how the sim is used to design its wheels and geometry, and in what order.
@@ -30,7 +30,7 @@ not the rear wheel, so dropping it costs nothing there.
 | rear | omni wheel: bevel differential, 16 geared rollers | a tire on one axle |
 | rear drive | 2 x XC430-W150, 3:1 belts | 1 x XL330: M077 or M288, each at its own ratio (a BLDC later, maybe) |
 | front | the original bike's wheel, crown modelled | a tire designed with the rear |
-| steer | XC330, fork offset 0 | likely an XL330; **fork offset stays 0** |
+| steer | XC330, fork offset 0 | XL330-M288 (modelled from 12-10); **fork offset stays 0** |
 | wings | one swing servo | the same for now; skid pads or rollers later, maybe |
 | controller | Pi 3B+, TM151 | ESP32 and the ST IMU from `aow-bike-hw` (`docs/requirements.md`); not critical yet |
 
@@ -64,9 +64,9 @@ separates it from the others.
 
 | level | controller | answers | tool |
 |---|---|---|---|
-| 0 | none: released, coasting | passive behaviour. How fast it falls from a small lean, whether the front steers into the lean with the steer limp (self-steer), how far it coasts, whether the front shimmies | new script (stage B) |
-| 0.5 | none: an analytic plant model | the open-loop modes against speed (weave, capsize), per geometry, from a linearisation | `control/linearize.py`, if it fits on a tire |
-| 1 | a hand-tuned PID, steer from roll, at a constant drive speed | how WIDE the band of gains that balances is, per speed. A wide band is a forgiving bike. No training, no seeds | new script (stage B) |
+| 0 | none: released, coasting | passive behaviour. How fast a small lean grows, with the steer held by its servo or torque-off (what the steering geometry does by itself), how far it coasts | `analysis/design/passive.py` |
+| 0.5 | none: an analytic plant model | the open-loop modes against speed (weave, capsize), per geometry, from a linearisation | tried 12-10 and dropped: see Stage B |
+| 1 | a hand-tuned PD, steer from roll, at a constant drive speed | how WIDE the band of gains that balances is, per speed. A wide band is a forgiving bike. No training, no seeds | `analysis/design/pid_band.py` |
 | 2 | an existing policy, flown out of distribution (v7 with the diff held at 0) | what a trained controller does on that geometry, roughly | `run_drive --teleop`, `analysis/policy/steer_wobble.py` |
 | 3 | a policy trained on the candidate | the real answer, for the one or two survivors | stage D, later |
 
@@ -128,8 +128,8 @@ One thing at a time, on a bike the sim already matches.
 | stage | what | state |
 |---|---|---|
 | **A** | the model: `config/variants/no_diff.yaml` (M077) and `no_diff_m288.yaml`, and a `build_model` branch that builds the rear as one wheel joint with a tire and one drive | built 12-09 |
-| **B** | the level 0 and 1 scripts (and 0.5 if it fits): release, coast and limp-steer tests; the PID gain band against speed. Run first on the built bike and on the no-diff stock geometry, so the numbers have a reference | |
-| **C** | the design sweep with B's scripts: both tires, wheelbase, rake, CoM, the two drives. Level 2 on the survivors | |
+| **B** | the level 0 and 1 scripts (and 0.5 if it fits): lean growth and coast with no controller; the PD gain band against speed. The stock no-diff layout is the reference | built 12-10; 0.5 dropped |
+| **C** | the design sweep with B's scripts: both tires, wheelbase, rake, CoM. Level 2 on the survivors. (The two drives: they don't touch balance; a speed and torque choice) | started 12-10: sweep 1 done |
 | D (later) | training on the variant: a one-servo `drivetrain_model` on CPU and GPU, and a `bike:` key in the RL config, recorded in the export. Exports as `general_puffer_nodiff_*`, apart from the October probe's `general_rl_nodiff_2` | |
 | E (later) | hardware: the poured tire measured and fitted back into A's model; ridden on the Pi bike with `--zero-diff` until the new controller exists | |
 
@@ -176,7 +176,7 @@ changes the rear's mechanism, not its size.
 
 | | built bike | `no_diff.yaml` (M077) | `no_diff_m288.yaml` |
 |---|---|---|---|
-| mass (model) | 1080 g | 853 g | 853 g |
+| mass (model) | 1080 g | 853 g at stage A; 648 g from 12-10 (Stage B) | the same |
 | belt, servo : wheel | 45 : 15 x 2 drives | 21 : 32 | 32 : 21 |
 | wheel no-load | 33.3 rad/s, 1.70 m/s | 31.3 rad/s, 1.60 m/s | 19.6 rad/s, 1.00 m/s |
 | stall at the wheel | 1.07 N m (two in common) | 0.35 N m | 0.39 N m |
@@ -207,3 +207,193 @@ in 4 s, the same as on the built bike's model.
 Tests: `tests/test_variants.py` (`pure`: `!drop`, the variant's keys) and
 `tests/test_no_diff_bike.py` (`geometry`: one tyre and its contact, the
 gearing, the mix check, the mass).
+
+## Stage B: the level 0 and 1 scripts (built 12-10)
+
+`analysis/design/`: `plant.py` (load a bike as `path[:wheelbase=..,rake=..]`,
+roll it straight at v, the steer held or torque-off), `passive.py` (level 0)
+and `pid_band.py` (level 1). Both default to `config/variants/no_diff.yaml`,
+take any number of bikes and a `--tag`, and write
+`analysis/design/plots/{passive,pid_band}_<tag>.png`. On the M4: 8 s, and
+35 s for the full 1008-flight gain grid (every flight its own job on 10
+cores). `pid_band.py --fast` flies every other kp and kd, a quarter of the
+flights, in 10 s: coarser edges (0.3 m/s reads 35 % and kp from 3.0), for
+screening a sweep, with the full grid on the survivors.
+
+```bash
+python analysis/design/passive.py
+```
+```bash
+python analysis/design/pid_band.py
+```
+
+**The reference layout** (12-10, the user's calls, in `no_diff.yaml`). The
+first results came from stage A's layout, which still carried the built
+bike's parts. They are superseded and not kept here.
+- The steer is an XL330-M288 (`bike.steering.servo`, a new variant key). Its
+  stall, kp, droop and armature are scaled from the XC330's by the same rules
+  bike_params uses; its gearbox friction is the XC330's. All are GUESS.
+- The electronics are the mini's: ESP32-S3, 2S Li-ion, IMU breakouts. The
+  built bike's power board and its holder are gone.
+- The righting ballast is 0 g. Its `at` stays, for trying it later as a
+  balance lever.
+- The front axle has no friction (0.015 N m was the built bike's fork rubbing
+  its hub). The drive's pulley and belt sit on the centreline.
+- **648 g, CoM 96.7 mm ahead of the rear axle, 100.8 up, 0.04 mm left.** At
+  0.7 mm off-centre the bike fell the same way every time and the lower gains
+  failed on that alone.
+
+**Level 0: how fast a small lean grows** (`passive_stock.png`). From one
+rolling state, two copies are kicked to +-0.5 deg/s of roll; half their
+difference grows like exp(lam t). It's fitted over up to 2 s and averaged
+over 3 wheel phases (spread mostly under +-0.03). The CoM is centred for the
+test, so the reference stays upright.
+
+| v m/s | -0.6 | 0.15 | 0.3 | 0.45 | 0.6 | 0.9 | 1.2 |
+|---|---|---|---|---|---|---|---|
+| steer held (servo) | 0.7 | 4.3 | 4.1 | 3.5 | 1.0 | 1.0 | 1.1 |
+| steer torque-off | 2.8 | 4.3 | 2.7 | 2.8 | 3.1 | 3.6 | 3.9 |
+
+lam in 1/s, lower is easier. Torque-off = no position loop and no back-EMF
+drag, the gearbox's friction only (torque off and no command are the same
+on the servo, user).
+- **Nothing is self-stable,** but above ~0.5 m/s the servo-held steer
+  nearly is: about 1 /s, a slow oscillation (~2.6 s period at 0.6). The
+  servo's position loop is compliant (kp 1.7 N m/rad), so the front
+  deflects ~0.4 deg into the lean and catches it.
+- **Torque-off is better only at 0.3-0.45 m/s.** Above that the free front
+  over-steers, and it gets worse with speed.
+- **At walking pace (0.15-0.3) the lean grows at ~4 /s** whatever the steer
+  does. That's the case the geometry sweep has to improve.
+
+**Coast** (drives torque-off, held upright): 4.7 m from 1.2 m/s, 0.77 from
+0.3. With no front axle friction left, this is the rear tyre's and the
+hub's rolling losses.
+
+**Level 1: the PD gain band** (`pid_band_stock.png`). steer = -(kp roll +
+kd roll_rate), 200 Hz, true roll, clipped at 45 deg. The grid is 21 kp
+(0.03-300) x 12 kd (0-1 s), each pair flown 6 s from a 15 deg/s kick.
+Passes: under 20 deg throughout, under 3 deg RMS over the last 2 s, steer
+on its clip under 10 % of that.
+
+| v m/s | passing | kp min | kp max |
+|---|---|---|---|
+| 0.3 | 39 % | 1.2 | 119 |
+| 0.6 | 50 % | 0.03 (grid edge) | 75 |
+| 0.9 | 68 % | 0.03 (grid edge) | 119 |
+| 1.2 | 72 % | 0.03 (grid edge) | 75 |
+
+- **From 0.6 m/s the band reaches the grid's bottom,** because with kd
+  near 1 the held steer barely needs a kp at all (level 0's ~1 /s).
+- **The upper edge (75-119) is the steer saturating.**
+- **0.3 m/s is the narrow case:** it needs kp above 1.2 at any kd. Pushing
+  that edge down, and the passing share up, is what stage C compares
+  geometries on.
+
+**Reverse is out of level 1.** The PD balances nothing in reverse, with
+either steer sign (checked on stage A's layout). With the CoM ahead of the
+rear axle, a steer's first push on the CoM comes from the yaw acceleration,
+x_c v (d steer/dt) / L, which flips with v, while the turn's
+v^2 tan(steer) / L does not. So reversing is non-minimum phase. v7 does
+reverse on the no-diff model, so the plant can be balanced, but not by
+this. Reverse stays at level 2.
+
+**Level 0.5 was dropped.** One physics step linearised with
+`mjd_transitionFD` gives eigenvalues, but the soft contacts switch within a
+step: the same bike at the same speed read 0.2-7.6 /s across 8 wheel phases
+4 ms apart (stage A's layout, 0.6 m/s). The paired kick averages along a
+trajectory instead, and replaces it. `control/linearize.py` wasn't tried; it
+fits the LQR's reduced state.
+
+**Caveats.**
+- Truth sensing and no AHRS: the bands are optimistic.
+- The XL330 steer and its friction are scaled guesses. A sine sweep like the
+  XC330's (`analysis/servo/steer_response.py`) would replace them.
+- The drive choice (M077 or M288) doesn't touch balance: the two agreed
+  within noise on stage A's layout. It's a speed and torque choice only.
+
+## Stage C: the design sweep (started 12-10)
+
+`analysis/design/sweep.py` moves ONE lever at a time from the stock
+`no_diff.yaml` (`plant.LEVERS`: wheelbase, rake, both wheels' radius and
+crown, rear width, a 30 g ballast's height) and scores each version at 0.3
+and 0.6 m/s. Level 1 uses the `--fast` gain grid. 32 versions take 156 s.
+`plant.rolling` now settles with pitch free, so unequal wheels sit at their
+own pitch. A version where anything but the tyres touches the floor while
+rolling upright is reported and not scored (`plant.frame_on_floor`).
+
+```bash
+python analysis/design/sweep.py
+```
+
+**Sweep 1 (12-10, `sweep_levers.png`).** Scores at 0.3 m/s unless noted;
+stock is crown 80 mm on both tyres:
+
+| lever | best value tried | pass % 0.3 / 0.6 | lam held / torque-off | stock |
+|---|---|---|---|---|
+| rear crown | 200 mm | 85 / 77 | 0.22 / 0.39 | 38 / 47, 4.1 / 2.7 |
+| rear crown | flat | 83 / 74 | -0.09 / 0.08 | |
+| front crown | flat | 82 / 77 | -0.68 / -0.80 | |
+| front crown | 200 mm | 71 / 74 | 0.84 / 0.87 | |
+| rake | 30-40 deg | 35-36 / 52-53 | 4.1 / 3.1-3.6 | |
+| wheelbase | 160 mm | 39 / 53 | 3.9 / 2.5 | |
+
+- **The tyres' cross-section decides balance; everything else is second
+  order.** A crown of 200 mm or flat on either tyre lifts the passing share
+  from 38 % to 71-85 % and stops the lean growing. A crown of 20-40 mm makes
+  it worse (lam 6-7, 20-32 %).
+- **Why, as far as checked: the bike stands on its tyres.** A tyre rolling
+  on a curved tread pivots about the tread's centre of curvature, a crown
+  radius above the contact. With the crown above the CoM (~100 mm up), the
+  bike sits below its pivot and rights itself, like a rocking chair. That's
+  the textbook mechanism; the sim agrees with it but no derivation was done
+  here. Checked directly: standing still, steer held, the 200 mm and flat
+  crowns recovered from roll kicks up to 30 deg/s and fell at 60. Stock
+  falls from 5. Only the two tyres touched the floor.
+- **The margin is limited by the tread's width.** Once the contact rolls off
+  the tread onto the shoulder, the bike is unstable again. So for a flat or
+  big-crown tyre, width becomes the lever, which this sweep didn't vary
+  (rear width at crown 80 barely moved anything).
+- **Rake: 0 is clearly bad** (no trail: 18 % passing). 30-40 deg helps at
+  0.6 m/s but not at 0.3.
+- **Shorter is slightly better**, and so are smaller front and rear wheels.
+  The ballast hardly matters at 30 g.
+- **Coast** is 1.8-2.2 m from 0.6 m/s across all of them.
+- **Invalid:** rear radius 35 mm. The built frame's rear pads
+  (`hub_frame_contact_*`) reach the floor, and the bike stood on them. It
+  first scored 79 %, which was the frame, not the wheel.
+
+**What this means for the design (user, 12-10):** a fat, flat rear tyre.
+The front tyre's profile has to keep a good contact across the WHOLE steer
+range. Balancing policies steer mostly straight ahead, rarely past 30-45
+deg, but the bike should still work at large steer angles: the plant can do
+moves there that RL balance training rarely finds (user). With rake θ,
+steering δ cambers the front wheel by about asin(sin θ sin δ) against the
+floor: 10 deg at δ = 30, 14 deg at 45, and the full rake, 20 deg, at 90.
+Staying on the tread at 90 needs a crown radius ≤ (tread half-width) /
+sin θ, about 35 mm on today's 24 mm front, or a wider tread for a flatter
+crown. Small crowns are what made balance worse here, so the front is a
+trade-off between that contact and straight-line balance.
+
+**Next (sweep 2):**
+- **A combined grid:** a flat or big-crown rear at several widths, against
+  front crowns and widths sized to the rake.
+- **A standing margin:** the largest roll kick survived at rest.
+- **The front contact's position across the steer range** (0, 45, 90 deg).
+
+**Caveats.**
+- **The tyre contact is MuJoCo's:** a crowned mesh on a plane, with the
+  front tyre's measured stiffness. A poured urethane tyre flattens under
+  load, which acts like a bigger crown.
+- **"Stands on its tyres" also means it resists leaning.** A bike has to
+  lean to turn; at these speeds the lean for a turn is small (v^2 / g R),
+  but that hasn't been checked.
+- **The built bike's real front tread** is a 10 mm flat, modelled as crown
+  80 (bike_params, `crown_radius: model`) so the contact point doesn't jump
+  across the flat from step to step. A real flat may balance a little
+  differently from the model; the crown is a deliberate trade.
+- **Straight lines only.** Levels 0 and 1 roll straight at a constant
+  speed, so they favour the flattest, widest tyres without limit. Turning,
+  and contact at large steer angles, need their own test before a tyre is
+  chosen.
+
