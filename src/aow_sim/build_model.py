@@ -685,10 +685,8 @@ def _add_rear_tire(spec: mujoco.MjSpec, parent, p: dict) -> None:
         frictionloss=dt["hub_joint_frictionloss"],
     )
     mesh = spec.add_mesh(name="rear_tire")
-    mesh.uservert = geometry.crowned_wheel_vertices(
-        t["radius"], t["width"], t["crown_radius"], sim["mesh_segments"],
-        shoulder_radius=t.get("shoulder_radius"),
-    ).flatten()
+    verts, t_width, t_side = geometry.tyre_vertices(t, sim["mesh_segments"])
+    mesh.uservert = verts.flatten()
     hub.add_geom(
         name="rear_tire",
         type=mujoco.mjtGeom.mjGEOM_MESH,
@@ -700,7 +698,8 @@ def _add_rear_tire(spec: mujoco.MjSpec, parent, p: dict) -> None:
         **_part_contact(sim, "rear_tire"),
         rgba=TIRE_BLACK,
     )
-    _add_tire_quarters(spec, hub, t, sim["mesh_segments"], name="rear_tire")
+    _add_tire_quarters(spec, hub, {**t, "width": t_width, "shoulder_radius": t["radius"] - t_side},
+                       sim["mesh_segments"], name="rear_tire")
     _add_drive_inputs(spec, parent, p, t["width"], ring=False)
 
 
@@ -2955,10 +2954,8 @@ def build_spec(
 
     fw = bike["front_wheel"]
     tire = spec.add_mesh(name="front_tire")
-    tire.uservert = geometry.crowned_wheel_vertices(
-        fw["radius"], fw["width"], fw["crown_radius"], p["sim"]["mesh_segments"],
-        shoulder_radius=fw.get("shoulder_radius"),
-    ).flatten()
+    verts, fw_width, fw_side = geometry.tyre_vertices(fw, p["sim"]["mesh_segments"])
+    tire.uservert = verts.flatten()
     play = p.get("wheel_play") or {}
     # the headset's lever: its pivot (the fork top) above the ground contact
     head = _play_body(steer, "headset_play", play.get("headset"),
@@ -2983,7 +2980,10 @@ def build_spec(
         **_part_contact(p["sim"], "front_tire"),
         rgba=TIRE_BLACK,                # the spoke cover drawn on it below
     )
-    _add_tire_quarters(spec, front, fw, p["sim"]["mesh_segments"])
+    # the cover sizes itself to the tyre as built (a `profile` derives both)
+    _add_tire_quarters(spec, front, {**fw, "width": fw_width,
+                                     "shoulder_radius": fw["radius"] - fw_side},
+                       p["sim"]["mesh_segments"])
 
     _add_aow(spec, chassis, p)
 

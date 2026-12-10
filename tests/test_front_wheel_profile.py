@@ -91,3 +91,44 @@ def test_override_replaces_shape_only():
     for bad in ("100,28", "round", "100,24,13,inf"):
         with pytest.raises(SystemExit):
             _front_wheel_override(params, bad)
+
+
+# ---- geometry.curvature_profile: a tyre from rho(camber) knots -------------
+# Also invalidated by `geometry.curvature_profile` / `tyre_vertices`.
+
+def test_the_crown_shoulder_splice_as_knots_lies_on_its_two_arcs():
+    R, w, rc, rs = 0.05125, 0.024, 0.080, 0.007
+    a = np.degrees(np.arcsin((w / 2 - rs) / (rc - rs)))
+    z, r = geometry.curvature_profile(R, [[0, rc], [a, rc], [a, rs], [90, rs]])
+    assert 2 * z.max() == pytest.approx(w, abs=1e-12)
+    crown = np.abs(z) <= rc * np.sin(np.radians(a)) + 1e-12
+    assert np.allclose(np.hypot(z[crown], r[crown] - (R - rc)), rc, atol=1e-12)
+    zc = (rc - rs) * np.sin(np.radians(a))
+    rc0 = R - rc + (rc - rs) * np.cos(np.radians(a))
+    assert np.allclose(np.hypot(np.abs(z[~crown]) - zc, r[~crown] - rc0), rs, atol=1e-12)
+
+
+def test_the_contact_for_a_camber_is_where_the_surface_tilts_by_it():
+    # the definition the knots rest on: at sample k (camber g_k) the
+    # surface's slope dr/dz is -tan(g_k); a linear taper, no steps
+    z, r = geometry.curvature_profile(0.05, [[0, 0.08], [10, 0.02], [30, 0.004]])
+    h = len(z) // 2
+    zc, rc = z[h:], r[h:]
+    slope = np.diff(rc) / np.diff(zc)
+    mid = np.radians(np.arange(0.5, 89.6, 1.0))[:len(slope)]
+    assert np.allclose(-slope, np.tan(mid), rtol=2e-3)
+
+
+def test_a_tyre_without_profile_knots_builds_exactly_as_before():
+    t = {"radius": 0.05125, "width": 0.024, "crown_radius": 0.080, "shoulder_radius": 0.007}
+    v, w, side = geometry.tyre_vertices(t, 64)
+    assert np.array_equal(v, geometry.crowned_wheel_vertices(0.05125, 0.024, 0.080, 64,
+                                                             shoulder_radius=0.007))
+    assert (w, side) == (0.024, 0.05125 - 0.007)
+
+
+@pytest.mark.parametrize("knots", [[[5, 0.08]], [[0, 0.08], [95, 0.01]],
+                                   [[0, 0.08], [10, -0.01]], [[0, np.inf]]])
+def test_bad_knots_are_refused(knots):
+    with pytest.raises(ValueError):
+        geometry.curvature_profile(0.05, knots)

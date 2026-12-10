@@ -89,6 +89,74 @@ def crowned_wheel_vertices(
     return np.vstack(rings + [caps])
 
 
+def curvature_profile(
+    radius: float, knots, step_deg: float = 1.0
+) -> tuple[np.ndarray, np.ndarray]:
+    """A tyre's cross-section from its RADIUS OF CURVATURE AS A FUNCTION OF
+    CAMBER: the most direct handle on how it rolls, because on a level floor
+    the contact sits where the surface's tilt equals the camber, and a
+    degree more camber moves it rho(camber) x 1 deg (in radians) across the
+    tyre. A 80 mm crown moves it 1.4 mm per degree, a 7 mm shoulder 0.12.
+
+    `knots`: [[camber deg, rho m], ...], camber rising from 0 (the crown) to
+    at most 90 (the sidewall, vertical); rho is linear between knots and held
+    past the last. Two knots at one camber make a step (the old crown +
+    shoulder splice is [[0, Rc], [a, Rc], [a, Rs], [90, Rs]] with
+    a = asin((w/2 - Rs) / (Rc - Rs))); without steps the curvature is
+    continuous. rho = inf is not allowed (a flat is a large rho).
+
+    The surface at tilt g, integrated from the crown:
+        z(g) = int_0^g rho cos,   r(g) = radius - int_0^g rho sin
+    so the WIDTH IS DERIVED (2 z(90 deg)), not given. Sampled every
+    `step_deg` of tilt, mirrored about the mid-plane: (z, r) from -w/2 to
+    +w/2, each point a contact for one camber."""
+    k = np.asarray(knots, dtype=float)
+    if k.ndim != 2 or k.shape[1] != 2 or len(k) < 1:
+        raise ValueError("knots: [[camber deg, rho m], ...]")
+    if k[0, 0] != 0 or np.any(np.diff(k[:, 0]) < 0) or k[-1, 0] > 90:
+        raise ValueError("knots: camber from 0, non-decreasing, at most 90 deg")
+    if np.any(~np.isfinite(k[:, 1])) or np.any(k[:, 1] <= 0):
+        raise ValueError("knots: rho finite and > 0")
+    # fine grid that lands on every knot, so a step stays a step
+    g = np.unique(np.concatenate([np.arange(0.0, 90.0, step_deg), [90.0], k[:, 0]]))
+    # per sub-interval, rho at its midpoint: a step knot (same camber twice)
+    # switches rho exactly there
+    mid = 0.5 * (g[1:] + g[:-1])
+    rho = np.interp(mid, k[:, 0], k[:, 1], right=k[-1, 1])
+    a, b = np.deg2rad(g[:-1]), np.deg2rad(g[1:])
+    dz = rho * (np.sin(b) - np.sin(a))          # exact for constant rho
+    dr = rho * (np.cos(a) - np.cos(b))
+    z = np.concatenate([[0.0], np.cumsum(dz)])
+    r = radius - np.concatenate([[0.0], np.cumsum(dr)])
+    if r[-1] <= 0:
+        raise ValueError("profile curls past the axle: rho too large for the radius")
+    return np.concatenate([-z[:0:-1], z]), np.concatenate([r[:0:-1], r])
+
+
+def revolved_vertices(z: np.ndarray, r: np.ndarray, segments: int = 32) -> np.ndarray:
+    """A solid of revolution about local Z from its cross-section (z, r):
+    one ring of `segments` per profile point, plus the two axis points that
+    close the flat sidewalls in the hull. (N, 3) vertices."""
+    theta = np.linspace(0, 2 * np.pi, segments, endpoint=False)
+    rings = [np.column_stack([ri * np.cos(theta), ri * np.sin(theta), np.full(segments, zi)])
+             for zi, ri in zip(z, r)]
+    half = float(np.max(np.abs(z)))
+    return np.vstack(rings + [np.array([[0.0, 0.0, -half], [0.0, 0.0, half]])])
+
+
+def tyre_vertices(t: dict, segments: int) -> tuple[np.ndarray, float, float]:
+    """A tyre block (`bike.front_wheel`, `bike.rear_tire`) as (vertices,
+    width, sidewall radius): from its `profile` knots when it has them
+    (`curvature_profile`; `width`, `crown_radius` and `shoulder_radius` are
+    then unused), else the crown + shoulder of `crowned_wheel_vertices`."""
+    if t.get("profile") is not None:
+        z, r = curvature_profile(t["radius"], t["profile"])
+        return revolved_vertices(z, r, segments), 2 * float(z.max()), float(r[-1])
+    v = crowned_wheel_vertices(t["radius"], t["width"], t["crown_radius"], segments,
+                               shoulder_radius=t.get("shoulder_radius"))
+    return v, t["width"], t["radius"] - (t.get("shoulder_radius") or 0.0)
+
+
 def roller_radius_at(s: np.ndarray, roller: dict) -> np.ndarray:
     """Roller surface radius at axial offset |s| from the axle midpoint.
 

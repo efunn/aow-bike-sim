@@ -4,6 +4,8 @@ rear tyre on input A alone, the omni wheel's ring and rollers gone.
 WHAT INVALIDATES THIS FILE: `build_model._add_rear_tire` / `_add_drive_inputs`,
 `params.derive_rear_tire`, or config/variants/no_diff*.yaml.
 """
+from pathlib import Path
+
 import mujoco
 import numpy as np
 import pytest
@@ -62,3 +64,22 @@ def test_lighter_than_the_built_bike(plant):
     built = build_model(params=load_params())
     assert m.body_subtreemass[1] < built.body_subtreemass[1] - 0.15
     assert np.isfinite(m.body_subtreemass[1])
+
+
+def test_a_tyre_profile_is_allowed_on_either_tyre(tmp_path: Path):
+    # `profile:` (geometry.curvature_profile) is new to both tyre blocks; the
+    # stock front's splice as knots builds a 24 mm tyre, the rear a taper
+    no_diff = Path(DEFAULT_PARAMS).parent / "variants" / "no_diff.yaml"
+    f = tmp_path / "profiled.yaml"
+    f.write_text(f"variant_of: {no_diff}\n"
+                 "bike:\n"
+                 "  front_wheel:\n    profile: [[0, 0.080], [3.9267, 0.080], [3.9267, 0.007], [90, 0.007]]\n"
+                 "  rear_tire:\n    profile: [[0, 0.200], [5, 0.004]]\n")
+    p = load_params(f)
+    assert p["bike"]["front_wheel"]["profile"][2] == [3.9267, 0.007]
+    m = build_model(p)
+    front = m.mesh_vertnum[m.geom_dataid[m.geom("front_tire").id]]
+    rear = m.mesh_vertnum[m.geom_dataid[m.geom("rear_tire").id]]
+    assert front > 64 * 100 and rear > 64 * 100      # 1-deg rings, not the 49-ring splice
+    d = mujoco.MjData(m)
+    mujoco.mj_forward(m, d)

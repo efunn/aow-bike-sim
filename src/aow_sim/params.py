@@ -450,7 +450,9 @@ VARIANT_NEW_PARENTS = (("servos",),)
 # omni_wheel.outer_radius.
 VARIANT_NEW_KEYS = (("drivetrain", "drive_servo"), ("bike", "rear_tire"),
                     ("sim", "contact_parts", "rear_tire"),
-                    ("bike", "steering", "servo"))
+                    ("bike", "steering", "servo"),
+                    # a tyre given as rho(camber) knots (geometry.curvature_profile)
+                    ("bike", "front_wheel", "profile"), ("bike", "rear_tire", "profile"))
 
 
 class _Replace(dict):
