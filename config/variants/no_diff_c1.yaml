@@ -1,0 +1,23 @@
+# no_diff.yaml with the front tyre chosen in stage C (docs/plans/no-diff-bike.md,
+# "Turns"): the 80 -> 4 mm taper at 36 mm wide. A variant of its own so that
+# every figure made on no_diff.yaml stays reproducible; the next sweeps
+# (the rear tyre) start here.
+#
+# From the front width sweep (score_sweep.py --tyre front; taper80 at 36 mm
+# against the stock 24 mm tyre): the turn gap at 0.3 m/s is 12 deg against
+# 36, it holds 55 deg at 0.3 m/s and 50 at 0.6 (60 / ~50 on the stock tyre),
+# and its wobble in a 50 deg turn at 0.6 m/s is 0.8 deg against 1.7. The
+# straight-line PD band is unchanged.
+variant_of: no_diff.yaml
+
+bike:
+  front_wheel:
+    width: {value: 0.036, source: design}
+    # The section's radius of curvature falls linearly from 80 mm at the crown
+    # to 4 mm at 21.36 deg of camber (geometry.curvature_profile), the camber
+    # solved for the width: `front_w=36,front_profile=0@80/?@4` in
+    # analysis/design/plant.py. Replaces crown_radius and shoulder_radius,
+    # which stay the base's and are not read.
+    profile: {value: [[0.0, 0.080], [21.36, 0.004]], source: design}
+    # Mass still the old wheel's 60 g: a wider tyre's mass and inertia are a
+    # lever of their own, not yet swept.

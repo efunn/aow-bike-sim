@@ -1,0 +1,18 @@
+# no_diff_c1.yaml with the same tyre at both ends: the front's 80 -> 4 mm
+# taper at 36 mm on the rear too (user, 12-10: "same front and back").
+# docs/plans/no-diff-bike.md, "Turns". A variant of its own so the sweeps
+# made on c1 stay reproducible.
+#
+# From score_sweep.py --tyre both --crowns (36 mm): it scores as c1 does
+# (PD band 33 / 44 % at 0.3 / 0.6 m/s, 60 / 50 deg held, turn gap 13 deg at
+# 0.3 against c1's 9). Any rounder crown on both tyres opens the gap (100 mm:
+# 39 deg). The rear alone takes more crown: 120 mm buys 45 / 65 % with the
+# same gap, at the cost of a second tyre design.
+variant_of: no_diff_c1.yaml
+
+bike:
+  rear_tire:
+    # The front's section (no_diff_c1.yaml). The radius stays the rear's
+    # 51.2 mm (the drive's gearing note), 0.05 mm under the front's.
+    width: {value: 0.036, source: design}
+    profile: {value: [[0.0, 0.080], [21.36, 0.004]], source: design}
