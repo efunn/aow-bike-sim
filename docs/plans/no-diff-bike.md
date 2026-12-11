@@ -384,10 +384,10 @@ trim that walks the lean target until the steer is where it was asked:
 
 ```bash
 python analysis/design/turn.py --v 0.3 --steers 30,60     # one bike, a few circles
-python analysis/design/turn_page.py                       # plots/turn_runs.html: 3D replay + traces
+python analysis/design/turn_page.py                       # plots/turn_runs.html: the current bike at 0.3-1.2 m/s, 3D replay + traces
 python analysis/design/lean_map.py                        # steady steer against lean, per bike
 python analysis/design/profile.py "0@80/?@4"              # draw a tyre profile
-python analysis/design/front_sweep.py                     # front width x profile, all scores
+python analysis/design/score_sweep.py --tyre front        # front width x profile, all scores
 ```
 
 | | stock no_diff, kp 15 kd 0.1 ki 0.1 |
@@ -417,12 +417,159 @@ python analysis/design/front_sweep.py                     # front width x profil
   The stock shape made wider keeps its gap and loses tight turns (its 80 mm
   crown is still under the contact at large steer). A 40 mm crown holds 60
   deg at every width but balances on 20-23 % and won't run straight at 0.3.
+- **The front is chosen (12-10): the 80 -> 4 taper at 36 mm,**
+  `config/variants/no_diff_c1.yaml`, a variant of no_diff.yaml so every
+  figure above stays reproducible. Later sweeps start from it.
+- **Rear, 24-50 mm, on that front (`rear_sweep_width.png`,
+  `score_sweep.py --tyre rear`, 292 s).** The crown radius is the lever, not
+  the width, and it trades the straight line against turns, as sweep 1
+  predicted:
 
-**Next (sweep 2):**
-- **A combined grid:** a flat or big-crown rear at several widths, against
-  front profiles (an 80 -> 4 taper, 36-42 mm) from the turn tests.
+  | rear (width 30-50 mm) | PD band 0.3 / 0.6 | turn gap 0.3 | tightest 0.3 / 0.6 |
+  |---|---|---|---|
+  | 80 mm crown, 7 mm shoulder (as is) | 33-38 / 44-45 % | 8-9 deg | 50-60 / 45-50 |
+  | 80 -> 4 taper | 33-35 / 44-47 % | 12-16 | 55-60 / 45-50 |
+  | 40 -> 4 taper | 27-29 / 33-38 % | 18 | 55 / 45-50 |
+  | 200 -> 4 taper (nearly flat) | **82 / 77-79 %** | **43-54** | **30** / 45-50 |
+
+  Width hardly matters from 30 mm; at 24 mm the stock shape's gap is back
+  to 36 deg (the rear's own tread edge, as on the front). The flat rear
+  more than doubles the gain band at every width, but at 0.3 m/s it holds
+  no steady turn between a few degrees and ~50, and nothing tighter than
+  30 deg. At 0.6 m/s every rear has a gap of ~2 deg. So the rear stays the
+  80 mm crown at 30-36 mm for now. The tightest column is at the chaotic
+  edge (+/- one 5 deg step), and the wobble panel is sparse because its
+  fixed 60 / 50 deg turns fell on most bikes.
+- **The crown, 80-200 mm at 36 mm wide, each tapering to 4 mm
+  (`rear_sweep_crown.png`, `both_sweep_crown.png`; `score_sweep.py --crowns`):**
+
+  | crown | rear only: PD 0.3 / 0.6, gap, tightest 0.3 | both tyres: PD 0.3 / 0.6, gap, tightest 0.3 |
+  |---|---|---|
+  | 80 | 35 / 44 %, 13 deg, 60 | 33 / 44 %, 13 deg, 60 |
+  | 100 | 38 / 53 %, 13, 60 | 52 / 67 %, 39, 50 |
+  | 120 | 45 / 65 %, 13, 55 | 82 / 80 %, 53, 40 |
+  | 150 | 70 / 80 %, 33, 50 | 82 / 79 %, (4), 10 |
+  | 200 | 82 / 79 %, 54, 30 | 82 / 77 %, (3), none |
+
+  The front wants the 80 mm crown: anything rounder at both ends opens the
+  gap. The rear alone takes up to 120 mm for +10 / +20 points of band with
+  the gap unchanged. The bracketed gaps are not small gaps: those bikes
+  never reach the upper branch within the lean map's 10 deg, and hold
+  nothing past 10 deg of steer at 0.3 m/s.
+- **Chosen (user, 12-10): one tyre at both ends, the 80 -> 4 taper at
+  36 mm,** `config/variants/no_diff_c2.yaml`, for simplicity over the 120 mm
+  rear's extra band. It scores as c1 does. Its turns:
+  `turn_page.py` (`plots/turn_runs.html`, which now follows the current bike):
+  steady at 50 deg / 0.6 m/s and 60 / 0.3, falls at 60 / 0.6 and 70 / 0.3.
+
+- **The corner isn't the turn limit (12-10).** In c2's tightest turns the
+  front rides the 4 mm corner (camber 22-28 deg, contact 15.5-15.9 mm off
+  centre of 18) and the falls are the front sliding out (slip angle -13 deg,
+  then the steer runs to its stop; steer torque ~0.1 of 0.6 N m). But
+  softening the corner (`score_sweep.py --tyre both --knots "0@80/?@{}"`,
+  4-12 mm at 36 and 42 mm, `both_sweep_corner.png`) holds nothing tighter
+  than 60 / 50 deg anywhere, and at 36 mm opens the gap (8 mm: 34 deg, 12:
+  41) because the corner eats the crown. Friction doesn't move it either:
+  every contact's friction at 0.8 or 1.2 (from 0.52) still holds 60 / 50
+  and falls at 65 / 55 (checked by hand with `turn.fly`, not scripted). So
+  the limit is this probe controller at large steer, where curvature goes
+  as tan(steer) and a degree of steer error is a large change of path; the
+  4 mm corner stays.
+
+- **Rake against wheelbase on no_diff_c2 (12-10, `score_sweep.py --vary
+  rake=10,...,35 --by wheelbase=0.12,...,0.2005`, 470 s,
+  `score_sweep_rake_wheelbase.png`).** Tightest turns as RADIUS, since a
+  shorter bike needs less steer for the same circle:
+
+  | wheelbase | rake 15-20: PD 0.3 / 0.6, gap 0.3, tightest R 0.3 / 0.6 mm |
+  |---|---|
+  | 120 | 35 / 64-68 %, 10-12 deg, 104-107 / 215-221 |
+  | 140 | 36-38 / 56-59 %, 8-12, 104-122 / 173-178 |
+  | 160 | 38-39 / 48-50 %, 8-12, 98-116 / 166-170 |
+  | 180 | 33-38 / 39-47 %, 10-12, 108-111 / 186-192 |
+  | 200 (now) | 32-35 / 41-47 %, 12-13, 120-123 / 179-208 |
+
+  - **Rake 15-20 at every wheelbase.** From 25 the 0.3 m/s turn gap opens
+    (26-43 deg); 35 holds nothing past 30 deg at 0.3 (its small "gap" is
+    the lean map never reaching the upper branch); 10 loses the tight 0.6
+    m/s turns (R 280-350 mm). Rake here also moves trail (fork offset 0:
+    trail = r tan rake, 9-36 mm).
+  - **Shorter is better down to ~140 mm.** The 0.6 m/s band rises (47 ->
+    56-59 % at 140) and the 0.3 band holds; the tightest circles are as
+    tight or tighter (0.6 m/s: ~170 mm against ~180-210). At 120 the band
+    rises again but the 0.6 m/s circles open up (215-221 mm).
+  - **Why shorter helps at 0.6 m/s** (full grid, rake 20, by hand): the
+    stable gains extend DOWNWARD, kp from 1.2 (200 mm) to 0.75 (160) to
+    the grid's floor of 0.03 (120) at small kd; the top end barely moves
+    (30-48). A degree of steer moves the wheels' line under the CoM
+    faster on a short bike (lateral acceleration ~ v^2 / L x steer +
+    v a / L x steer rate, a the CoM's distance from the rear contact), and
+    the CoM stays ~86-97 mm ahead of the rear axle, so a / L goes 0.48 ->
+    0.72 and the front carries most of the weight. At 0.3 m/s the lower
+    edge stays at kp ~2-5 for every wheelbase: something else sets it
+    there (not established).
+  - **At 0.9 and 1.2 m/s (`score_sweep.py --vary wheelbase=... --by
+    rake=15,20 --speeds 0.3,0.6,0.9,1.2`, 291 s,
+    `score_sweep_wheelbase_rake.png`).** The straight line gets easier
+    with speed and wheelbase stops mattering: 58-74 % at 0.9 and 1.2 for
+    every wheelbase from 140, no turn gap (under 1 deg). The 120 mm bike at
+    rake 15 won't run straight at 1.2. Turns get much wider: the tightest
+    held is 20-30 deg of steer at 0.9 (R 360-530 mm) and 10-20 at 1.2
+    (R 455-970), with the steps at 10 deg so these are coarse. Two causes,
+    both measured on the 160 mm bike:
+    - **The rear slides.** Rear slip reaches -7 deg at 0.9 / 20 and -25
+      at 0.9 / 25. With every contact's friction at 1.0 (from 0.52) one
+      more step holds at each speed (0.9: 30 deg; 1.2: 20). Unlike at
+      0.3-0.6 m/s, friction is a real limit at speed.
+    - **The wide tyre needs extra lean.** On its corner the contact sits
+      ~15.6 mm inboard, so the bike leans ~8-9 deg past a point-mass
+      bike's lean (0.9 / 20: -18.6 against -10.2) to keep its CoM over the
+      contact, and that lean is what the trim and the 25 deg fall margin
+      run out of.
+  - **The CoM, separated from the wheelbase (`com_x` in plant.LEVERS:
+    the chassis's centre of mass moved in the model, mass and inertia
+    unchanged; `score_sweep.py --vary com_x=-40,...,60 --speeds
+    0.3,0.6,0.9,1.2`, 174 s, `score_sweep_com_x.png`), on the 200 mm bike
+    (CoM 97 mm ahead of the rear axle, 48 %):**
+
+    | com_x (CoM at) | PD 0.3 / 0.6 / 0.9 / 1.2 | gap 0.3 | tightest R 0.3 / 0.6 / 0.9 / 1.2 mm |
+    |---|---|---|---|
+    | -40 (28 %) | 29 / 48 / 53 / 53 %, not straight at 1.2 | 10 | 149 / 254 / 586 / - |
+    | -20 (38 %) | 30 / 50 / 59 / 65 % | 12 | 149 / 213 / 586 / 1210 |
+    | 0 (48 %) | 35 / 47 / 65 / 68 % | 13 | 123 / 179 / 370 / 586 |
+    | +20 (58 %) | 38 / 47 / 64 / 70 % | 29 | 149 / 179 / 370 / 586 |
+    | +40 (68 %) | 36 / 45 / 67 / 68 % | 32 | 149 / 179 / 370 / 1210 |
+    | +60 (78 %) | 32 / 52 / 65 / 62 % | 7 | 254 / 213 / 586 / 1210 |
+
+    - **The short wheelbase's 0.6 m/s gain is the length, not the CoM.**
+      The 200 mm bike with its CoM at 68-78 % (where the 120 mm bike's
+      sits) balances on 45-52 % at 0.6 m/s, against 68 % for the 120 mm
+      bike. So the 1/L in the steer's authority does it.
+    - **Mid-wheelbase is best for turns.** Back (-20, -40) widens the
+      0.6 m/s circles (213-254 mm against 179) and fails to run straight
+      at 1.2; forward (+20, +40) opens the 0.3 m/s turn gap to 29-32 deg;
+      +60 holds only 40 deg at 0.3.
+    - Caveat: at 1.2 m/s "held" means not fallen. The turn page's 1.2 /
+      20 run drives a 350 mm circle for a 586 mm command, rear slip -25
+      deg: a slide.
+    - **A drift on purpose (by hand, not scripted).** That slide comes from
+      the trim walking the lean out (-15 deg at 1.5 s to -22 at 8 s) until
+      the rear, carrying 52 % of the weight and driving, lets go (slip -4
+      -> -14 -> -22 deg); the ground speed falls to ~0.9 m/s with the rear
+      wheel still at 1.2. Holding a fixed lean with lean_map's PD, ramped
+      over 6 s: at 1.2 m/s, 22 deg settles into a steady drift (rear slip
+      -20 +/- 2, front -3, ground 0.94 m/s, R 381 mm on 10 deg of steer,
+      whose kinematic circle is 1.2 m). 20 deg only slips (-10); 24 and
+      up fall. At 0.9 m/s every lean from 20 falls. A ~2 deg window, at
+      the top speed only.
+  - **The PD band has ~2-3 points of noise:** c2 itself reads 33 / 44 %
+    in the crown sweep and 35 / 47 % here, from a 0.004 deg difference in
+    a solved knot. Read differences under ~5 points as equal.
+
+**Next (sweep 3), from no_diff_c2:**
+- **Tyre mass,** a design lever rather than a given: front (steer inertia,
+  spin) and rear, each held at 60 g so far, and a fork to fit the front.
 - **A standing margin:** the largest roll kick survived at rest.
-- **The front's mass at width**, held at 60 g so far, and a fork to fit it.
 
 **Caveats.**
 - **The tyre contact is MuJoCo's:** a crowned mesh on a plane, with the

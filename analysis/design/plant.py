@@ -40,6 +40,10 @@ REPO = Path(__file__).resolve().parents[2]
 # here; everything is in memory, the params file is never touched.
 LEVERS = {
     "wheelbase": "m, bike.wheelbase (chassis CoM held, as run_drive --wheelbase)",
+    "com_x": "mm, the whole bike's CoM moved forward (+) or back, in the MODEL only: the chassis "
+             "body's centre of mass shifts by com_x x (total mass / chassis mass); masses and "
+             "the chassis's inertia about its own CoM unchanged. Separates the CoM from the "
+             "wheelbase, which moves only the front end",
     "rake": "deg, bike.rake_deg (trail = r_front x tan(rake), fork offset 0)",
     "front_r": "mm, bike.front_wheel.radius",
     "front_w": "mm, bike.front_wheel.width",
@@ -95,6 +99,7 @@ def _apply(params: dict, k: str, v: float) -> dict:
 class Bike:
     label: str
     params: dict
+    com_x: float = 0.0      # m, `com_x` (applied to the built model, not the params)
 
     @property
     def trail_mm(self) -> float:
@@ -110,6 +115,9 @@ class Bike:
         `limp_drive`: the drives' position loops zeroed, their joint
         friction kept."""
         m = build_model(self.params)
+        if self.com_x:
+            c = m.body("chassis").id
+            m.body_ipos[c, 0] += self.com_x * m.body_subtreemass[0] / m.body_mass[c]
         if free_steer:
             m.dof_damping[m.joint("steer_joint").dofadr[0]] = 0.0
         names = (["steer"] if free_steer else []) + (
@@ -176,14 +184,18 @@ def load_bike(spec: str) -> Bike:
     LEVERS."""
     path, _, over = spec.partition(":")
     params = load_params(REPO / path)
+    com_x = 0.0
     for item in filter(None, over.split(",")):
         k, _, v = item.partition("=")
         if k not in LEVERS:
             raise SystemExit(f"{spec}: unknown override {k!r} "
                              f"(have {', '.join(LEVERS)})")
+        if k == "com_x":
+            com_x = float(v) / 1000.0
+            continue
         params = _apply(params, k, parse_profile(v) if k.endswith("_profile") else float(v))
     label = Path(path).stem + (f" ({over})" if over else "")
-    return Bike(label, params)
+    return Bike(label, params, com_x)
 
 
 def rolling(bike: Bike, model: mujoco.MjModel, v: float,

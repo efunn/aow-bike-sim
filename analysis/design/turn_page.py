@@ -1,17 +1,22 @@
 """The steady-turn runs of `turn.py`, as a page: a 3D replay of each run
 beside its traces. Static, one file, no server.
 
-    python analysis/design/turn_page.py                 # the default runs below
+    python analysis/design/turn_page.py                 # the current bike, the default runs below
     python analysis/design/turn_page.py --from-cache    # page only (after a template edit)
     python analysis/design/turn_page.py --runs 0.3:60,0.3:70:4 --tag tight
 
-Writes analysis/design/plots/turn_<tag>.html (tag `runs` by default) from
-analysis/design/templates/turn.html, and caches the recorded runs in
-traces/turn_page_<tag>.json. The page's bike is the browser demo's bare look
+ONE page for the bike being designed: the default is the current stage C
+variant (BIKE), and the page follows it when it moves; an older bike's runs
+are in its plan-doc numbers and its turn.py command, not in a page of its
+own. Writes analysis/design/plots/turn_<tag>.html (tag `runs` by default)
+from analysis/design/templates/turn.html, and caches the recorded runs in
+traces/turn_page_<bike>_<tag>_<hash of runs and gains>.json, so a new bike
+or a new set of runs never overwrites an older cache. The page's bike is the browser demo's bare look
 (`aow_sim.web.export.visible_geoms`): every drawn geom's shape and its body's
 pose per frame, so it replays exactly what turn.fly flew, nothing re-simulated.
 
-A run is `v:steer[:ramp]` (m/s, deg, s). Gains as turn.py's defaults unless
+A run is `v:steer[:ramp]` (m/s, deg, s), or `v:L<lean>[:ramp]` to hold a
+lean instead of a turn (turn.fly's `lean`; `1.2:L22:6` drifts). Gains as turn.py's defaults unless
 --kp/--kd/--ki.
 """
 
@@ -33,7 +38,11 @@ import turn  # noqa: E402
 from aow_sim.web.export import visible_geoms  # noqa: E402
 
 REPO = HERE.parents[1]
-RUNS = "0.6:10,0.6:30,0.6:50,0.6:60,0.3:20,0.3:45,0.3:60,0.3:70:4"
+BIKE = "config/variants/no_diff_c2.yaml"   # the current stage C bike: one tyre at both ends
+# held and just-failing turns at each speed (the fast ones from score_sweep's
+# wheelbase x rake sweep: c2 holds 30 deg at 0.9 m/s and 20 at 1.2)
+RUNS = ("0.3:20,0.3:45,0.3:60,0.3:70:4,0.6:10,0.6:30,0.6:50,0.6:60,"
+        "0.9:15,0.9:30,0.9:40,1.2:10,1.2:20,1.2:30,1.2:L22:6")
 FPS = 50
 
 
@@ -71,6 +80,17 @@ def side_view(m, d, bike) -> dict:
             "axis_at": pick(d.xanchor[j]), "axis_dir": pick(d.xaxis[j])}
 
 
+def tyre_desc(t: dict) -> str:
+    """One line for the page header: size and section."""
+    size = f"r {1000 * t['radius']:.1f} × {1000 * t['width']:.0f} mm"
+    if t.get("profile"):
+        knots = "/".join(f"{g:g}@{1000 * rho:g}" for g, rho in t["profile"])
+        return f"{size}, profile {knots} (camber° @ radius of curvature mm)"
+    sh = t.get("shoulder_radius")
+    return (f"{size}, crown {1000 * t['crown_radius']:.0f} mm, "
+            f"shoulders r {'–' if not sh else f'{1000 * sh:.0f}'} mm")
+
+
 def section(t, segments) -> list:
     """A tyre's cross-section as built (geometry.tyre_vertices): (z, r) of
     the mesh's vertices on one meridian, across the tyre."""
@@ -89,7 +109,7 @@ def heading(d, body) -> list:
     return np.round(f / np.linalg.norm(f), 4).tolist()
 
 
-def record_run(bike, m, start, v, steer_deg, ramp, kp, kd, ki, bodies):
+def record_run(bike, m, start, v, steer_deg, ramp, kp, kd, ki, bodies, lean_deg=None):
     probe = turn.Probe(m)
     floor = m.geom("floor").id
     tyres = (m.geom("front_tire").id, m.geom("rear_tire").id)
@@ -126,7 +146,8 @@ def record_run(bike, m, start, v, steer_deg, ramp, kp, kd, ki, bodies):
             "fdir": heading(d, probe.front), "rdir": heading(d, hub_body),
         })
 
-    res = turn.fly(bike, m, start, v, np.deg2rad(steer_deg), kp, kd, ki, ramp, record=rec)
+    res = turn.fly(bike, m, start, v, np.deg2rad(steer_deg), kp, kd, ki, ramp, record=rec,
+                   lean=None if lean_deg is None else np.deg2rad(lean_deg))
     k1, dg = turn.operating_point(bike, np.deg2rad(steer_deg))
     cols = {}
     for key in frames[0]:
@@ -139,14 +160,14 @@ def record_run(bike, m, start, v, steer_deg, ramp, kp, kd, ki, bodies):
                for k_, x in res.items() if k_ != "others"}
     summary = {k_: (round(float(x), 4) if isinstance(x, (float, np.floating)) else x)
                for k_, x in summary.items()}
-    return {"v": v, "steer": steer_deg, "ramp": ramp, "R_cmd": 1 / k1 if k1 else None,
+    return {"v": v, "steer": steer_deg, "lean": lean_deg, "ramp": ramp, "R_cmd": 1 / k1 if k1 else None,
             "ground_steer": float(np.rad2deg(dg)), "summary": summary,
             "others": res.get("others", []), "frames": cols}
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("bike", nargs="?", default="config/variants/no_diff.yaml")
+    ap.add_argument("bike", nargs="?", default=BIKE)
     ap.add_argument("--runs", default=RUNS)
     ap.add_argument("--kp", type=float, default=15.0)
     ap.add_argument("--kd", type=float, default=0.1)
@@ -154,7 +175,13 @@ def main():
     ap.add_argument("--tag", default="runs")
     ap.add_argument("--from-cache", action="store_true")
     a = ap.parse_args()
-    cache = REPO / "traces" / f"turn_page_{a.tag}.json"
+    import hashlib
+    stem = Path(a.bike.partition(":")[0]).stem
+    key = hashlib.sha1(f"{a.bike}|{a.runs}|{a.kp}|{a.kd}|{a.ki}".encode()).hexdigest()[:6]
+    cache = REPO / "traces" / f"turn_page_{stem}_{a.tag}_{key}.json"
+    if cache.exists() and not a.from_cache:
+        raise SystemExit(f"{cache.relative_to(REPO)} exists: traces/ is never overwritten; "
+                         "--from-cache rebuilds the page from it, or give a new --tag")
     if a.from_cache:
         data = json.loads(cache.read_text())
     else:
@@ -166,16 +193,19 @@ def main():
             g["slot"] = bodies.index(g["body"])
         starts, runs = {}, []
         for spec in a.runs.split(","):
-            parts = [float(x) for x in spec.split(":")]
-            v, s = parts[0], parts[1]
-            ramp = parts[2] if len(parts) > 2 else turn.T_RAMP
+            raw = spec.split(":")
+            lean = float(raw[1][1:]) if raw[1].startswith("L") else None
+            v, s = float(raw[0]), 0.0 if lean is not None else float(raw[1])
+            ramp = float(raw[2]) if len(raw) > 2 else turn.T_RAMP
             if v not in starts:
                 starts[v] = plant.rolling(bike, m, v)
-            r = record_run(bike, m, starts[v], v, s, ramp, a.kp, a.kd, a.ki, bodies)
+            r = record_run(bike, m, starts[v], v, s, ramp, a.kp, a.kd, a.ki, bodies, lean)
             fell = r["summary"]["fell"]
-            print(f"v {v} steer {s:g} ramp {ramp:g}: "
+            sm = r["summary"]
+            print(f"v {v} " + (f"lean {lean:g}" if lean is not None else f"steer {s:g}") + f" ramp {ramp:g}: "
                   + (f"fell at {fell:.2f} s" if fell is not None else
-                     f"R {1000 * r['R_cmd']:.0f} -> {1000 / r['summary']['k']:.0f} mm"))
+                     (f"R cmd {1000 * r['R_cmd']:.0f}, " if r["R_cmd"] else "")
+                     + f"R got {1000 / sm['k']:.0f} mm, slip F/R {sm['slip_f']:.1f}/{sm['slip_r']:.1f}"))
             runs.append(r)
         b = bike.params["bike"]
         data = {"bike": bike.label, "gains": {"kp": a.kp, "kd": a.kd, "ki": a.ki},
@@ -185,6 +215,7 @@ def main():
                          "front_crown": b["front_wheel"]["crown_radius"],
                          "front_shoulder": b["front_wheel"].get("shoulder_radius"),
                          "rear_r": bike.params["omni_wheel"]["outer_radius"],
+                         "front_desc": tyre_desc(b["front_wheel"]), "rear_desc": tyre_desc(b["rear_tire"]),
                          "mesh_segments": bike.params["sim"]["mesh_segments"]},
                 "side": side_view(m, starts[min(starts)], bike),
                 "sections": {k: section(bike.params["bike"][k], bike.params["sim"]["mesh_segments"])
@@ -192,6 +223,11 @@ def main():
                 "geoms": geoms, "meshes": meshes, "runs": runs,
                 "command": "python analysis/design/turn_page.py " + " ".join(sys.argv[1:])}
         cache.write_text(json.dumps(data, separators=(",", ":")))
+    # the command that records this page, whatever the cache once said
+    data["command"] = " ".join(["python analysis/design/turn_page.py"]
+                               + ([a.bike] if a.bike != BIKE else [])
+                               + ([f"--runs {a.runs}"] if a.runs != RUNS else [])
+                               + ([f"--tag {a.tag}"] if a.tag != "runs" else []))
     page = (HERE / "templates" / "turn.html").read_text()
     out = HERE / "plots" / f"turn_{a.tag}.html"
     out.write_text(page.replace("/*DATA*/null", json.dumps(data, separators=(",", ":"))))

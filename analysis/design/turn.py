@@ -131,13 +131,19 @@ class Probe:
 
 
 def fly(bike, m, start, v, steer_cmd, kp, kd, ki=0.1, ramp=T_RAMP,
-        record=None, after_fall=1.0, schedule=False):
+        record=None, after_fall=1.0, schedule=False, lean=None):
     """One steady turn. `record(t, d, ctl)`, if given, is called every
     control step with the controller's own numbers (ctl: steer command,
     lean target, trim, feedforward share s), and the run goes on for
     `after_fall` s past a fall so the fall can be watched. `schedule`: kp
     and kd scaled by cos^2 of the feedforward steer, holding the loop's gain
-    as the path's response to steer (sec^2) grows."""
+    as the path's response to steer (sec^2) grows. `lean` [rad, into a
+    left turn]: hold that lean instead of a turn, with no steer feedforward
+    and no trim, the target ramped in over `ramp` (steer_cmd is ignored).
+    Past the rear's grip this is how the bike drifts: 1.2 m/s, 22 deg,
+    6 s ramp (docs/plans/no-diff-bike.md, "A drift on purpose")."""
+    if lean is not None:
+        steer_cmd, ki = 0.0, 0.0
     d = mujoco.MjData(m)
     mujoco.mj_copyData(d, m, start)
     k1, dg = operating_point(bike, steer_cmd)
@@ -145,6 +151,8 @@ def fly(bike, m, start, v, steer_cmd, kp, kd, ki=0.1, ramp=T_RAMP,
     R = 1 / k1 if k1 else np.inf
     a = v * v * np.sqrt(R * R + x_c * x_c) / (R * R) if k1 else 0.0
     roll_ff = -np.sign(steer_cmd) * np.arctan(a / G)
+    if lean is not None:
+        roll_ff = -lean
     st = m.actuator("steer").id
     rate = bike.params["control"]["rate_hz"]
     every = max(1, int(round(1.0 / (rate * m.opt.timestep))))
@@ -194,7 +202,7 @@ def fly(bike, m, start, v, steer_cmd, kp, kd, ki=0.1, ramp=T_RAMP,
                          d.qvel[hub] * r_rear, probe.slip(d, probe.front),
                          probe.slip(d, probe.rear),
                          np.nan if fc is None else fc[0], np.nan if fc is None else fc[1],
-                         d.qpos[0], d.qpos[1]))
+                         d.qpos[0], d.qpos[1], float(np.hypot(d.qvel[0], d.qvel[1]))))
     if fell is not None:
         return {"fell": fell, "roll_ff": np.rad2deg(roll_ff)}
     a_ = np.array(rows)
@@ -209,6 +217,10 @@ def fly(bike, m, start, v, steer_cmd, kp, kd, ki=0.1, ramp=T_RAMP,
         "roll_sd": np.rad2deg(a_[:, 2].std()),
         "steer": np.rad2deg(a_[:, 3].mean()), "steer_sd": np.rad2deg(a_[:, 3].std()),
         "k_cmd": k1, "k": yaw_rate / v_rear if v_rear else np.nan,
+        # the path's own curvature: yaw rate over the ground speed (the free
+        # joint's horizontal velocity, sideways included), which a
+        # sliding rear (wheel faster than the bike) makes differ from k
+        "k_ground": yaw_rate / a_[:, 11].mean(),
         "v_rear": v_rear, "slip_f": a_[:, 5].mean(), "slip_r": a_[:, 6].mean(),
         "c_off": np.nanmean(off), "c_jit": np.nanstd(off),
         "c_step": np.nanmax(np.abs(np.diff(off))) if np.isfinite(off).sum() > 1 else np.nan,

@@ -97,7 +97,7 @@ ul.notes li { margin: 3px 0; }
       </tr></thead>
       <tbody id="runs"></tbody>
     </table></div>
-    <p class="note">m/s, deg, mm. Steer and lean: mean ± sd over the judged window. Slip: the wheel centre's sideways velocity against its forward one. F contact: the front contact's offset from the tyre's mid-plane (the tread is ±5 mm, the shoulders round to the sidewall at ±12). Click a row to replay it.</p>
+    <p class="note">m/s, deg, mm. Steer and lean: mean ± sd over the judged window. Slip: the wheel centre's sideways velocity against its forward one. F contact: the front contact's offset from the tyre's mid-plane (on the stock front the tread is ±5 mm and the shoulders round to the sidewall at ±12; the sections above show this bike's). Click a row to replay it.</p>
   </section>
 
   <section class="stage">
@@ -127,7 +127,7 @@ ul.notes li { margin: 3px 0; }
   <section class="panel">
     <h2>Reading it</h2>
     <ul class="notes" id="notes">
-      <li>The front tyre's contact lands on a few discrete offsets: each shoulder is 8 flat facets (about 11° each), against 33 points across the tread. In a turn the camber puts the contact on the shoulder, so the offset jumps between facets instead of rolling.</li>
+      <li>On the stock front tyre the contact lands on a few discrete offsets: each shoulder is 8 flat facets (about 11° each), against 33 points across the tread. In a turn the camber puts the contact on the shoulder, so the offset jumps between facets instead of rolling.</li>
       <li>Tyre gap below 0 is penetration, above 0 is clear of the floor. A tyre that leaves the floor here is the steer loop ringing, not the tyre mesh: the first gains (kp 30, kd 0.5) rang it at 20-25 Hz and lifted the front off on 30 % of the steps going straight, at 64 facets or 1024 alike. At these gains it stays down.</li>
     </ul>
     <p class="note" id="cmd"></p>
@@ -145,8 +145,11 @@ const css = (k) => getComputedStyle(document.documentElement).getPropertyValue(k
 const fmt = (x, n = 1) => x == null || !isFinite(x) ? "–" : x.toFixed(n);
 
 $("sub").textContent = `${D.bike}; kp ${D.gains.kp}, kd ${D.gains.kd}, ki ${D.gains.ki}. ` +
-  `Wheelbase ${(1000 * D.geom.wheelbase).toFixed(1)} mm, rake ${D.geom.rake}°, front tyre r ${(1000 * D.geom.front_r).toFixed(1)} × ${(1000 * D.geom.front_w).toFixed(0)} mm ` +
-  `(crown ${(1000 * D.geom.front_crown).toFixed(0)} mm, shoulders r ${D.geom.front_shoulder == null ? "–" : (1000 * D.geom.front_shoulder).toFixed(0)} mm), rear r ${(1000 * D.geom.rear_r).toFixed(1)} mm.`;
+  `Wheelbase ${(1000 * D.geom.wheelbase).toFixed(1)} mm, rake ${D.geom.rake}°. ` +
+  (D.geom.front_desc
+    ? `Front tyre ${D.geom.front_desc}; rear ${D.geom.rear_desc}.`
+    : `Front tyre r ${(1000 * D.geom.front_r).toFixed(1)} × ${(1000 * D.geom.front_w).toFixed(0)} mm ` +
+      `(crown ${(1000 * D.geom.front_crown).toFixed(0)} mm, shoulders r ${D.geom.front_shoulder == null ? "–" : (1000 * D.geom.front_shoulder).toFixed(0)} mm), rear r ${(1000 * D.geom.rear_r).toFixed(1)} mm.`);
 $("judge").textContent = D.t_judge;
 $("cmd").innerHTML = `Regenerate: <code>${D.command.trim()}</code>`;
 
@@ -220,13 +223,16 @@ drawSide(); drawSections();
 addEventListener("resize", () => { drawSide(); drawSections(); });
 
 // ---- run table ----------------------------------------------------------
-const name = (r) => `${r.v} m/s, ${r.steer}°` + (r.ramp !== 1.5 ? ` (ramp ${r.ramp} s)` : "");
+const name = (r) => (r.lean != null ? `${r.v} m/s, hold lean ${r.lean}°` : `${r.v} m/s, ${r.steer}°`) +
+  (r.ramp !== 1.5 ? ` (ramp ${r.ramp} s)` : "");
+const mm = (x) => x == null ? null : 1000 * x;   // R_cmd is null for a lean hold
 const tbody = $("runs");
 D.runs.forEach((r, i) => {
   const s = r.summary, tr = document.createElement("tr");
   const fell = s.fell != null;
-  const cells = [name(r), fmt(r.v, 2), fmt(r.steer, 0), fmt(r.ground_steer, 1), fmt(1000 * r.R_cmd, 0),
-    fell ? "–" : fmt(1000 / s.k, 0),
+  const cells = [name(r), fmt(r.v, 2), r.lean != null ? "–" : fmt(r.steer, 0),
+    r.lean != null ? "–" : fmt(r.ground_steer, 1), fmt(mm(r.R_cmd), 0),
+    fell ? "–" : fmt(1000 / (s.k_ground ?? s.k), 0),
     fell ? "–" : `${fmt(s.steer)} ± ${fmt(s.steer_sd)}`, fmt(s.roll_ff),
     fell ? "–" : `${fmt(s.roll)} ± ${fmt(s.roll_sd)}`, fell ? "–" : fmt(s.trim),
     fell ? "–" : `${fmt(s.slip_f)} / ${fmt(s.slip_r)}`, fell ? "–" : `${fmt(s.c_off)} ± ${fmt(s.c_jit)}`,
@@ -357,7 +363,7 @@ function select(i) {
   run = D.runs[i]; F = run.frames; n = F.t.length; simT = 0;
   [...tbody.children].forEach((tr, k) => tr.classList.toggle("sel", k === i));
   const s = run.summary;
-  $("runTitle").textContent = name(run) + (s.fell != null ? ` — fell at ${s.fell.toFixed(2)} s` : ` — R ${(1000 * run.R_cmd).toFixed(0)} → ${(1000 / s.k).toFixed(0)} mm`);
+  $("runTitle").textContent = name(run) + (s.fell != null ? ` — fell at ${s.fell.toFixed(2)} s` : ` — R ${run.R_cmd == null ? "" : (1000 * run.R_cmd).toFixed(0) + " → "}${(1000 / (s.k_ground ?? s.k)).toFixed(0)} mm`);
   $("time").max = n - 1;
   const h = F.hub[0];
   lastFollow.set(h[0], h[1], 0.06);
@@ -388,7 +394,7 @@ $("smooth").onchange = () => charts.forEach((c) => c.draw());
 const smoothCache = new Map();
 function series(k) {
   if (!$("smooth").checked) return F[k];
-  const key = run.steer + ":" + run.v + ":" + run.ramp + ":" + k;
+  const key = run.steer + ":" + run.lean + ":" + run.v + ":" + run.ramp + ":" + k;
   if (smoothCache.has(key)) return smoothCache.get(key);
   const x = F[k], h = Math.round(0.05 * D.fps), out = x.map((v, i) => {
     if (v == null) return null;
@@ -449,9 +455,13 @@ function drawPath() {
     let sx = 0, sy = 0, c = 0;
     for (let i = j0; i < n; i++) { sx += F.hub[i][0]; sy += F.hub[i][1]; c++; }
     const cx = sx / c, cy = sy / c;
-    g.setLineDash([5, 4]); g.strokeStyle = css("--ref"); g.lineWidth = 1.5;
-    g.beginPath(); g.arc(X(cx), Y(cy), run.R_cmd * sc, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
-    $("pathNote").textContent = `Red: the rear hub's track; blue: the front hub's. The two wheels are drawn from above as bars of their diameter, joined hub to hub by the thin line. Dashed: a circle of the kinematic radius (${(1000 * run.R_cmd).toFixed(0)} mm) about the centre of the rear hub's judged laps. 10 cm grid.`;
+    if (run.R_cmd != null) {
+      g.setLineDash([5, 4]); g.strokeStyle = css("--ref"); g.lineWidth = 1.5;
+      g.beginPath(); g.arc(X(cx), Y(cy), run.R_cmd * sc, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
+    }
+    $("pathNote").textContent = run.R_cmd == null
+      ? `Red: the rear hub's track; blue: the front hub's. A lean hold has no commanded circle: the controller holds the lean and the path is whatever that gives. 10 cm grid.`
+      : `Red: the rear hub's track; blue: the front hub's. The two wheels are drawn from above as bars of their diameter, joined hub to hub by the thin line. Dashed: a circle of the kinematic radius (${(1000 * run.R_cmd).toFixed(0)} mm) about the centre of the rear hub's judged laps. 10 cm grid.`;
   } else {
     $("pathNote").textContent = "Red: the rear hub's track; blue: the front hub's. The two wheels are drawn from above as bars of their diameter, joined hub to hub by the thin line. 10 cm grid.";
   }
