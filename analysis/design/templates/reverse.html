@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No-diff bike: reverse and track stands</title>
+<!-- Written by analysis/design/reverse_page.py; edit this template, not the page.
+     After an edit:  python analysis/design/reverse_page.py --from-cache   (no sim) -->
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+:root {
+  --bg: #f5f6f4; --panel: #ffffff; --ink: #1d2226; --muted: #646d73; --rule: #d6dbd9; --grid: #e7eae8;
+  --sky: #e9edf2; --ground: #d9dde3; --grid-minor: #c9ced6; --grid-major: #b3bac4;
+  --s1: #2a6fc9; --s2: #d0532a; --s3: #1f8a70; --ref: #8a949a; --fail: #c62f2f; --ok: #1f8a70;
+  --band: rgba(42, 111, 201, 0.07); --ramp: rgba(100, 109, 115, 0.08);
+  --f-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14181b; --panel: #1b2024; --ink: #e3e7e9; --muted: #98a2a8; --rule: #2e353a; --grid: #262c30;
+    --sky: #161a20; --ground: #1f242b; --grid-minor: #2a3038; --grid-major: #39414c;
+    --s1: #6aa5f0; --s2: #f07a50; --s3: #4cc2a0; --ref: #7c868c; --fail: #f06060; --ok: #4cc2a0;
+    --band: rgba(106, 165, 240, 0.08); --ramp: rgba(152, 162, 168, 0.08);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 18px; }
+.wrap { max-width: 1500px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+h1 { font-size: 24px; margin: 0; font-weight: 600; }
+h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
+.sub, .note { color: var(--muted); margin: 4px 0 0; max-width: 120ch; }
+.note { font-size: 12.5px; }
+code { font-family: var(--f-mono); font-size: 12.5px; }
+.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+th, td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; }
+th:first-child, td:first-child { text-align: left; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--grid); }
+tbody tr.sel { outline: 2px solid var(--s1); outline-offset: -2px; }
+.fell { color: var(--fail); font-weight: 600; }
+.held { color: var(--ok); font-weight: 600; }
+.bikeviews { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.bikeviews canvas { width: 100%; height: 220px; display: block; }
+@media (max-width: 900px) { .bikeviews { grid-template-columns: 1fr; } }
+.stage { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+#view { width: 100%; height: 460px; display: block; border-radius: 6px; touch-action: none; cursor: grab; }
+#path { width: 100%; height: 460px; display: block; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+.controls input[type=range] { flex: 1; min-width: 200px; }
+button, select { font: inherit; background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: 5px; padding: 3px 10px; cursor: pointer; }
+.readout { font-family: var(--f-mono); font-size: 12.5px; color: var(--muted); min-width: 22ch; }
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 12px; }
+.chart { position: relative; }
+.chart canvas { width: 100%; height: 190px; display: block; cursor: crosshair; }
+.chart .title { font-size: 13px; font-weight: 600; margin-bottom: 2px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.legend { display: flex; gap: 12px; font-weight: 400; color: var(--muted); font-size: 12px; }
+.legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 4px; }
+.legend i.dash { border-top-style: dashed; }
+.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); border-radius: 5px; padding: 4px 8px; font: 12px var(--f-mono); white-space: nowrap; display: none; z-index: 2; }
+ul.notes { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+ul.notes li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>No-diff bike: reverse and track stands</h1>
+    <p class="sub" id="sub"></p>
+    <p class="note">Three controllers, each with gains found by a search in the sim (<code>analysis/design/reverse.py</code>), flown here on fixed gains. Runs past what a search found are kept, flown on the nearest gains.</p>
+    <ul class="notes">
+      <li><b>Reverse, straight:</b> the rear wheel held at <code>v / r_rear</code> (v &lt; 0), <code>steer = −g · [roll, steer, v_lat, roll rate, yaw rate, steer rate]</code>, from a 1°/s roll nudge. A roll-only PD can't do this: in reverse a steer first rolls the bike the wrong way.</li>
+      <li><b>Reverse, holding a lean:</b> the same, about a lean target ramped in over 4 s, plus a steer feedforward per degree of lean. The circle is whatever that lean gives; nothing steers the heading.</li>
+      <li><b>Track stand:</b> the steer held at a fixed angle and the DRIVE balancing: <code>v_cmd = kp roll + kd roll rate + kx travel + kv v</code>. With the wheel turned, speeding up or slowing down pushes the CoM sideways.</li>
+    </ul>
+    <p class="note">Shaded: the lean ramp (grey) and the last <span id="judge"></span> s the table averages (blue).</p>
+  </header>
+
+  <section class="panel">
+    <div class="bikeviews">
+      <canvas id="side"></canvas>
+      <canvas id="secF"></canvas>
+      <canvas id="secR"></canvas>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Runs</h2>
+    <div style="overflow-x:auto"><table>
+      <thead><tr>
+        <th>run</th><th>ground speed</th><th>R got</th><th>steer</th><th>lean</th><th>slip F / R</th><th>travel</th><th>result</th>
+      </tr></thead>
+      <tbody id="runs"></tbody>
+    </table></div>
+    <p class="note">m/s, mm, deg, over the judged window. R got: the path's radius, ground speed over yaw rate (a straight run's is its drift, in metres). Travel: a track stand's furthest excursion from where it started. Slip: the wheel centre's sideways velocity against its forward one. Click a row to replay it.</p>
+  </section>
+
+  <section class="stage">
+    <div class="panel">
+      <h2 id="runTitle"></h2>
+      <canvas id="view"></canvas>
+      <div class="controls">
+        <button id="play">Pause</button>
+        <input id="time" type="range" min="0" max="1" step="1" value="0">
+        <span class="readout" id="clock"></span>
+        <select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+        <label><input type="checkbox" id="follow" checked> follow</label>
+        <label><input type="checkbox" id="trails" checked> tracks</label>
+        <label title="a centred 0.1 s mean on every trace; the tooltips read the same"><input type="checkbox" id="smooth"> smooth traces</label>
+      </div>
+      <p class="note">Drag to orbit, wheel to zoom. Red track: the rear hub; blue: the front hub.</p>
+    </div>
+    <div class="panel">
+      <h2>From above</h2>
+      <canvas id="path"></canvas>
+      <p class="note" id="pathNote"></p>
+    </div>
+  </section>
+
+  <section class="charts" id="charts"></section>
+
+  <section class="panel">
+    <h2>Reading it</h2>
+    <ul class="notes" id="notes">
+      <li>The slowest straight reverse found is ~0.45-0.5 m/s: at 0.5 every search held, at 0.45 one of four. The 0.4 m/s run is the 0.45 gains at 0.4.</li>
+      <li>The lean holds turn gently: the tightest held is ~2.2 m at 1.2 m/s (9.8° lean, 4.8° steer) and ~2.7 m at 0.9 m/s; past that the best search falls. Each lean is its own search, so a lean asked for is not always the lean held.</li>
+      <li>In a track stand the drive goes back when the bike leans away from the turned wheel and forward the other way; the rear wheel rolls only a few centimetres. But it cheats: the rear tyre hops (off the floor on 13-19 % of control steps, its load swinging 0 to 1.5× the bike's weight) and the bike creeps sideways while it is unloaded, wandering round a loop ~40 cm across over 30 s (watch the top view). Not a real stand yet. Straight (0°) and side-on (90°) can't do it.</li>
+    </ul>
+    <p class="note" id="cmd"></p>
+  </section>
+</div>
+
+<script id="data" type="application/json">/*DATA*/null</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const css = (k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+const fmt = (x, n = 1) => x == null || !isFinite(x) ? "–" : x.toFixed(n);
+
+$("sub").textContent = `${D.bike}. Wheelbase ${(1000 * D.geom.wheelbase).toFixed(1)} mm, rake ${D.geom.rake}°. ` +
+  `Front tyre ${D.geom.front_desc}; rear ${D.geom.rear_desc}.`;
+$("judge").textContent = D.t_judge;
+$("cmd").innerHTML = `Regenerate: <code>${D.command.trim()}</code>`;
+
+// ---- the bike from the side, and its tyres' sections ----------------------
+// No labels: a grid, and its spacing in one corner. The side view is
+// x forward (right), z up, from the model at the upright start; each
+// section is the tyre across (z, horizontal) against its radius, crown down
+// on the floor, both sections at one scale so their widths compare.
+function sizeCanvas(cv) {
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  return [g, W, H];
+}
+function grid(g, W, H, X, Y, x0, x1, y0, y1, minor, major, label) {
+  for (const [step, col, lw] of [[minor, css("--grid"), 1], [major, css("--rule"), 1]]) {
+    g.strokeStyle = col; g.lineWidth = lw; g.beginPath();
+    for (let x = Math.ceil(x0 / step) * step; x <= x1 + 1e-9; x += step) { g.moveTo(X(x), Y(y0)); g.lineTo(X(x), Y(y1)); }
+    for (let y = Math.ceil(y0 / step) * step; y <= y1 + 1e-9; y += step) { g.moveTo(X(x0), Y(y)); g.lineTo(X(x1), Y(y)); }
+    g.stroke();
+  }
+  g.fillStyle = css("--muted"); g.font = "11px system-ui"; g.textAlign = "right";
+  g.fillText(label, W - 6, 14);
+}
+function drawSide() {
+  const S = D.side, [g, W, H] = sizeCanvas($("side"));
+  const x0 = S.rear[0] - S.rear_r - 0.02, x1 = S.front[0] + S.front_r + 0.05;
+  const y0 = -0.005, y1 = Math.max(S.rear[1] + S.rear_r, S.front[1] + S.front_r) + 0.06;
+  const sc = Math.min((W - 12) / (x1 - x0), (H - 12) / (y1 - y0));
+  const ox = (W - sc * (x1 - x0)) / 2, oy = (H - sc * (y1 - y0)) / 2;
+  const X = (x) => ox + (x - x0) * sc, Y = (y) => H - oy - (y - y0) * sc;
+  grid(g, W, H, X, Y, x0, x1, y0, y1, 0.01, 0.05, "grid 10 mm");
+  g.strokeStyle = css("--ink"); g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(X(x0), Y(0)); g.lineTo(X(x1), Y(0)); g.stroke();
+  for (const [c, r] of [[S.rear, S.rear_r], [S.front, S.front_r]]) {
+    g.lineWidth = 2; g.beginPath(); g.arc(X(c[0]), Y(c[1]), r * sc, 0, 2 * Math.PI); g.stroke();
+    g.fillStyle = css("--ink"); g.beginPath(); g.arc(X(c[0]), Y(c[1]), 2.5, 0, 2 * Math.PI); g.fill();
+  }
+  // the steer axis, from the floor to above the front wheel
+  const [ax, az] = S.axis_at, [ux, uz] = S.axis_dir;
+  const t0 = -az / uz, t1 = (y1 - az) / uz;
+  g.strokeStyle = css("--s1"); g.lineWidth = 2; g.setLineDash([7, 4]);
+  g.beginPath(); g.moveTo(X(ax + t0 * ux), Y(0)); g.lineTo(X(ax + t1 * ux), Y(y1)); g.stroke(); g.setLineDash([]);
+}
+function drawSections() {
+  const secs = [D.sections.front_wheel, D.sections.rear_tire];
+  const half = Math.max(...secs.flat().map(([z]) => Math.abs(z))) + 0.003;
+  const depth = 0.012;                       // how far up from the floor to show
+  secs.forEach((sec, k) => {
+    const [g, W, H] = sizeCanvas($(k ? "secR" : "secF"));
+    const R = Math.max(...sec.map(([, r]) => r));
+    const x0 = -half, x1 = half, y0 = -0.0015, y1 = depth;
+    const sc = Math.min((W - 12) / (x1 - x0), (H - 12) / (y1 - y0));
+    const ox = (W - sc * (x1 - x0)) / 2, oy = (H - sc * (y1 - y0)) / 2;
+    const X = (x) => ox + (x - x0) * sc, Y = (y) => H - oy - (y - y0) * sc;
+    grid(g, W, H, X, Y, x0, x1, y0, y1, 0.001, 0.005, "grid 1 mm");
+    g.strokeStyle = css("--ink"); g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(X(x0), Y(0)); g.lineTo(X(x1), Y(0)); g.stroke();
+    // height above the floor = R - r; the section's outline, closed at the top
+    g.fillStyle = css(k ? "--s2" : "--s1"); g.globalAlpha = 0.18; g.strokeStyle = css(k ? "--s2" : "--s1"); g.lineWidth = 2;
+    g.beginPath();
+    sec.forEach(([z, r], i) => { const p = [X(z), Y(Math.min(R - r, depth))]; i ? g.lineTo(...p) : g.moveTo(...p); });
+    g.lineTo(X(sec[sec.length - 1][0]), Y(depth)); g.lineTo(X(sec[0][0]), Y(depth)); g.closePath();
+    g.fill(); g.globalAlpha = 1;
+    g.beginPath();
+    sec.forEach(([z, r], i) => { const p = [X(z), Y(Math.min(R - r, depth))]; i ? g.lineTo(...p) : g.moveTo(...p); });
+    g.stroke();
+  });
+}
+drawSide(); drawSections();
+addEventListener("resize", () => { drawSide(); drawSections(); });
+
+// ---- run table ----------------------------------------------------------
+const name = (r) => r.label;
+const mm = (x) => x == null ? null : 1000 * x;
+const tJudge0 = (r) => r.t_run - D.t_judge;
+const tbody = $("runs");
+D.runs.forEach((r, i) => {
+  const s = r.summary, tr = document.createElement("tr");
+  const fell = s.fell != null;
+  const cells = [name(r), fell ? "–" : fmt(s.ground, 2), fell || s.R == null ? "–" : fmt(mm(s.R), 0),
+    fell ? "–" : `${fmt(s.steer)} ± ${fmt(s.steer_sd)}`,
+    fell ? "–" : `${fmt(s.roll)} ± ${fmt(s.roll_sd)}`,
+    fell ? "–" : `${fmt(s.slip_f)} / ${fmt(s.slip_r)}`, fell || s.travel == null ? "–" : fmt(s.travel, 0)];
+  tr.innerHTML = cells.map((c) => `<td>${c}</td>`).join("") +
+    `<td class="${fell ? "fell" : "held"}">${fell ? `fell at ${s.fell.toFixed(2)} s` : "held"}</td>`;
+  tr.onclick = () => select(i);
+  tbody.appendChild(tr);
+});
+
+// ---- 3D -----------------------------------------------------------------
+THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
+const canvas = $("view");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(css("--sky"));
+const camera = new THREE.PerspectiveCamera(40, 1, 0.005, 50);
+camera.position.set(-0.55, -0.55, 0.35);
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 0, 0.06);
+controls.enableDamping = true;
+controls.minDistance = 0.1; controls.maxDistance = 4;
+controls.maxPolarAngle = Math.PI * 0.495;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -0.5, right: 0.5, top: 0.5, bottom: -0.5, near: 0.1, far: 5 });
+sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target);
+
+function groundTexture() {
+  const n = 512, cv = document.createElement("canvas"); cv.width = cv.height = n;
+  const g = cv.getContext("2d");
+  g.fillStyle = css("--ground"); g.fillRect(0, 0, n, n);
+  g.strokeStyle = css("--grid-minor"); g.lineWidth = 1;
+  for (let i = 1; i < 10; i++) { const x = i * n / 10; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, n); g.moveTo(0, x); g.lineTo(n, x); g.stroke(); }
+  g.strokeStyle = css("--grid-major"); g.lineWidth = 3; g.strokeRect(0, 0, n, n);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(100, 100);
+  t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), new THREE.MeshStandardMaterial({ roughness: 0.95, map: groundTexture() }));
+ground.receiveShadow = true; scene.add(ground);
+
+const GT = { SPHERE: 2, CAPSULE: 3, ELLIPSOID: 4, CYLINDER: 5, BOX: 6, MESH: 7 };
+function geometry(g) {
+  const [a, b, c] = g.size;
+  switch (g.type) {
+    case GT.SPHERE: return new THREE.SphereGeometry(a, 24, 16);
+    case GT.ELLIPSOID: return new THREE.SphereGeometry(1, 24, 16).scale(a, b, c);
+    case GT.CAPSULE: return new THREE.CapsuleGeometry(a, 2 * b, 8, 24).rotateX(Math.PI / 2);
+    case GT.CYLINDER: return new THREE.CylinderGeometry(a, a, 2 * b, 32).rotateX(Math.PI / 2);
+    case GT.BOX: return new THREE.BoxGeometry(2 * a, 2 * b, 2 * c);
+    case GT.MESH: {
+      const M = D.meshes[g.mesh], f = M.f, v = M.v, pos = new Float32Array(f.length * 3);
+      for (let k = 0; k < f.length; k++) for (let c = 0; c < 3; c++) pos[3 * k + c] = v[3 * f[k] + c];
+      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      geo.computeVertexNormals(); return geo;
+    }
+  }
+  return null;
+}
+const nSlots = Math.max(...D.geoms.map((g) => g.slot)) + 1;
+const bodies = [...Array(nSlots)].map(() => { const o = new THREE.Group(); scene.add(o); return o; });
+for (const g of D.geoms) {
+  const geo = geometry(g); if (!geo) continue;
+  const [r, gg, b, a] = g.rgba;
+  const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(r, gg, b, THREE.SRGBColorSpace),
+    roughness: 0.6, metalness: 0.05, flatShading: true, transparent: a < 1, opacity: a, depthWrite: a >= 1 });
+  if (a >= 1) mat.emissive.copy(mat.color).multiplyScalar(0.3);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(...g.pos);
+  mesh.quaternion.set(g.quat[1], g.quat[2], g.quat[3], g.quat[0]);
+  mesh.castShadow = true;
+  bodies[g.slot].add(mesh);
+}
+function trailLine(color) {
+  const geo = new THREE.BufferGeometry();
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color }));
+  line.frustumCulled = false; scene.add(line); return line;
+}
+const trailR = trailLine(css("--s2")), trailF = trailLine(css("--s1"));
+
+function resize() {
+  for (const c of [canvas]) {
+    const w = c.clientWidth, h = c.clientHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+}
+addEventListener("resize", () => { resize(); drawPath(); charts.forEach((c) => c.draw()); });
+
+// ---- state --------------------------------------------------------------
+let run = null, F = null, n = 0, idx = 0, t0 = 0, playing = true, lastNow = null, simT = 0;
+const lastFollow = new THREE.Vector3();
+
+function setTrail(line, key, upto) {
+  const pts = F[key], arr = new Float32Array(3 * (upto + 1));
+  for (let i = 0; i <= upto; i++) { arr[3 * i] = pts[i][0]; arr[3 * i + 1] = pts[i][1]; arr[3 * i + 2] = 0.0008; }
+  line.geometry.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+  line.geometry.setDrawRange(0, upto + 1);
+}
+
+function show(i) {
+  idx = Math.max(0, Math.min(n - 1, i));
+  const p = F.pose[idx];
+  for (let s = 0; s < nSlots; s++) {
+    const o = 7 * s;
+    bodies[s].position.set(p[o], p[o + 1], p[o + 2]);
+    bodies[s].quaternion.set(p[o + 4], p[o + 5], p[o + 6], p[o + 3]);
+  }
+  const hub = F.hub[idx];
+  if ($("follow").checked) {
+    const goal = new THREE.Vector3(hub[0], hub[1], 0.06);
+    const step = goal.clone().sub(lastFollow);
+    controls.target.add(step); camera.position.add(step); lastFollow.copy(goal);
+  }
+  sun.position.set(hub[0] + 1.0, hub[1] - 0.7, 2.0); sun.target.position.set(hub[0], hub[1], 0);
+  trailR.visible = trailF.visible = $("trails").checked;
+  if ($("trails").checked) { setTrail(trailR, "hub", idx); setTrail(trailF, "front", idx); }
+  $("time").value = idx;
+  $("clock").textContent = `t ${F.t[idx].toFixed(2)} s  roll ${fmt(F.roll[idx])}°  steer ${fmt(F.steer[idx])}°`;
+  drawPath(); charts.forEach((c) => c.draw());
+}
+
+function select(i) {
+  run = D.runs[i]; F = run.frames; n = F.t.length; simT = 0;
+  [...tbody.children].forEach((tr, k) => tr.classList.toggle("sel", k === i));
+  const s = run.summary;
+  $("runTitle").textContent = name(run) + (s.fell != null ? ` — fell at ${s.fell.toFixed(2)} s`
+    : s.R != null && run.kind === "lean" ? ` — R ${(1000 * s.R).toFixed(0)} mm` : " — held");
+  $("time").max = n - 1;
+  const h = F.hub[0];
+  lastFollow.set(h[0], h[1], 0.06);
+  controls.target.set(h[0], h[1], 0.06);
+  camera.position.set(h[0] - 0.5, h[1] - 0.5, 0.32);
+  pathBox = null;
+  show(0);
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (lastNow != null && playing && F) {
+    simT += (now - lastNow) / 1000 * +$("speed").value;
+    let i = Math.round(simT * D.fps);
+    if (i >= n) { simT = 0; i = 0; }
+    if (i !== idx) show(i);
+  }
+  lastNow = now;
+  controls.update();
+  renderer.render(scene, camera);
+}
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; };
+$("time").oninput = (e) => { simT = +e.target.value / D.fps; show(+e.target.value); };
+$("follow").onchange = () => show(idx);
+$("trails").onchange = () => show(idx);
+$("smooth").onchange = () => charts.forEach((c) => c.draw());
+// a centred 0.1 s mean (gaps stay gaps), cached per run and key
+const smoothCache = new Map();
+function series(k) {
+  if (!$("smooth").checked) return F[k];
+  const key = run.label + ":" + k;
+  if (smoothCache.has(key)) return smoothCache.get(key);
+  const x = F[k], h = Math.round(0.05 * D.fps), out = x.map((v, i) => {
+    if (v == null) return null;
+    let s = 0, c = 0;
+    for (let j = Math.max(0, i - h); j <= Math.min(x.length - 1, i + h); j++) if (x[j] != null) { s += x[j]; c++; }
+    return s / c;
+  });
+  smoothCache.set(key, out); return out;
+}
+function seek(t) { const i = Math.round((t - F.t[0]) * D.fps); simT = i / D.fps; show(i); }
+
+// ---- top-down path ------------------------------------------------------
+let pathBox = null;
+function drawPath() {
+  if (!F) return;
+  const cv = $("path"), dpr = devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  if (!pathBox) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const k of ["hub", "front"]) for (const [x, y] of F[k]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const pad = 0.05, span = Math.max(x1 - x0, y1 - y0) + 2 * pad;
+    pathBox = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, span };
+  }
+  const sc = Math.min(W, H) / pathBox.span;
+  const X = (x) => W / 2 + (x - pathBox.cx) * sc, Y = (y) => H / 2 - (y - pathBox.cy) * sc;
+  // 10 cm grid
+  g.strokeStyle = css("--grid"); g.lineWidth = 1;
+  const step = 0.1, gx0 = Math.floor((pathBox.cx - W / 2 / sc) / step) * step, gy0 = Math.floor((pathBox.cy - H / 2 / sc) / step) * step;
+  for (let x = gx0; X(x) < W; x += step) { g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), H); g.stroke(); }
+  for (let y = gy0; Y(y) > 0; y += step) { g.beginPath(); g.moveTo(0, Y(y)); g.lineTo(W, Y(y)); g.stroke(); }
+  const line = (key, color, upto, alpha) => {
+    g.strokeStyle = color; g.globalAlpha = alpha; g.lineWidth = 2; g.beginPath();
+    for (let i = 0; i <= upto; i++) { const [x, y] = F[key][i]; i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); }
+    g.stroke(); g.globalAlpha = 1;
+  };
+  line("hub", css("--s2"), n - 1, 0.25); line("front", css("--s1"), n - 1, 0.25);
+  line("hub", css("--s2"), idx, 1); line("front", css("--s1"), idx, 1);
+  const [hx, hy] = F.hub[idx], [fx, fy] = F.front[idx];
+  g.strokeStyle = css("--ink"); g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(hx), Y(hy)); g.lineTo(X(fx), Y(fy)); g.stroke();
+  // the wheels, seen from above: a bar the tyre's diameter along each
+  // wheel's heading, centred on its hub
+  // in ink, over a halo of the panel's colour, so they read on their own tracks
+  const wheel = ([x, y], [ux, uy], r) => {
+    g.lineCap = "round";
+    for (const [c, w] of [[css("--panel"), 9], [css("--ink"), 5]]) {
+      g.strokeStyle = c; g.lineWidth = w; g.beginPath();
+      g.moveTo(X(x - r * ux), Y(y - r * uy)); g.lineTo(X(x + r * ux), Y(y + r * uy)); g.stroke();
+    }
+    g.lineCap = "butt";
+  };
+  wheel(F.hub[idx], F.rdir[idx], D.geom.rear_r);
+  wheel(F.front[idx], F.fdir[idx], D.geom.front_r);
+  $("pathNote").textContent = "Red: the rear hub's track; blue: the front hub's. The two wheels are drawn from above as bars of their diameter, joined hub to hub by the thin line. Nothing steers the heading, so a straight run drifts. 10 cm grid.";
+}
+
+// ---- charts -------------------------------------------------------------
+const tip = document.createElement("div"); tip.className = "tip";
+const SPEC = [
+  { title: "Lean", unit: "°", series: [["roll", "lean", "--s1"], ["ref", "lean target", "--ref", true]] },
+  { title: "Steer", unit: "°", series: [["steer", "steer", "--s1"], ["cmd", "servo command", "--s2"]] },
+  { title: "Speed", unit: "m/s", series: [["vRear", "rear wheel (r ω)", "--s2"], ["v", "chassis, along its heading", "--s1"], ["vCmd", "drive command (track stand)", "--ref", true]] },
+  { title: "Travel (track stand)", unit: "mm", series: [["travel", "rear wheel travel from the start", "--s1"]] },
+  { title: "Tyre slip angle", unit: "°", series: [["slipF", "front", "--s1"], ["slipR", "rear", "--s2"]] },
+  { title: "Steer servo torque", unit: "N·m", series: [["torque", "torque", "--s1"]] },
+];
+const charts = SPEC.map((spec) => {
+  const box = document.createElement("div"); box.className = "panel chart";
+  box.innerHTML = `<div class="title"><span>${spec.title} [${spec.unit}]</span><span class="legend">${spec.series.map(([, l, c, dash]) => `<span><i class="${dash ? "dash" : ""}" style="border-color:${css(c)}"></i>${l}</span>`).join("")}</span></div><canvas></canvas>`;
+  $("charts").appendChild(box);
+  const cv = box.querySelector("canvas");
+  const obj = { spec, cv, hover: null };
+  const geom = () => {
+    const W = cv.clientWidth, H = cv.clientHeight, L = 46, R = 8, T = 6, B = 20;
+    let lo = Infinity, hi = -Infinity;
+    for (const [k] of spec.series) for (const v of series(k)) if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    if (spec.clip) { lo = Math.max(lo, spec.clip[0]); hi = Math.min(hi, spec.clip[1]); }
+    if (!isFinite(lo)) { lo = -1; hi = 1; }
+    if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+    const pad = 0.06 * (hi - lo); lo -= pad; hi += pad;
+    const ta = F.t[0], tb = F.t[n - 1];
+    return { W, H, L, R, T, B, lo, hi, X: (t) => L + (t - ta) / (tb - ta) * (W - L - R), Y: (v) => T + (hi - v) / (hi - lo) * (H - T - B), ta, tb };
+  };
+  obj.draw = () => {
+    if (!F) return;
+    const dpr = devicePixelRatio || 1, G = geom();
+    cv.width = G.W * dpr; cv.height = G.H * dpr;
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // ramp and judged window
+    if (run.ramp) { g.fillStyle = css("--ramp"); g.fillRect(G.X(G.ta), G.T, G.X(Math.min(run.ramp, G.tb)) - G.X(G.ta), G.H - G.T - G.B); }
+    if (run.summary.fell == null) { g.fillStyle = css("--band"); g.fillRect(G.X(tJudge0(run)), G.T, G.X(G.tb) - G.X(tJudge0(run)), G.H - G.T - G.B); }
+    // grid + ticks
+    g.font = "11px system-ui"; g.fillStyle = css("--muted"); g.strokeStyle = css("--grid"); g.lineWidth = 1;
+    const span = G.hi - G.lo, mag = Math.pow(10, Math.floor(Math.log10(span / 4)));
+    const stp = [1, 2, 5, 10].map((k) => k * mag).find((s) => span / s <= 6);
+    for (let v = Math.ceil(G.lo / stp) * stp; v <= G.hi; v += stp) {
+      g.beginPath(); g.moveTo(G.L, G.Y(v)); g.lineTo(G.W - G.R, G.Y(v)); g.stroke();
+      g.textAlign = "right"; g.fillText(+v.toPrecision(3), G.L - 5, G.Y(v) + 4);
+    }
+    g.textAlign = "center";
+    for (let t = Math.ceil(G.ta); t <= G.tb; t += 1) if (t % 2 === 0) g.fillText(t + " s", G.X(t), G.H - 5);
+    if (G.lo < 0 && G.hi > 0) { g.strokeStyle = css("--rule"); g.beginPath(); g.moveTo(G.L, G.Y(0)); g.lineTo(G.W - G.R, G.Y(0)); g.stroke(); }
+    // series
+    g.save(); g.beginPath(); g.rect(G.L, G.T, G.W - G.L - G.R, G.H - G.T - G.B); g.clip();
+    // drawn last-first, so the first series (the measured one) sits on top;
+    // the others go under it, half see-through
+    [...spec.series].reverse().forEach(([k, , c, dash], j) => {
+      const top = j === spec.series.length - 1;
+      g.globalAlpha = top || dash ? 1 : 0.55;
+      g.strokeStyle = css(c); g.lineWidth = dash ? 1.5 : 1.6; g.setLineDash(dash ? [5, 4] : []); g.beginPath();
+      let pen = false;
+      series(k).forEach((v, i) => { if (v == null) { pen = false; return; } const x = G.X(F.t[i]), y = G.Y(v); pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; });
+      g.stroke();
+    });
+    g.globalAlpha = 1; g.setLineDash([]); g.restore();
+    // cursor
+    g.strokeStyle = css("--ink"); g.lineWidth = 1; const cx = G.X(F.t[idx]);
+    g.beginPath(); g.moveTo(cx, G.T); g.lineTo(cx, G.H - G.B); g.stroke();
+    obj.G = G;
+  };
+  const at = (e) => { const r = cv.getBoundingClientRect(), G = obj.G; const t = G.ta + (e.clientX - r.left - G.L) / (G.W - G.L - G.R) * (G.tb - G.ta); return Math.max(G.ta, Math.min(G.tb, t)); };
+  cv.addEventListener("mousemove", (e) => {
+    if (!obj.G) return;
+    const t = at(e), i = Math.max(0, Math.min(n - 1, Math.round((t - F.t[0]) * D.fps)));
+    tip.innerHTML = `t ${F.t[i].toFixed(2)} s<br>` + spec.series.map(([k, l]) => `${l}: ${fmt(series(k)[i], 2)} ${spec.unit}`).join("<br>");
+    tip.style.display = "block";
+    const r = box.getBoundingClientRect(), x = e.clientX - r.left;
+    tip.style.left = (x > r.width / 2 ? x - tip.offsetWidth - 12 : x + 12) + "px"; tip.style.top = "26px";
+    box.appendChild(tip);
+  });
+  cv.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+  cv.addEventListener("click", (e) => seek(at(e)));
+  return obj;
+});
+
+resize();
+select(0);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

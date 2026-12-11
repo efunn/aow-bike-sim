@@ -296,7 +296,7 @@ rear axle, a steer's first push on the CoM comes from the yaw acceleration,
 x_c v (d steer/dt) / L, which flips with v, while the turn's
 v^2 tan(steer) / L does not. So reversing is non-minimum phase. v7 does
 reverse on the no-diff model, so the plant can be balanced, but not by
-this. Reverse stays at level 2.
+this. Reverse stays at level 2 (stage C, "Reverse", puts numbers on it).
 
 **Level 0.5 was dropped.** One physics step linearised with
 `mjd_transitionFD` gives eigenvalues, but the soft contacts switch within a
@@ -565,6 +565,139 @@ python analysis/design/score_sweep.py --tyre front        # front width x profil
   - **The PD band has ~2-3 points of noise:** c2 itself reads 33 / 44 %
     in the crown sweep and 35 / 47 % here, from a 0.004 deg difference in
     a solved knot. Read differences under ~5 points as equal.
+
+**Reverse (12-10, on no_diff_c2).** Stage B's reading holds, with the
+numbers now behind it. Reversing, the steer's first push on the CoM
+(x_c v d(steer)/dt / L) opposes the turn's (v^2 tan(steer) / L), with
+x_c the CoM's distance ahead of the driven rear axle. That is a
+right-half-plane zero near v / x_c, about 6 /s at 0.6 m/s on the stock
+97 mm, against a lean that grows at ~4 /s. A zero that close to the fall
+leaves no controller much room. The lever is x_c, so `com_x` moves the
+CoM back (`pid_band_reverse_com.png`, fast grid):
+
+| CoM ahead of rear axle | PD band, reverse 0.3 / 0.6 / 0.9 / 1.2 m/s | no-controller lean growth -0.6 m/s | forward (`score_sweep_com_x_back.png`) |
+|---|---|---|---|
+| 97 mm (stock) | 0 / 0 / 0 / 3 % | 4.3 /s | 35 / 47 % band, all turns |
+| 72 mm (-25) | 0 / 0 / 0 / 5 % | | 29 / 48 %, tightest 55 / 50 deg |
+| 47 mm (-50) | 0 / 8 / 9 / 11 % | 3.6 | 27 / 45 %, 0.3 m/s straight fails, tightest 45 / 30 |
+| 27 mm (-70) | 0 / 12 / 21 / 12 % | 0.6 | 21 / 27 %, nothing turns |
+| 17 mm (-80) | 0 / 14 / 18 / 9 % | | |
+| 0 (-97) | front unloaded: won't roll on both wheels | | |
+
+- **0.3 m/s reverse never balances,** at any CoM.
+- **Faster doesn't help.** At -1.6 / -2.0 m/s the band is 9 / 3 % (stock),
+  15 / 14 % (-50) and 5 / 3 % (-70), and every pass is at kp 0.5 or less:
+  the steer's authority grows as v^2, so the usable gain shrinks.
+- **Geometry doesn't help.** Rake 5 or 35, wheelbase 140 or 260: 0 % at
+  -0.6 m/s and 0-5 % at -1.2.
+- **An LQR on the fitted model doesn't help.** It was designed on
+  `linearize.identify_lateral_model`'s 8-state model, steer only, and
+  flown with the 4 ms delay. Forward it balances at 0.3 / 0.6 m/s. In
+  reverse every design is stable on the fitted model (R^2 >= 0.985) and
+  falls in the sim within 0.3-0.7 s, with or without the delay or a steer
+  clip, down to -2.0 m/s. The model is the problem: a +3 deg steer step
+  rolls the bike the wrong way for ~0.2 s at -1.2 and -2.0 m/s and for
+  over 0.4 s at -0.6, a lag a one-step (5 ms) fit can't see. (Scratch.)
+- **The PD's clip was mine.** pid_band clips the steer command at 45 deg;
+  the model's steer has no limit, only the servo's torque and speed.
+- **Circles with the turn PD don't help either** (turn.fly with v < 0, kp 15 down to 0.05,
+  ki 0.1, steer 10-70 deg, -0.3 to -1.2 m/s). Entered from straight, every
+  one falls within 0.6-1.9 s. Started already turning (a forward circle
+  flown 10 s, every velocity negated: the same lean on the same side),
+  every one falls within 0.1-0.9 s. With the CoM back 70 mm the longest
+  survives 8.8 s (-0.6 m/s, 10 deg, kp 2 kd 0.3) and none hold 15 s. Run
+  from a scratch script, not tracked.
+- **A searched controller balances it** (`reverse.py`): steer from roll,
+  steer, sideways speed, roll rate, yaw rate and steer rate, the six gains
+  found by a cross-entropy search in the full sim. On the stock c2 at
+  -1.2 m/s it holds roll to 0.13-0.18 deg RMS and survives 30-50 deg/s
+  kicks; at -0.6 it survives 8 deg/s; at -0.3 nothing was found (the zero
+  is slower than the fall there). The measured steer and the sideways
+  speed carry it: a roll-only PD can't use either.
+- **Geometry, scored by the controller found for each bike** (largest
+  kick survived for 10 s, both signs). At -1.2 every bike tried balances
+  (30-50 deg/s, mostly at the 50 cap), so -0.6 separates them:
+
+  | bike (c2 +) | -0.6 m/s, max kick, seeds 0 / 1 / 2 [deg/s] |
+  |---|---|
+  | stock | 8 / 8 / 8 |
+  | CoM 25 mm back (`com_x=-25`) | 16 / 20 / 20 |
+  | CoM 50 mm back | 20 / 30 / 8 |
+  | CoM 25 mm forward | 0 / 0 / 0 |
+  | rake 5 | 0 / 0 / 4 |
+  | rake 10 / 30 | 8 (seed 0) / 12 / 8 / 8 |
+  | wheelbase 140 / 160 / 260 | 8 / 8 / 8 (seed 0) |
+
+  The CoM toward the rear axle is the lever, as the zero predicts; 25 mm
+  back is a steady 2x and costs little forward (`score_sweep_com_x_back`:
+  29 / 48 % band against 35 / 47 %, tightest 55 / 50 deg against 60 / 50).
+  Low rake hurts; above 15 and the wheelbase hardly matter. The tolerated
+  extra steer delay scatters 0-60 ms between searches on similar bikes, so
+  it is not used as a score.
+- **Driving it (stock c2).** All three controllers are in `reverse.py`
+  (`--mode straight | lean | stand`), and `reverse_page.py` flies the
+  found gains into `plots/reverse_runs.html`. Straight: searched from a
+  1 deg/s nudge, -0.5 m/s holds on every seed, -0.45 on one of four
+  (three of three in an earlier search), -0.4 and slower fall. So the
+  slowest straight reverse is ~0.45-0.5 m/s; faster is steadier (roll
+  0.05 deg RMS at -2.0). Circles: asking for a steer (the forward turn
+  controller's form) only ever settled near zero steer. Commanding a LEAN
+  instead, with a seventh gain for a steer feedforward per degree of lean,
+  each lean its own search warm-started upward from `LEAN_G0`:
+
+  | v, lean asked | lean held | steer | radius |
+  |---|---|---|---|
+  | -1.2, 4 | 4.3 | 1.3 | 6.5 m |
+  | -1.2, 8 | 8.4 | 3.8 | 2.7 m |
+  | -1.2, 12 | 9.8 | 4.8 | 2.2 m |
+  | -1.2, 16 | falls at 19 s | | |
+  | -0.9, 4 | 2.6 | 0.7 | 12 m |
+  | -0.9, 12 | 5.7 | 3.9 | 2.7 m |
+  | -0.9, 16 | falls at 15 s | | |
+
+  So reverse circles are ~2.2-2.7 m at best (forward, 1.2 m/s holds
+  360-970 mm). The search is fragile: seeded from the straight gains with
+  no feedforward it drove straight at every lean asked, and gains copied
+  at 3-4 significant figures changed the 8 deg hold to 6.9 deg / 3.9 m.
+  The page's gains are pasted at full precision.
+- **A track stand, as searched, cheats** (user's idea: stand still, turn the front,
+  and drive back or forward to stop the fall). With the steer held at
+  steer0, a speed change pushes the CoM sideways by about
+  x_c tan(steer0) dv/dt / L, so the drive becomes the balance actuator:
+  v_cmd = kp roll + kd roll_rate + kx travel + kv v, the four gains
+  searched (from a standing start, 1 deg/s nudge, 10 s), then flown 30 s:
+
+  | steer0 | 30 s from a 1 deg/s nudge, seeds 0 / 1 |
+  |---|---|
+  | 0, 15, 90 | falls within 1-8 s |
+  | 30 | 12-30 s |
+  | 45 | holds: roll 1.0-1.4 deg RMS, rocks within 38-109 mm, speed RMS 0.11-0.14 m/s (peaks 0.3-0.8) |
+  | 60 | holds (roll 0.46 deg RMS, 60 mm) / 14-18 s |
+  | 75 | 15-25 s |
+
+  The searches ran 10 s, so the 12-25 s falls are probably the search
+  rather than the angle. The gains drive back when the bike leans away
+  from the turned wheel. **It is not a clean stand:** the rear wheel rolls
+  only +-4 cm, but the rear tyre is at its friction limit (mu 0.52) 38 %
+  of the time at 45 deg (median use 0.80), skidding sideways, and over
+  30 s the bike wanders round a loop ~40 cm across (rear hub 2.1 m of
+  path, 0.37 m net). **And it hops the rear (user, from the page):** the
+  rear tyre is off the floor on 13-19 % of control steps, its load
+  swinging 0 to 1.4-1.6x the bike's weight (micro-hops, the hub moving
+  0.1-0.2 mm), and the bike creeps sideways while it is unloaded. So the
+  stand as found is the search exploiting the contact, not a result. A
+  stand worth believing needs a cost that penalises rear unloading and
+  skid; not done.
+- **Left for later:** the wings (a blade on the floor as an outrigger,
+  which is how v7 reverses on the no-diff model), and turning round
+  instead of reversing (the tightest forward circle is ~170-180 mm).
+
+      B=config/variants/no_diff_c2.yaml
+      python analysis/design/pid_band.py "${B}" "${B}:com_x=-25" "${B}:com_x=-50" \
+          "${B}:com_x=-70" "${B}:com_x=-80" --fast --speeds=-0.3,-0.6,-0.9,-1.2 --tag reverse_com
+      python analysis/design/score_sweep.py --vary com_x=-70,-50,-25,0 --tag com_x_back
+      python analysis/design/reverse.py "${B}" "${B}:com_x=-25" "${B}:com_x=-50" \
+          "${B}:com_x=25" "${B}:rake=5" "${B}:rake=30" --speeds=-0.6 --seeds 0,1,2
 
 **Next (sweep 3), from no_diff_c2:**
 - **Tyre mass,** a design lever rather than a given: front (steer inertia,
